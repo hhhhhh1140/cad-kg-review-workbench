@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261201a"></head>
+<body>
+<header class="top">
+  <div class="brand"><img src="mark.svg" width="32" height="32" alt=""><strong>图析</strong></div>
+  <span class="divider"></span>
+  <span class="workspace">CAD 工程图智能解析 · V2 知识图谱与大模型审图工作台</span>
+  <div class="grow"></div>
+  <span class="private"><i data-icon="shield"></i>纯本地运行 · 密钥仅存浏览器</span>
+  <button id="openRescueBtn" class="topbtn rescue-topbtn" title="模糊扫描件、乱码转曲图或识别不全时的四级兜底解决方案">🛠️ 模糊图兜底救援</button>
+  <button id="openApiConfigBtn" class="topbtn api-topbtn" title="配置大模型 API Key 以开启审图对话与 VLM 视觉兜底"><span id="apiStatusDot" class="apidot"></span>⚙️ 大模型 API</button>
+  <button id="exportKgJson" class="topbtn"><i data-icon="download"></i>导出 V2 本体子图 (.json)</button>
+  <button id="exportMd" class="topbtn"><i data-icon="notes"></i>导出问题报告 (.md)</button>
+  <button id="export" class="topbtn"><i data-icon="download"></i>导出 JSON</button>
+</header>
+<main>
+  <section class="intro">
+    <div>
+      <h1>上传 CAD 图纸 · 自动解析审核 · 知识图谱联动与 AI 问答</h1>
+      <p>支持拖入 2D 工程图 PDF / 扫描件 / 图片，自动提取公差与图栏、融合 V2 知识图谱多跳推理，支持接入大模型 API 对话答疑及模糊图纸多级兜底精析。</p>
+    </div>
+    <div class="actions">
+      <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp" hidden>
+      <button id="upload" class="btn uploadbtn"><i data-icon="upload"></i>上传 PDF / 图纸</button>
+      <button id="recognize" class="btn primary"><i data-icon="scan"></i>AI 解析与审核</button>
+      <button id="jumpGraphTopBtn" class="btn">🕸️ 知识图谱可视化</button>
+      <button id="jumpChatTopBtn" class="btn">💬 大模型审图问答</button>
+      <select id="samplePicker" class="samplepick" aria-label="加载内置示例图纸">
+        <option value="">体验示例图纸 ▾</option>
+        <option value="flange">示例：法兰轴承座 (含GD&amp;T/气泡)</option>
+        <option value="shaftV1">示例：驱动电机轴 V1 (含粗糙度/公差带)</option>
+        <option value="shaftV2">示例：驱动电机轴 V2 (改版对照)</option>
+        <option value="bore">示例：端盖轴承配合孔 (⌀12 H7)</option>
+        <option value="plate">示例：基础安装板</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- Automatic Quality & Blurry PDF Fallback Rescue Banner -->
+  <section id="qualityRescueBar" class="rescuebar" hidden aria-live="polite">
+    <div class="rescuebar-left">
+      <span class="rescue-badge">⚠️ 图纸质量与图层预警</span>
+      <div>
+        <b id="rescueBarTitle">检测到当前 PDF 可能为模糊扫描件或缺少原生文字层</b>
+        <small id="rescueBarDesc">常规矢量流提取可能不全，建议启用下方备用兜底方案提升识别完整度并复核关键公差。</small>
+      </div>
+    </div>
+    <div class="rescuebar-actions">
+      <button type="button" class="rbtn pri" id="quickCvEnhanceBtn">⚡ CV 锐化去噪重解析</button>
+      <button type="button" class="rbtn vlm" id="quickVlmExtractBtn">👁️ VLM 多模态大模型兜底</button>
+      <button type="button" class="rbtn" id="quickRoiBoxBtn">🔍 框选局部 3× 精识</button>
+      <button type="button" class="rbtn ghost" id="openRescueDetailBtn">全部备用方案 ▾</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel viewer">
+      <div class="filebar">
+        <span class="fileicon"><i data-icon="file"></i></span>
+        <div class="filemeta"><b id="filename">请上传 CAD 图纸 PDF 或图片…</b><small id="fileinfo"></small></div>
+        <span id="preflightBadge" class="pfbadge" hidden></span>
+        <a id="samplePdfLink" class="pdfdl" href="sample/flange-housing.pdf" download hidden>下载示例 PDF</a>
+        <button class="iconbtn" id="expand" title="放大预览" aria-label="放大预览"><i data-icon="expand"></i></button>
+      </div>
+      <div class="canvaswrap">
+        <div class="viewtag"><span class="live"></span><span id="viewModeLabel">图纸预览与问题定位</span></div>
+        <div id="viewport" tabindex="0" aria-label="图纸预览，可缩放并拖动"><div id="sheet"><img id="paper" alt="工程图纸原图" draggable="false"><div id="covOverlay" aria-hidden="true"></div><div id="overlay"></div></div></div>
+        <div id="drawhint" hidden>在图纸上拖动框选区域（松开后可一键 3× 增强 OCR 或 VLM 识图） <button id="cancelBox">取消</button></div>
+        <div class="tools"><button id="less" aria-label="缩小" title="缩小"><i data-icon="minus"></i></button><span id="zoom">100%</span><button id="more" aria-label="放大" title="放大"><i data-icon="plus"></i></button><em></em><button id="fit" aria-label="适应窗口" title="适应窗口"><i data-icon="fit"></i></button></div>
+      </div>
+      <div class="viewfoot">
+        <div class="pagination"><button id="prev" title="上一页" aria-label="上一页">‹</button><span id="pageno">1 / 1</span><button id="next" title="下一页" aria-label="下一页">›</button></div>
+        <div class="viewtoggles">
+          <button id="enhanceViewToggle" class="toggle" role="switch" aria-checked="false" title="对模糊/浅淡扫描件启用高对比锐化增强显示"><span class="switch"></span>清晰度增强</button>
+          <button id="covToggle" class="toggle" role="switch" aria-checked="true" title="在原图上显示识别区域覆盖框与公差-基准关系连线"><span class="switch"></span>区域覆盖与关系线</button>
+          <button id="marks" class="toggle" role="switch" aria-checked="true"><span class="switch"></span>显示标注框</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel results">
+      <div class="rhead modebar">
+        <div class="modeswitch" role="tablist" aria-label="右侧面板切换">
+          <button id="modeReview" class="modebtn active" role="tab" aria-selected="true"><i data-icon="audit"></i>审核问题 <span class="count alertcount" id="auditAlertCount">0</span></button>
+          <button id="modeExtract" class="modebtn" role="tab" aria-selected="false"><i data-icon="list"></i>提取明细 <span class="count" id="count">0</span></button>
+          <button id="modeChat" class="modebtn" role="tab" aria-selected="false">💬 AI 问答</button>
+        </div>
+        <button id="add" class="textbtn" hidden><i data-icon="plus"></i>框选补录</button>
+      </div>
+      <div id="progress" role="status" hidden><span id="progressText"></span><progress max="100" value="0"></progress></div>
+
+      <!-- Pane A: Quick Review Problem List -->
+      <div id="reviewPane" class="rpane">
+        <div id="reviewSummaryBar" class="revsum"></div>
+        <div class="tabs revtabs" role="group" aria-label="审核结论筛选">
+          <button data-rfilter="issues" class="active">问题与风险 <span id="rfIssues">0</span></button>
+          <button data-rfilter="unknown">待确认 <span id="rfUnknown">0</span></button>
+          <button data-rfilter="all">全部 <span id="rfAll">0</span></button>
+          <button data-rfilter="pass">已通过 <span id="rfPass">0</span></button>
+        </div>
+        <div id="reviewList" class="revlist"></div>
+      </div>
+
+      <!-- Pane B: Extracted Items & Manual Editor -->
+      <div id="extractPane" class="rpane" hidden>
+        <div class="tabs" role="group" aria-label="结果状态"><button data-filter="all" class="active">全部</button><button data-filter="pending">待复核 <span id="pending">0</span></button><button data-filter="done">已确认 <span id="done">0</span></button></div>
+        <div id="miniViz" class="miniviz" aria-label="提取分布概览"></div>
+        <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="搜索字段、气泡号【N】或识别内容" aria-label="搜索字段或识别内容"></label>
+        <div id="list"></div>
+        <div id="editor" hidden></div>
+      </div>
+
+      <!-- Pane C: API-Powered LLM Engineering Review Assistant -->
+      <div id="chatPane" class="rpane chatpane" hidden>
+        <div class="chat-statusbar">
+          <span id="chatContextBadge" class="chat-ctx-pill">已自动挂载当前图纸与本体上下文</span>
+          <div class="chat-bar-btns">
+            <label class="chat-vision-chk" title="勾选后会将当前页高清工程图一并传给多模态模型（需模型支持视觉，如 qwen-vl-max / gpt-4o / gemini）">
+              <input type="checkbox" id="chatAttachVision"> 👁️ 附带原图视觉
+            </label>
+            <button type="button" class="chat-mini-btn" id="chatConfigBtn">⚙️ API</button>
+            <button type="button" class="chat-mini-btn" id="chatClearBtn" title="清空当前对话记录">清空</button>
+          </div>
+        </div>
+        <div class="chat-starters" id="chatStarters">
+          <button type="button" class="starter-chip" data-q="请总结当前图纸的核心零件参数、料号变体，并按优先级列出需要整改的必改问题与风险项。">📋 总结参数与必改问题</button>
+          <button type="button" class="starter-chip" data-q="请结合 V2 工程本体知识图谱，解读当前零件的总成 BOM 归属、企业标准 DRB 约束以及关联的历史失效案例风险。">🕸️ 解读本体推理与失效护栏</button>
+          <button type="button" class="starter-chip" data-q="针对当前检出的 FAIL / WARNING / UNKNOWN 规则项，请逐条给出可直接落地的改图建议或需补交的验证文件清单。">🛠️ 逐条给出改图与补证方案</button>
+          <button type="button" class="starter-chip" data-vision="1" data-q="请结合附带的工程图原图画面与已提取明细，复核标题栏、关键公差与技术要求是否有遗漏或模糊存疑之处。">👁️ 多模态视觉复核原图</button>
+        </div>
+        <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+        <form class="chat-composer" id="chatForm">
+          <textarea id="chatInput" rows="2" placeholder="输入关于当前图纸尺寸公差、审核问题、本体关联或改图方案的问题（Enter 发送，Shift+Enter 换行）…"></textarea>
+          <div class="chat-send-col">
+            <button type="submit" id="chatSendBtn" class="chat-send-btn">发送</button>
+            <button type="button" id="chatStopBtn" class="chat-stop-btn" hidden>停止</button>
+          </div>
+        </form>
+      </div>
+
+      <footer class="rfoot"><i data-icon="target"></i><span id="footmsg">点击任一问题、提取项或 AI 回答中的引用标签，自动定位左侧原图</span></footer>
+    </section>
+  </div>
+
+  <!-- Clean Focused Report Section: 100% Centered on the Currently Uploaded / Active PDF -->
+  <section id="reportSection" class="reportwrap" aria-label="当前图纸详细审核问题报告与交互式知识图谱">
+    <div class="rephead">
+      <div class="reptabs" role="tablist" aria-label="报告视图切换">
+        <button class="reptab active" data-reptab="report" role="tab" aria-selected="true">详细审核问题报告</button>
+        <button class="reptab" data-reptab="kggraph" role="tab" aria-selected="false">🕸️ 交互式知识图谱 <span id="kgGraphTabBadge" class="tabpill">263+</span></button>
+        <button class="reptab" data-reptab="ontology" role="tab" aria-selected="false">本体图谱语义增强 (KG V2) <span id="ontTabBadge" class="tabpill">—</span></button>
+        <button class="reptab" data-reptab="completeness" role="tab" aria-selected="false">信息提取完整度全景 <span id="compTabBadge" class="tabpill">—</span></button>
+        <button class="reptab" data-reptab="edm" role="tab" aria-selected="false">参数与公差明细 (EDM)</button>
+        <button class="reptab" data-reptab="tools" role="tab" aria-selected="false">跨图配合 / 版本对比</button>
+        <button class="reptab" data-reptab="rules" role="tab" aria-selected="false">审核规则与标准依据</button>
+      </div>
+      <div class="rephead-right">
+        <span id="repDocLabel" class="repdoclabel"></span>
+      </div>
+    </div>
+
+    <!-- Tab 1 (Default): Full Detailed Issue Report for Current Drawing -->
+    <div id="tab-report" class="tabbody">
+      <div id="demoHintBar" class="demohint" hidden>
+        <span>当前加载的是内置示例图纸。直接拖入或点击右上角 <b>「上传 PDF / 图纸」</b>，系统会自动解析并结合 V2 工程本体知识图谱生成审核问题报告、交互式知识图谱与大模型审图上下文。</span>
+      </div>
+      <div id="extractPulseBar" class="pulsebar" hidden></div>
+      <div id="reportBanner" class="repbanner"></div>
+      <div id="reportDetailBody" class="repdetail"></div>
+    </div>
+
+    <!-- Tab 1.2: Embedded Interactive Knowledge Graph Visual Explorer (vis-network) -->
+    <div id="tab-kggraph" class="tabbody kggraph-tabbody" hidden>
+      <div id="kgExplorerMount"></div>
+    </div>
+
+    <!-- Tab 1.5: V2 Engineering Ontology Multi-Hop Intelligence & Subgraph -->
+    <div id="tab-ontology" class="tabbody" hidden>
+      <div id="ontologyPanel" class="ontpanel"></div>
+    </div>
+
+    <!-- Tab 2: Visual Extraction Completeness & Evidence Boundaries Dashboard -->
+    <div id="tab-completeness" class="tabbody" hidden>
+      <div id="completenessPanel" class="comppanel"></div>
+    </div>
+
+    <!-- Tab 3: Structured EDM Parameter Table for Current Drawing -->
+    <div id="tab-edm" class="tabbody" hidden>
+      <div id="edmPanel" class="edmpanel"></div>
+    </div>
+
+    <!-- Tab 3: On-Demand Cross-Drawing Fit & Version Diff Tools -->
+    <div id="tab-tools" class="tabbody" hidden>
+      <div class="toolgrid">
+        <article class="card">
+          <div class="cardhead">
+            <div>
+              <span class="badge accentbadge">跨图配合计算 · GB/T 1800.2</span>
+              <h3>轴—孔极限间隙/过盈校核</h3>
+            </div>
+            <div class="presetfits">
+              <input id="mateUploadInput" type="file" accept=".pdf,.json" hidden>
+              <button class="tinybtn" id="mateUploadBtn">上传配合件 PDF</button>
+              <button class="tinybtn" id="fitDemoBtn">加载电机轴×配合孔演示</button>
+            </div>
+          </div>
+          <div class="fitform">
+            <label>轴外径特征<select id="fitShaftSel"></select></label>
+            <label>配合孔内径特征<select id="fitHoleSel"></select></label>
+            <label>目标最小间隙 (mm)<input id="fitMinInput" type="number" step="0.001" value="0.000"></label>
+            <label>目标最大间隙 (mm)<input id="fitMaxInput" type="number" step="0.001" value="0.030"></label>
+          </div>
+          <div id="fitResultBox" class="fitresult"></div>
+        </article>
+
+        <article class="card">
+          <div class="cardhead">
+            <div>
+              <span class="badge darkbadge">SEMANTIC DIFF</span>
+              <h3>同图号跨版本差异复审</h3>
+            </div>
+            <div class="diffcontrols">
+              <input id="diffUploadInput" type="file" accept=".pdf,.json" hidden>
+              <button class="tinybtn" id="diffUploadBtn">上传另一版本 PDF 对比当前图</button>
+              <button class="tinybtn" id="diffDemoBtn">演示 V1→V2 复审</button>
+            </div>
+          </div>
+          <div id="diffPanel" class="diffpanel singlecol"></div>
+        </article>
+      </div>
+    </div>
+
+    <!-- Tab 4: Audit Rule Ledger & Standards Reference -->
+    <div id="tab-rules" class="tabbody" hidden>
+      <div class="rulesnote">
+        本工作台采用 <b>六阶段 CAD 矢量图元/CTM 矩阵解析 + AIGDT 工程符号解码 + 靶向局部 OCR</b> 提取图纸，再由 <b>五层 EDM 工程事实模型 + 六层 V2 工程本体知识图谱（37 类 · 44 关系 · 263 受控实体）</b> 联合驱动确定性几何规则与多跳本体图模式推理。所有企业规范（<code>QMS-MI164-01 DRB</code>）、国家标准、历史失效库（<code>JC-CASE</code>）与模拟阈值（<code>DEMO-SPEC-001</code>）均严格区分溯源；缺失跨图配合或试验报告的项保守输出 <code>UNKNOWN</code>，杜绝假阳性误报。
+      </div>
+      <div id="ruleCatalogPanel" class="catalogpanel"></div>
+    </div>
+  </section>
+</main>
+
+<!-- Modal 1: LLM API Configuration -->
+<div id="apiConfigModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h3 id="apiModalTitle">⚙️ 大模型 API 接入配置</h3>
+        <small>纯浏览器前端直连 API · 密钥仅保存在您本地浏览器的 <code>localStorage</code> 中，绝不经过第三方后台</small>
+      </div>
+      <button type="button" class="modal-close" id="closeApiModalBtn" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <label class="mfield">
+        <span>服务商预设一键填入</span>
+        <select id="llmPresetSelect"></select>
+        <small id="llmPresetHint" class="mhint"></small>
+      </label>
+      <div class="mgrid2">
+        <label class="mfield">
+          <span>接口协议格式</span>
+          <select id="llmProtocolSelect">
+            <option value="openai">OpenAI 兼容接口 (/chat/completions)</option>
+            <option value="gemini">Google Gemini 原生接口</option>
+            <option value="anthropic">Anthropic Claude 原生接口</option>
+          </select>
+        </label>
+        <label class="mfield">
+          <span>模型名称 (Model ID)</span>
+          <input id="llmModelInput" type="text" placeholder="如 qwen-vl-max / deepseek-chat / gpt-4o">
+        </label>
+      </div>
+      <label class="mfield">
+        <span>API Base URL</span>
+        <input id="llmBaseUrlInput" type="url" placeholder="如 https://api.deepseek.com/v1 或 https://dashscope.aliyuncs.com/compatible-mode/v1">
+      </label>
+      <label class="mfield">
+        <span>API Key 密钥</span>
+        <div class="mpwd-row">
+          <input id="llmApiKeyInput" type="password" placeholder="sk-...（本地 Ollama 可留空）" autocomplete="off">
+          <button type="button" class="tinybtn" id="toggleApiKeyVisBtn">显示</button>
+        </div>
+      </label>
+      <div id="apiTestStatus" class="api-test-status" hidden></div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="tinybtn" id="clearApiConfigBtn">清除本地密钥</button>
+      <button type="button" class="tinybtn" id="testApiConnBtn">🔌 测试连通性</button>
+      <div class="grow"></div>
+      <button type="button" class="btn primary" id="saveApiConfigBtn" style="height:36px;font-size:13.5px">保存并启用</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal 2: Blurry / Problematic PDF 4-Tier Fallback Rescue Center -->
+<div id="rescueModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="rescueModalTitle">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <div>
+        <h3 id="rescueModalTitle">🛠️ 模糊 / 扫描 / 异常 PDF 图纸四级备用解决方案</h3>
+        <small>针对低清扫描件、拍照蓝图、文字转曲 (SHX)、字体乱码或伪矢量水印件的分级兜底救援体系</small>
+      </div>
+      <button type="button" class="modal-close" id="closeRescueModalBtn" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="rescueDiagBox" class="rescue-diag-box"></div>
+      <div class="rescue-grid">
+        <article class="rescue-card">
+          <div class="rc-badge t1">第一级 · 纯本地零成本 CV 增强</div>
+          <h4>⚡ 超采样锐化 + 去底灰自适应切片 OCR</h4>
+          <p>对扫描灰底、褪色蓝图或轻微失焦 PDF 执行 <b>3.2× 超采样重渲染 → 1%~96% 动态对比度拉伸与背景净白 → 3×3 Unsharp Mask 边缘卷积锐化</b>，再进行全图重叠网格切片重识别。</p>
+          <button type="button" class="rbtn pri" id="modalCvEnhanceBtn">立即运行 CV 锐化深度重解析</button>
+        </article>
+        <article class="rescue-card">
+          <div class="rc-badge t2">第二级 · 多模态视觉大模型兜底</div>
+          <h4>👁️ VLM 分区高清切片语义提取</h4>
+          <p>当传统 OCR 因重度模糊、印章遮挡或手写批注失效时，自动将图纸切分为 <b>「全页总览 + 右下标题栏/技术要求高倍切片 + 主视图公差切片」</b> 传入多模态大模型（如 <code>qwen-vl-max</code> / <code>gpt-4o</code> / <code>gemini-2.5-pro</code>），输出结构化数据并接入本体审图引擎。</p>
+          <button type="button" class="rbtn vlm" id="modalVlmExtractBtn">调用多模态大模型 (VLM) 兜底精析</button>
+        </article>
+        <article class="rescue-card">
+          <div class="rc-badge t3">第三级 · 关键公差人机协同精识</div>
+          <h4>🎯 局部 3× 框选精识 + 画布高对比滤镜</h4>
+          <p>针对微米级关键公差（防止 <code>0.05</code> 与 <code>0.5</code>、<code>+</code> 与 <code>±</code> 误读），开启画布高对比清晰度增强后，直接在原图模糊处拉框，一键执行 <b>局部 3× 放大锐化 OCR 或单框 VLM 识图</b> 并强制标记人工复核。</p>
+          <button type="button" class="rbtn" id="modalRoiBoxBtn">进入原图框选局部精识模式</button>
+        </article>
+        <article class="rescue-card">
+          <div class="rc-badge t4">第四级 · 工程源头根治与侧车导入</div>
+          <h4>📦 结构化侧车导入 &amp; 上游导出规范</h4>
+          <p>支持直接导入历史校核/PLM 导出的结构化 JSON 数据包恢复审图；若需上游重发图纸，建议要求：<b>① CAD 原生导出 PDF（勾选 SHX 转 TrueType 文本）；② 纸质件按 ≥300~600 DPI 无损灰度扫描；③ 附带 DXF 或 3D STEP AP242 (PMI)</b>。</p>
+          <input id="sidecarJsonInput" type="file" accept=".json" hidden>
+          <button type="button" class="rbtn" id="modalImportJsonBtn">📂 导入结构化标注 JSON 补齐</button>
+        </article>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status"></div>
+<script type="module" src="app.js?v=20261201a"></script>
+</body></html>

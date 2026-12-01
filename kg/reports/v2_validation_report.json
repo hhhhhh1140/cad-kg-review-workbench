@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "timestamp": "2026-12-01T12:35:25+08:00",
+  "checks": [
+    "json_schema_2020_12",
+    "tbox_class_hierarchy_and_domain_range",
+    "zero_duplicate_ids_and_triples",
+    "zero_orphan_entities",
+    "clean_standardized_terms",
+    "ontology_graph_pattern_inference"
+  ],
+  "summary": {
+    "entities": 263,
+    "edges": 373,
+    "terms": 70,
+    "rules": 11,
+    "orphans": 0,
+    "edge_origins": {
+      "ontology": 142,
+      "fact": 187,
+      "extracted": 34,
+      "inferred": 10
+    },
+    "class_counts": {
+      "Project": 1,
+      "ProductFamily": 4,
+      "EnterpriseStandard": 1,
+      "Standard": 4,
+      "StandardVersion": 4,
+      "CustomerRequirement": 4,
+      "Clause": 16,
+      "MaterialGrade": 7,
+      "Housing": 3,
+      "Gear": 2,
+      "SealingRing": 3,
+      "Part": 11,
+      "Assembly": 3,
+      "PartOccurrence": 33,
+      "MaterialSpecification": 12,
+      "Drawing": 3,
+      "DrawingRevision": 3,
+      "Sheet": 3,
+      "PartRevision": 3,
+      "PartVariant": 4,
+      "Annotation": 3,
+      "FeatureOccurrence": 6,
+      "DimensionSpecification": 5,
+      "DimensionalTolerance": 4,
+      "ProcessRequirement": 3,
+      "SurfaceSpecification": 2,
+      "FunctionalRole": 1,
+      "HistoricalCase": 7,
+      "FailureMode": 7,
+      "FailureCause": 7,
+      "Control": 7,
+      "ECN": 6,
+      "ReviewRule": 11,
+      "Concept": 70
+    }
+  }
+}
