@@ -1,6 +1,6 @@
 // Pure-Browser API LLM Engineering Review Assistant & Multimodal VLM Fallback Parser
 // Supports OpenAI-Compatible (DeepSeek / Qwen / SiliconFlow / GLM / OpenRouter / OpenAI / Ollama), Gemini & Claude.
-import { renderPage, enhanceBlueprintCanvas, tidyText } from './recognition.js?v=20261201a';
+import { renderPage, enhanceBlueprintCanvas, tidyText } from './recognition.js?v=20261201b';
 
 const STORAGE_KEY = 'drawing_workbench_llm_config_v1';
 

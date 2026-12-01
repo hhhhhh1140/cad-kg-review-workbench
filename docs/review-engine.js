@@ -672,11 +672,15 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   const allNotesText = noteItems.map(n => n.value).join(' ； ');
   let generalTolerance = null;
   const gbt1804 = (allNotesText + ' ' + metadata.titleGenTol).match(/(?:GB\/?T\s*1804|ISO\s*2768)\s*[-—:：]?\s*([fmcvFMCV])(?:\s*([HKL]))?/);
-  const explicitGenPm = allNotesText.match(/(?:未注|无指示|一般)[^。；\n]{0,20}(?:公差|允许差)[^±\d。；\n]{0,14}±\s*(\d+(?:\.\d+)?)\s*(?:mm)?/) ||
+  const explicitGenPm = allNotesText.match(/(?:未注|无指示|一般|普通)[^。；\n]{0,22}(?:公差|允许差)[^±\d。；\n]{0,18}±\s*(\d+(?:\.\d+)?)\s*(?:mm)?/) ||
     allNotesText.match(/尺寸(?:公差|允许差)[^±\d。；\n]{0,12}±\s*(\d+(?:\.\d+)?)\s*(?:mm)?/) ||
     metadata.titleGenTol.match(/±\s*(\d+(?:\.\d+)?)/);
+  const segmentedGenTable = /普通尺寸[允多]许差|无指示尺寸[允多]许差根据普通[允多]许差/.test(allNotesText);
   if (gbt1804) {
     generalTolerance = { type: 'standard', standard: gbt1804[0].toUpperCase().includes('ISO') ? 'ISO 2768' : 'GB/T 1804', grade: gbt1804[1].toLowerCase(), geomGrade: gbt1804[2] || null };
+  } else if (segmentedGenTable) {
+    const pmMatches = [...allNotesText.matchAll(/±\s*(\d+(?:\.\d+)?)/g)].map(m => +m[1]).filter(n => n > 0 && n <= 1.0);
+    generalTolerance = { type: 'standard', standard: '图面普通尺寸允许差表', grade: pmMatches.length ? `分段±${Math.min(...pmMatches)}~±${Math.max(...pmMatches)}mm` : '分段表', geomGrade: null };
   } else if (explicitGenPm) {
     generalTolerance = { type: 'explicit_pm', standard: metadata.titleGenTol ? '标题栏无指示尺寸公差' : '技术要求明示未注公差', explicitMm: +explicitGenPm[1] };
   }

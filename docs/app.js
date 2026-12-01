@@ -1,15 +1,15 @@
-import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261201a';
+import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261201b';
 import {
   STANDARDS_INDEX, REVIEW_STATES, FUNCTIONAL_ROLES,
   buildEDM, runDesignReview, evaluateShaftHoleFit, runVersionDiffReview, exportReviewMarkdown,
   formatDimLimitDesc, computeCompletenessReport, fmtMm, fmtSignedMm
-} from './review-engine.js?v=20261201a';
-import { createKGExplorer } from './kg-explorer.js?v=20261201a';
+} from './review-engine.js?v=20261201b';
+import { createKGExplorer } from './kg-explorer.js?v=20261201b';
 import {
   LLM_PROVIDER_PRESETS, loadLLMConfig, saveLLMConfig, clearLLMConfig, isLLMConfigured,
   buildDrawingSystemPrompt, captureDrawingImagesForVLM, callLLMChat,
   runVlmFallbackExtraction, recognizeRegionWithVLM, renderChatMarkdown
-} from './llm-assistant.js?v=20261201a';
+} from './llm-assistant.js?v=20261201b';
 
 const $=id=>document.getElementById(id);
 const patterns={
@@ -103,9 +103,20 @@ function setBusy(flag,msg=''){
 function progress(msg,fraction){$('progressText').textContent=msg;$('progress').querySelector('progress').value=Math.round(fraction*100);}
 function teardown(){fileURLs.forEach(URL.revokeObjectURL);fileURLs=[];if(img)URL.revokeObjectURL(img.src);if(pdf)pdf.destroy().catch(()=>{});}
 
+function toggleAiDock(forceState=null){
+  const dock=$('aiDock'),handle=$('aiDockHandle');
+  if(!dock)return false;
+  const open=forceState===null?!dock.classList.contains('open'):Boolean(forceState);
+  dock.classList.toggle('open',open);
+  if(handle)handle.setAttribute('aria-expanded',String(open));
+  if(open)renderChatMessages();
+  return open;
+}
+
 function switchRightMode(mode){
+  if(mode==='chat'){toggleAiDock(true);return;}
   rightMode=mode;
-  for(const [m,btnId,paneId] of [['review','modeReview','reviewPane'],['extract','modeExtract','extractPane'],['chat','modeChat','chatPane']]){
+  for(const [m,btnId,paneId] of [['review','modeReview','reviewPane'],['extract','modeExtract','extractPane']]){
     const btn=$(btnId),pane=$(paneId);
     if(btn){btn.classList.toggle('active',mode===m);btn.setAttribute('aria-selected',String(mode===m));}
     if(pane)pane.hidden=mode!==m;
@@ -113,13 +124,11 @@ function switchRightMode(mode){
   $('add').hidden=mode!=='extract';
   $('viewModeLabel').textContent=mode==='review'
     ?'图纸问题定位（点击右侧或下方问题自动缩放）'
-    :(mode==='chat'?'AI 审图助手联动模式（点击对话中引用标签自动定位原图）':'图纸提取明细定位');
-  if(mode==='chat')renderChatMessages();
+    :'图纸提取明细定位';
   paintMarks();
 }
 $('modeExtract').onclick=()=>switchRightMode('extract');
 $('modeReview').onclick=()=>switchRightMode('review');
-if($('modeChat'))$('modeChat').onclick=()=>switchRightMode('chat');
 
 function activateReportTab(tab,scroll=false){
   document.querySelectorAll('[data-reptab]').forEach(x=>{
@@ -814,7 +823,6 @@ function handleAuditActions(e){
     const r=currentReview?.results?.find(x=>x.id===askBtn.dataset.askRev);
     if(r){
       askAssistantQuestion(`请深入解析审核项 [${r.ruleId}]「${r.title}」（当前状态：${r.status}，实际发现：${r.actualValue}），说明潜在工程失效风险，并给出可直接写入图纸或 PLM 的具体整改方案。`);
-      $('viewport')?.scrollIntoView({behavior:'smooth',block:'center'});
     }
     return;
   }
@@ -1407,6 +1415,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(!$('apiConfigModal')?.hidden){$('apiConfigModal').hidden=true;return;}
     if(!$('rescueModal')?.hidden){$('rescueModal').hidden=true;return;}
+    if($('aiDock')?.classList.contains('open')){toggleAiDock(false);return;}
     if(boxing){autoRoiOcrPending=false;cancelBox();}
     else if(document.querySelector('.viewer.enlarged'))$('expand').click();
     else if(selected)closeEditor();
@@ -1452,10 +1461,7 @@ async function runExtractAndAudit(scrollToReport=false,extractOpts={}){
     renderList();
     const rc=currentReview?.counts||{};
     toast(result.warning||(fresh.length?`${extractOpts.forceEnhancedOCR?'CV 增强重解析完成':'解析审核完成'}：提取 ${fresh.length} 项，检出 ${rc.FAIL||0} 项必改问题 / ${rc.WARNING||0} 项风险 / ${rc.UNKNOWN||0} 项待确认`:'未找到可读文字，可启用 VLM 多模态兜底或框选局部精识。'));
-    if(scrollToReport&&fresh.length){
-      activateReportTab('report',false);
-      setTimeout(()=>$('reportSection')?.scrollIntoView({behavior:'smooth',block:'start'}),180);
-    }
+    // Stay in place on the current workspace view without auto-scrolling down to the report section
   }
   catch(e){toast('解析审核未完成：'+(e.message||e));}
   finally{setBusy(false);renderList();}
@@ -1532,6 +1538,8 @@ function syncApiStatusUI(){
   const ok=isLLMConfigured(llmConfig);
   const dot=$('apiStatusDot');
   if(dot)dot.classList.toggle('ready',ok);
+  const dockDot=$('aiDockDot');
+  if(dockDot)dockDot.classList.toggle('ready',ok);
   if($('chatAttachVision'))$('chatAttachVision').checked=Boolean(llmConfig.attachImage);
 }
 
@@ -1694,14 +1702,15 @@ function initIntegratedWorkbenchModules(){
       onLocateBox:(box,lbl)=>locateNormalizedBoxOnSheet(box,lbl),
       onAskAI:promptText=>{
         askAssistantQuestion(promptText,false);
-        $('viewport')?.scrollIntoView({behavior:'smooth',block:'center'});
       }
     });
   }
 
-  // 2. Top Navigation Shortcuts
+  // 2. Top Navigation Shortcuts & Collapsible Right-Edge AI Sidebar Drawer
   if($('jumpGraphTopBtn'))$('jumpGraphTopBtn').onclick=()=>activateReportTab('kggraph',true);
-  if($('jumpChatTopBtn'))$('jumpChatTopBtn').onclick=()=>{switchRightMode('chat');$('chatInput')?.focus();};
+  if($('jumpChatTopBtn'))$('jumpChatTopBtn').onclick=()=>{toggleAiDock(true);$('chatInput')?.focus();};
+  if($('aiDockHandle'))$('aiDockHandle').onclick=()=>{const opened=toggleAiDock();if(opened)$('chatInput')?.focus();};
+  if($('aiDockCollapseBtn'))$('aiDockCollapseBtn').onclick=()=>toggleAiDock(false);
   if($('openApiConfigBtn'))$('openApiConfigBtn').onclick=openApiModal;
   if($('chatConfigBtn'))$('chatConfigBtn').onclick=openApiModal;
   if($('openRescueBtn'))$('openRescueBtn').onclick=openRescueModal;

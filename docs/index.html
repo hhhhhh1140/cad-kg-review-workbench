@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261201a"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261201b"></head>
 <body>
 <header class="top">
   <div class="brand"><img src="mark.svg" width="32" height="32" alt=""><strong>图析</strong></div>
@@ -83,7 +83,6 @@
         <div class="modeswitch" role="tablist" aria-label="右侧面板切换">
           <button id="modeReview" class="modebtn active" role="tab" aria-selected="true"><i data-icon="audit"></i>审核问题 <span class="count alertcount" id="auditAlertCount">0</span></button>
           <button id="modeExtract" class="modebtn" role="tab" aria-selected="false"><i data-icon="list"></i>提取明细 <span class="count" id="count">0</span></button>
-          <button id="modeChat" class="modebtn" role="tab" aria-selected="false">💬 AI 问答</button>
         </div>
         <button id="add" class="textbtn" hidden><i data-icon="plus"></i>框选补录</button>
       </div>
@@ -110,35 +109,7 @@
         <div id="editor" hidden></div>
       </div>
 
-      <!-- Pane C: API-Powered LLM Engineering Review Assistant -->
-      <div id="chatPane" class="rpane chatpane" hidden>
-        <div class="chat-statusbar">
-          <span id="chatContextBadge" class="chat-ctx-pill">已自动挂载当前图纸与本体上下文</span>
-          <div class="chat-bar-btns">
-            <label class="chat-vision-chk" title="勾选后会将当前页高清工程图一并传给多模态模型（需模型支持视觉，如 qwen-vl-max / gpt-4o / gemini）">
-              <input type="checkbox" id="chatAttachVision"> 👁️ 附带原图视觉
-            </label>
-            <button type="button" class="chat-mini-btn" id="chatConfigBtn">⚙️ API</button>
-            <button type="button" class="chat-mini-btn" id="chatClearBtn" title="清空当前对话记录">清空</button>
-          </div>
-        </div>
-        <div class="chat-starters" id="chatStarters">
-          <button type="button" class="starter-chip" data-q="请总结当前图纸的核心零件参数、料号变体，并按优先级列出需要整改的必改问题与风险项。">📋 总结参数与必改问题</button>
-          <button type="button" class="starter-chip" data-q="请结合 V2 工程本体知识图谱，解读当前零件的总成 BOM 归属、企业标准 DRB 约束以及关联的历史失效案例风险。">🕸️ 解读本体推理与失效护栏</button>
-          <button type="button" class="starter-chip" data-q="针对当前检出的 FAIL / WARNING / UNKNOWN 规则项，请逐条给出可直接落地的改图建议或需补交的验证文件清单。">🛠️ 逐条给出改图与补证方案</button>
-          <button type="button" class="starter-chip" data-vision="1" data-q="请结合附带的工程图原图画面与已提取明细，复核标题栏、关键公差与技术要求是否有遗漏或模糊存疑之处。">👁️ 多模态视觉复核原图</button>
-        </div>
-        <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
-        <form class="chat-composer" id="chatForm">
-          <textarea id="chatInput" rows="2" placeholder="输入关于当前图纸尺寸公差、审核问题、本体关联或改图方案的问题（Enter 发送，Shift+Enter 换行）…"></textarea>
-          <div class="chat-send-col">
-            <button type="submit" id="chatSendBtn" class="chat-send-btn">发送</button>
-            <button type="button" id="chatStopBtn" class="chat-stop-btn" hidden>停止</button>
-          </div>
-        </form>
-      </div>
-
-      <footer class="rfoot"><i data-icon="target"></i><span id="footmsg">点击任一问题、提取项或 AI 回答中的引用标签，自动定位左侧原图</span></footer>
+      <footer class="rfoot"><i data-icon="target"></i><span id="footmsg">点击任一问题或提取项，自动缩放定位到左侧原图</span></footer>
     </section>
   </div>
 
@@ -335,6 +306,48 @@
   </div>
 </div>
 
+<!-- Right-Edge Collapsible LLM Q&A Sidebar Drawer -->
+<aside id="aiDock" class="aidock" aria-label="大模型审图问答右侧栏">
+  <button type="button" id="aiDockHandle" class="aidock-handle" title="展开或收起右侧大模型审图问答" aria-expanded="false">
+    <span class="apidot" id="aiDockDot"></span>
+    <span class="aidock-handle-text">💬 AI 问答</span>
+    <span class="aidock-chevron" id="aiDockChevron">‹</span>
+  </button>
+  <div class="aidock-panel">
+    <div class="aidock-head">
+      <div class="aidock-head-title">
+        <strong>💬 大模型审图问答</strong>
+        <small id="chatContextBadge">已自动挂载当前图纸与本体上下文</small>
+      </div>
+      <div class="aidock-head-btns">
+        <button type="button" class="chat-mini-btn" id="chatConfigBtn" title="配置大模型 API">⚙️ API</button>
+        <button type="button" class="chat-mini-btn" id="chatClearBtn" title="清空当前对话记录">清空</button>
+        <button type="button" class="aidock-collapse-btn" id="aiDockCollapseBtn" title="收起侧边问答栏">收起 ⇥</button>
+      </div>
+    </div>
+    <div class="chat-statusbar">
+      <label class="chat-vision-chk" title="勾选后会将当前页高清工程图一并传给多模态模型（需模型支持视觉，如 qwen-vl-max / gpt-4o / gemini）">
+        <input type="checkbox" id="chatAttachVision"> 👁️ 附带当前图纸画面（多模态）
+      </label>
+      <span class="chat-tip-mini">点击回答引用可定位左侧原图</span>
+    </div>
+    <div class="chat-starters" id="chatStarters">
+      <button type="button" class="starter-chip" data-q="请总结当前图纸的核心零件参数、料号变体，并按优先级列出需要整改的必改问题与风险项。">📋 总结参数与必改问题</button>
+      <button type="button" class="starter-chip" data-q="请结合 V2 工程本体知识图谱，解读当前零件的总成 BOM 归属、企业标准 DRB 约束以及关联的历史失效案例风险。">🕸️ 解读本体推理与失效护栏</button>
+      <button type="button" class="starter-chip" data-q="针对当前检出的 FAIL / WARNING / UNKNOWN 规则项，请逐条给出可直接落地的改图建议或需补交的验证文件清单。">🛠️ 逐条给出改图与补证方案</button>
+      <button type="button" class="starter-chip" data-vision="1" data-q="请结合附带的工程图原图画面与已提取明细，复核标题栏、关键公差与技术要求是否有遗漏或模糊存疑之处。">👁️ 多模态视觉复核原图</button>
+    </div>
+    <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+    <form class="chat-composer" id="chatForm">
+      <textarea id="chatInput" rows="2" placeholder="输入关于当前图纸尺寸公差、审核问题、本体关联或改图方案的问题（Enter 发送，Shift+Enter 换行）…"></textarea>
+      <div class="chat-send-col">
+        <button type="submit" id="chatSendBtn" class="chat-send-btn">发送</button>
+        <button type="button" id="chatStopBtn" class="chat-stop-btn" hidden>停止</button>
+      </div>
+    </form>
+  </div>
+</aside>
+
 <div id="toast" role="status"></div>
-<script type="module" src="app.js?v=20261201a"></script>
+<script type="module" src="app.js?v=20261201b"></script>
 </body></html>

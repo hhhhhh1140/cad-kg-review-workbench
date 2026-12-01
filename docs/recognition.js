@@ -1972,6 +1972,54 @@ export async function recognizeRegionCrop({ pdfPage = null, imgEl = null, normRe
   }
 }
 
+// Clean common OCR symbol/Chinese engineering misreads on rasterized CAD drawings
+function cleanOcrEngineeringText(raw) {
+  let s = tidyText(raw);
+  if (!s) return '';
+  s = s
+    .replace(/\\a(?=\d)/g, '⌀')
+    .replace(/(?<=\d)\s*[土£士]\s*(?=\d)/g, '±')
+    .replace(/(?:^|\s)[土£士]\s*(?=\d+(?:\.\d+)?)/g, ' ±')
+    .replace(/(\d+(?:\.\d{1,2}))\s*[tT]\s*(0\.\d{1,3})\b/g, '$1±$2')
+    .replace(/(\d+(?:\.\d{1,2}))\s*\+\s*£\s*(\d+(?:\.\d{1,3}))/g, '$1±$2')
+    .replace(/(\d+\.\d{1,2})\s+[12]\s*(0\.\d{1,3})\b/g, '$1±$2')
+    .replace(/(^|\s)(\d)4(0\.\d{2})\b/g, '$1$2±$3')
+    .replace(/(\d+(?:\.\d{1,2}))\s*4\s*(0\.\d{2})\s*mm/gi, '$1±$2mm')
+    .replace(/多许差/g, '允许差')
+    .replace(/尺寸多许/g, '尺寸允许')
+    .replace(/条曲|类曲/g, '翘曲')
+    .replace(/蛋斜|牌斜/g, '歪斜')
+    .replace(/注闻材料/g, '注塑材料')
+    .replace(/表面钱锡/g, '表面镀锡')
+    .replace(/减料技模/g, '减料拔模')
+    .replace(/\b[S3]RD\s*ANGLE\s*PRO[EJ]*CTION\b/gi, '3RD ANGLE PROJECTION');
+  return tidyText(s);
+}
+
+function isBorderOrOcrJunk(str, normB) {
+  const s = String(str || '').trim();
+  if (!s) return true;
+  const cx = normB[0] + normB[2] / 2, cy = normB[1] + normB[3] / 2;
+  // Filter outer frame zone coordinates (1~16, A~H)
+  if ((cx < 0.036 || cx > 0.964 || cy < 0.035 || cy > 0.965) && s.length <= 4) return true;
+  // Filter pure punctuation/bars
+  if (/^[\s|_\-—=~.,:;'"`^<>\\/\[\](){}·•+]+$/.test(s)) return true;
+  // Filter short lowercase/garbled OCR artifacts with no digits or CJK
+  if (!/[\d\u4e00-\u9fff]/.test(s)) {
+    const letters = s.replace(/[^A-Za-z]/g, '');
+    if (letters.length <= 3 && !/^(?:A[0-4]|NBR|POM|PBT|ABS|EPDM|FKM|MIN|MAX|REF|TYP|CAD|REV|DWG|RA|RZ|H62|SUS)$/i.test(letters)) {
+      // Keep single uppercase datum letter only if isolated and crisp
+      if (!/^[A-HJ-Z]$/.test(s)) return true;
+    }
+    if (s.length <= 5 && /^[^A-Z\u4e00-\u9fff]*$/.test(s)) return true;
+  }
+  return false;
+}
+
+function isBoilerplateLine(s) {
+  return /COPYRIGHT|NINGBO\s*JINGCHENG|property\s+of|upon\s+request|directly\s+nor\s+indirectly|detrimental\s+to|NOT\s+TO\s+BE\s+MODIFIED|DO\s+NOT\s+SCALE|PanHuo|ZhongHe\s*Town|Production\s+[A-Z]|the\s+interests\s+of|drawing\s+and\s+information/i.test(s);
+}
+
 export async function extract({ pdf, img, pages, progress, options = {} }) {
   const { forceEnhancedOCR = false, enhanceImage = false } = options;
   const results = [];
@@ -1984,7 +2032,70 @@ export async function extract({ pdf, img, pages, progress, options = {} }) {
     return ocrState;
   };
 
-  const runTiledFullPageOCR = async (srcCanvas, pageNo, existingItems = [], doEnhance = false) => {
+  // High-res sub-region OCR helper with optional +90deg CW rotation, whitelist, and exact inverse bbox mapping
+  const ocrSubRegion = async (workCanvas, normRect, { scale = 2.4, psm = 11, rotate = 0, enhance = false, whitelist = '' } = {}) => {
+    const W = workCanvas.width, H = workCanvas.height;
+    const sx = Math.max(0, Math.floor(normRect[0] * W));
+    const sy = Math.max(0, Math.floor(normRect[1] * H));
+    const sw = Math.max(12, Math.min(W - sx, Math.ceil((normRect[2] - normRect[0]) * W)));
+    const sh = Math.max(12, Math.min(H - sy, Math.ceil((normRect[3] - normRect[1]) * H)));
+    const effScale = Math.min(scale, 2800 / Math.max(sw, sh));
+    const dw = Math.max(12, Math.round(sw * effScale));
+    const dh = Math.max(12, Math.round(sh * effScale));
+    const pad = 22;
+
+    const c = document.createElement('canvas');
+    c.width = (rotate ? dh : dw) + pad * 2;
+    c.height = (rotate ? dw : dh) + pad * 2;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    if ('imageSmoothingEnabled' in ctx) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; }
+    ctx.save();
+    if (rotate > 0) {
+      ctx.translate(pad + dh, pad);
+      ctx.rotate(Math.PI / 2);
+    } else {
+      ctx.translate(pad, pad);
+    }
+    ctx.drawImage(workCanvas, sx, sy, sw, sh, 0, 0, dw, dh);
+    ctx.restore();
+    if (enhance) enhanceBlueprintCanvas(c, { sharpen: 0.9, whitenBg: true });
+
+    const { worker } = await ensureOCR();
+    await worker.setParameters({ tessedit_pageseg_mode: String(psm), tessedit_char_whitelist: whitelist, preserve_interword_spaces: whitelist ? '0' : '1' });
+    ocrCallCount++;
+    const { data } = await worker.recognize(c, {}, { blocks: true, text: true });
+    c.width = c.height = 0;
+
+    const lines = [];
+    for (const block of data.blocks ?? []) for (const para of block.paragraphs ?? []) for (const line of para.lines ?? []) {
+      const str = cleanOcrEngineeringText(line.text);
+      if (!str) continue;
+      const b = line.bbox;
+      let u0, v0, u1, v1;
+      if (rotate > 0) {
+        // Inverse of +90deg CW: rx = pad + dh - v, ry = pad + u
+        u0 = Math.max(0, b.y0 - pad);
+        u1 = Math.min(dw, b.y1 - pad);
+        v0 = Math.max(0, dh - (b.x1 - pad));
+        v1 = Math.min(dh, dh - (b.x0 - pad));
+      } else {
+        u0 = Math.max(0, b.x0 - pad);
+        v0 = Math.max(0, b.y0 - pad);
+        u1 = Math.min(dw, b.x1 - pad);
+        v1 = Math.min(dh, b.y1 - pad);
+      }
+      const px0 = sx + u0 / effScale, py0 = sy + v0 / effScale;
+      const px1 = sx + u1 / effScale, py1 = sy + v1 / effScale;
+      const box = normBox(px0, py0, px1, py1, W, H);
+      lines.push({ text: str, box, cx: box[0] + box[2] / 2, cy: box[1] + box[3] / 2, rawVp: [px0, py0, px1, py1] });
+    }
+    return lines;
+  };
+
+  // Structured 5-Stage Raster CAD Blueprint Extraction Pipeline (Title/Rev/TolTable + Main OCR + TechNotes + 90deg Vertical + Balloons)
+  const runStructuredRasterCADOCR = async (srcCanvas, pageNo, existingItems = [], doEnhance = false) => {
     let workCanvas = srcCanvas;
     let cloned = false;
     if (doEnhance && typeof srcCanvas.getContext === 'function') {
@@ -1992,49 +2103,338 @@ export async function extract({ pdf, img, pages, progress, options = {} }) {
       workCanvas.width = srcCanvas.width;
       workCanvas.height = srcCanvas.height;
       workCanvas.getContext('2d').drawImage(srcCanvas, 0, 0);
-      enhanceBlueprintCanvas(workCanvas, { sharpen: 0.95, whitenBg: true });
+      enhanceBlueprintCanvas(workCanvas, { sharpen: 0.9, whitenBg: true });
       cloned = true;
     }
+    const W = workCanvas.width, H = workCanvas.height;
+    const srcTag = doEnhance ? '增强OCR' : 'OCR';
+    const out = [];
+    let seq = existingItems.length;
+    const pushStructured = (category, label, value, box) => {
+      const val = cleanOcrEngineeringText(value);
+      if (!val) return null;
+      const it = {
+        id: `${srcTag}-${pageNo}-${++seq}`,
+        label, value: val, category,
+        box, page: pageNo, review: true, source: srcTag
+      };
+      out.push(it);
+      return it;
+    };
+
+    const regionsMeta = { titleBlock: null, revisionTable: null, variantTable: null };
+
+    // Stage R1-A: Bottom-Right Title Block (integer scale = 2 on low-res, 1 on >=2400px to avoid nearest-neighbor aliasing)
+    progress(`第 ${pageNo}/${pages} 页 · 精切识别标题栏与图号区`, (pageNo - 0.88) / pages);
+    const tbScale = W < 2200 ? 2 : 1;
+    const cellScale = W < 2200 ? 3 : 2;
+    const tbRect = [0.78, 0.56, 0.985, 0.972];
+    const tbLines = await ocrSubRegion(workCanvas, tbRect, { scale: tbScale, psm: 11, enhance: doEnhance });
+    const hasTitleAnchor = tbLines.some(l => /PART\s*NAME|SCALE|CODE|SIZE|MATERIAL|ANGLE|图号|零件|比例|材料|NINGBO|JINGCHENG/i.test(l.text));
+    if (hasTitleAnchor) {
+      regionsMeta.titleBlock = [0.785, 0.57, 0.195, 0.395];
+      const findBelow = (anchor, rx = 0.055, dyMax = 0.048, filterFn = () => true) =>
+        tbLines
+          .filter(o => o !== anchor && o.cy > anchor.cy + 0.004 && o.cy - anchor.cy <= dyMax &&
+            Math.abs(o.cx - anchor.cx) <= rx && !isBoilerplateLine(o.text) && filterFn(o.text))
+          .sort((a, b) => (a.cy - anchor.cy) + Math.abs(a.cx - anchor.cx) * 0.5)[0];
+
+      // Part Name
+      const pnAnchor = tbLines.find(l => /PART\s*NAME|零件名称|品名/i.test(l.text));
+      const pnHit = (pnAnchor && findBelow(pnAnchor, 0.065, 0.045, t => /[\u4e00-\u9fff]{2,}|[A-Za-z]{4,}/.test(t) && !/WEIGHT|MATERIAL|SCALE|CODE|SIZE|CAD|ANGLE/i.test(t))) ||
+        tbLines.find(l => l.cy > 0.81 && l.cy < 0.865 && l.cx < 0.885 && /[\u4e00-\u9fff]{2,}/.test(l.text));
+      if (pnHit) pushStructured('基本信息', '零件名称', pnHit.text, pnHit.box);
+
+      // Weight
+      const wtHit = tbLines.find(l => /\b\d+(?:\.\d+)?\s*(?:g|kg)\b/i.test(l.text) && l.cy > 0.80 && l.cy < 0.87);
+      if (wtHit) pushStructured('基本信息', '重量', wtHit.text.match(/\d+(?:\.\d+)?\s*(?:g|kg)/i)[0], wtHit.box);
+
+      // Material (strictly inside MATERIAL column x > 0.895, ignore WEIGHT/g misreads like "ug")
+      const matAnchor = tbLines.find(l => /\bMATERIAL\b|材料/i.test(l.text) && l.cy > 0.78 && l.cy < 0.88);
+      const matHit = matAnchor && tbLines
+        .filter(o => o !== matAnchor && o.cx > 0.898 && o.cy > matAnchor.cy + 0.005 && o.cy - matAnchor.cy <= 0.032 &&
+          /[A-Z0-9\u4e00-\u9fff]{2,}/.test(o.text) && !/^[a-z]{1,3}$/.test(o.text) && !/CAD|DRAWING|CODE|SCALE|SIZE|MODIFIED|WEIGHT/i.test(o.text))
+        .sort((a, b) => a.cy - b.cy)[0];
+      if (matHit) pushStructured('基本信息', '材料牌号', matHit.text, matHit.box);
+
+      // Scale
+      const scHit = tbLines.find(l => /^\d+\s*:\s*\d+$/.test(l.text.replace(/\s+/g, '')) && l.cy > 0.85 && l.cy < 0.91);
+      if (scHit) pushStructured('基本信息', '图纸比例', scHit.text.replace(/\s+/g, ''), scHit.box);
+
+      // Part Code (cell-targeted alphanumeric whitelist OCR below CODE avoids border line occlusion)
+      const codeAnchor = tbLines.find(l => /\bCODE\b|零件编码/i.test(l.text));
+      let codeHit = (codeAnchor && findBelow(codeAnchor, 0.055, 0.045, t => /[A-Z0-9]{5,}/i.test(t) && !/SCALE|REV|SIZE/i.test(t))) ||
+        tbLines.find(l => l.cx > 0.89 && l.cy > 0.86 && l.cy < 0.915 && /^[A-Z0-9\-]{5,}$/i.test(l.text.replace(/\s+/g, '')));
+      if (!codeHit) {
+        const codeCell = await ocrSubRegion(workCanvas, [0.912, 0.874, 0.968, 0.894], { scale: cellScale, psm: 7, enhance: doEnhance, whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-' });
+        const cm = codeCell.map(x => x.text.replace(/\s+/g, '')).join('').match(/([A-Z0-9]{5,}[A-Z0-9\-]*)/i);
+        if (cm) codeHit = { text: cm[1].toUpperCase(), box: [0.912, 0.874, 0.056, 0.02] };
+      }
+      if (codeHit) pushStructured('基本信息', '零件编码', codeHit.text.replace(/\s+/g, ''), codeHit.box);
+
+      // Sheet Size (A0~A4)
+      let szHit = tbLines.find(l => /\b(A[0-4])\b/.test(l.text) && l.cy > 0.77 && l.cy < 0.84);
+      if (!szHit) {
+        const szCell = await ocrSubRegion(workCanvas, [0.946, 0.796, 0.972, 0.816], { scale: cellScale, psm: 7, enhance: doEnhance, whitelist: 'A01234' });
+        const sm = szCell.map(x => x.text).join('').match(/(A[0-4])/i);
+        if (sm) szHit = { text: sm[1].toUpperCase(), box: [0.946, 0.796, 0.024, 0.018] };
+      }
+      if (szHit) pushStructured('基本信息', '图幅', szHit.text.match(/(A[0-4])/i)[1].toUpperCase(), szHit.box);
+
+      // Projection
+      const projHit = tbLines.find(l => /3RD\s*ANGLE|FIRST\s*ANGLE|AS\s*1100|第[13一三]角法/i.test(l.text));
+      if (projHit) pushStructured('基本信息', '视角投影', projHit.text, projHit.box);
+
+      // 2D & 3D Revision (cell-targeted read of bottom-right revision grid with digit whitelist)
+      const revNums = tbLines
+        .filter(l => l.cx > 0.92 && l.cy > 0.895 && /^(?:[A-Z]\d?|\d\.\d)$/.test(l.text.replace(/\s+/g, '')))
+        .sort((a, b) => a.cy - b.cy);
+      if (revNums.length >= 2) {
+        pushStructured('基本信息', '3D版本', revNums[0].text.replace(/\s+/g, ''), revNums[0].box);
+        pushStructured('基本信息', '版本', revNums[revNums.length - 1].text.replace(/\s+/g, ''), revNums[revNums.length - 1].box);
+      } else {
+        const rev3Cell = await ocrSubRegion(workCanvas, [0.931, 0.914, 0.953, 0.931], { scale: cellScale, psm: 7, enhance: doEnhance, whitelist: '0123456789.' });
+        const rev2Cell = await ocrSubRegion(workCanvas, [0.931, 0.947, 0.953, 0.963], { scale: cellScale, psm: 7, enhance: doEnhance, whitelist: '0123456789.' });
+        const r3 = rev3Cell.map(x => x.text.replace(/[^0-9.]/g, '')).join('').match(/(\d(?:\.\d|\d)?)/);
+        const r2 = rev2Cell.map(x => x.text.replace(/[^0-9.]/g, '')).join('').match(/(\d(?:\.\d|\d)?)/);
+        const normRev = v => (/^\d{2}$/.test(v) ? `${v[0]}.${v[1]}` : v);
+        if (r3) pushStructured('基本信息', '3D版本', normRev(r3[1]), [0.931, 0.914, 0.022, 0.017]);
+        if (r2) pushStructured('基本信息', '版本', normRev(r2[1]), [0.931, 0.947, 0.022, 0.017]);
+        else if (revNums.length === 1) pushStructured('基本信息', '版本', revNums[0].text.replace(/\s+/g, ''), revNums[0].box);
+      }
+    }
+
+    // Stage R1-B: Top-Right Drawing No. & Revision Table
+    const revRect = [0.775, 0.025, 0.985, 0.41];
+    const revLines = await ocrSubRegion(workCanvas, revRect, { scale: tbScale, psm: 11, enhance: doEnhance });
+    let dwgHit = revLines.find(l => /\b(DW\d{5,}[A-Z0-9\-]*)\b/i.test(l.text));
+    if (!dwgHit) {
+      const dwgCell = await ocrSubRegion(workCanvas, [0.925, 0.047, 0.971, 0.062], { scale: cellScale, psm: 7, enhance: doEnhance, whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-' });
+      const dm = dwgCell.map(x => x.text.replace(/\s+/g, '')).join('').match(/(DW[A-Z0-9\-]{5,})/i);
+      if (dm) dwgHit = { text: dm[1].toUpperCase(), box: [0.925, 0.047, 0.046, 0.015] };
+    }
+    if (dwgHit) {
+      pushStructured('基本信息', '图纸编号', dwgHit.text.match(/(DW[A-Z0-9\-]{5,})/i)[1].toUpperCase(), dwgHit.box);
+      regionsMeta.revisionTable = [0.785, 0.032, 0.192, 0.36];
+    }
+    // Extract revision rows with version + date/description
+    const revRowMap = new Map();
+    for (const l of revLines) {
+      if (l.cy < 0.072) continue;
+      const rowKey = Math.round(l.cy * 42);
+      if (!revRowMap.has(rowKey)) revRowMap.set(rowKey, []);
+      revRowMap.get(rowKey).push(l);
+    }
+    let latestRevFromTable = '';
+    for (const [, row] of [...revRowMap.entries()].sort((a, b) => a[0] - b[0])) {
+      row.sort((a, b) => a.cx - b.cx);
+      const joined = row.map(x => x.text).join(' ').trim();
+      const vm = joined.match(/\b(\d\.\d)\b/);
+      const dm = joined.match(/\b(20\d{2}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{6,8})\b/);
+      if (vm && (dm || /[\u4e00-\u9fff]{2,}/.test(joined))) {
+        latestRevFromTable = vm[1];
+        const b = row.reduce((acc, x) => [
+          Math.min(acc[0], x.box[0]), Math.min(acc[1], x.box[1]),
+          Math.max(acc[2], x.box[0] + x.box[2]), Math.max(acc[3], x.box[1] + x.box[3])
+        ], [1, 1, 0, 0]);
+        pushStructured('版本记录', `修订记录 ${vm[1]}`, joined, [b[0], b[1], b[2] - b[0], b[3] - b[1]]);
+      }
+    }
+    if (latestRevFromTable && !out.some(i => i.category === '基本信息' && i.label === '版本')) {
+      pushStructured('基本信息', '版本', latestRevFromTable, [0.935, 0.935, 0.035, 0.025]);
+    }
+
+    // Stage R1-C: Top-Right General Tolerance Table (e.g. 普通尺寸允许差)
+    const tolRect = [0.61, 0.028, 0.795, 0.20];
+    const tolLines = await ocrSubRegion(workCanvas, tolRect, { scale: W < 2200 ? 2 : 1, psm: 6, enhance: doEnhance });
+    const tolJoined = tolLines.map(l => l.text).join(' ');
+    if (/普通尺寸|尺寸分类|尺寸允许|一般公差|未注公差/.test(tolJoined)) {
+      const pms = [...tolJoined.matchAll(/±\s*(\d+(?:\.\d+)?)/g)].map(m => `±${m[1]}`);
+      const summary = pms.length
+        ? `普通尺寸允许差表：${tolLines.map(l => l.text).filter(t => /普通|尺寸|±|\d/.test(t)).join('；')}`
+        : tolJoined;
+      pushStructured('技术要求', '未注公差表', summary, [0.625, 0.035, 0.16, 0.145]);
+    }
+
+    // Stage R2: Full-Page Horizontal Tiled OCR on Main Drawing (excluding borders & parsed title/rev/tol zones)
     const { worker, PSM } = await ensureOCR();
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, tessedit_char_whitelist: '', preserve_interword_spaces: '1' });
-    const tiles = tileStarts(workCanvas.height, 1850, 650).flatMap(y => tileStarts(workCanvas.width, 1850, 650).map(x => ({ x, y })));
-    const addedItems = [];
-    let index = existingItems.length;
+    const tiles = tileStarts(H, 1850, 650).flatMap(y => tileStarts(W, 1850, 650).map(x => ({ x, y })));
+    const mainItems = [];
+    let techAnchor = null;
+
+    const inParsedCorner = b => {
+      const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+      if (regionsMeta.titleBlock && cx > 0.78 && cy > 0.56) return true;
+      if (regionsMeta.revisionTable && cx > 0.775 && cy < 0.41) return true;
+      if (tolLines.length && /普通尺寸|尺寸分类|尺寸允许/.test(tolJoined) && cx > 0.62 && cx < 0.79 && cy < 0.19) return true;
+      return false;
+    };
+
     for (const [i, { x, y }] of tiles.entries()) {
-      progress(`第 ${pageNo} / ${pages} 页 · ${doEnhance ? '增强锐化' : ''}切片 OCR (${i + 1}/${tiles.length})`, (pageNo - 1 + i / tiles.length) / pages);
+      progress(`第 ${pageNo}/${pages} 页 · 主图水平切片 OCR (${i + 1}/${tiles.length})`, (pageNo - 0.72 + (i / tiles.length) * 0.35) / pages);
       const tile = document.createElement('canvas');
-      tile.width = Math.min(1850, workCanvas.width - x);
-      tile.height = Math.min(1850, workCanvas.height - y);
+      tile.width = Math.min(1850, W - x);
+      tile.height = Math.min(1850, H - y);
       tile.getContext('2d').drawImage(workCanvas, x, y, tile.width, tile.height, 0, 0, tile.width, tile.height);
       ocrCallCount++;
       const { data } = await worker.recognize(tile, {}, { blocks: true, text: true });
       for (const block of data.blocks ?? []) for (const para of block.paragraphs ?? []) for (const line of para.lines ?? []) {
-        const str = tidyText(line.text)
-          .replace(/(?<=为|差)\s*土\s*(?=\d)/g, '±')
-          .replace(/\\a(?=\d)/g, '⌀');
+        const str = cleanOcrEngineeringText(line.text);
         if (!str) continue;
         const b = line.bbox;
-        const clipped = (x > 0 && b.x0 < 4) || (y > 0 && b.y0 < 4) || (x + tile.width < workCanvas.width && b.x1 > tile.width - 4) || (y + tile.height < workCanvas.height && b.y1 > tile.height - 4);
+        const clipped = (x > 0 && b.x0 < 4) || (y > 0 && b.y0 < 4) || (x + tile.width < W && b.x1 > tile.width - 4) || (y + tile.height < H && b.y1 > tile.height - 4);
         const vpBox = [x + b.x0, y + b.y0, x + b.x1, y + b.y1];
-        const box = normBox(vpBox[0], vpBox[1], vpBox[2], vpBox[3], workCanvas.width, workCanvas.height);
-        // Skip if already covered by crisp vector item
+        const box = normBox(vpBox[0], vpBox[1], vpBox[2], vpBox[3], W, H);
+        if (isBorderOrOcrJunk(str, box) || isBoilerplateLine(str)) continue;
+        if (inParsedCorner(box)) continue;
         if (existingItems.some(f => f.box && sameRegion(f.box, box, 0.45))) continue;
-        const existingIdx = addedItems.findIndex(f => sameRegion(f.box, box, 0.5) && (cleanKey(f.value).includes(cleanKey(str)) || cleanKey(str).includes(cleanKey(f.value))));
+
+        if (!techAnchor && /^技术要求|GENERAL\s*NOTES/i.test(str)) {
+          techAnchor = box;
+        }
+        const existingIdx = mainItems.findIndex(f => sameRegion(f.box, box, 0.48) && (cleanKey(f.value).includes(cleanKey(str)) || cleanKey(str).includes(cleanKey(f.value))));
         if (existingIdx >= 0) {
-          if (!clipped && cleanKey(str).length > cleanKey(addedItems[existingIdx].value).length) {
-            addedItems[existingIdx] = makeItem(str, vpBox, workCanvas.width, workCanvas.height, pageNo, doEnhance ? '增强OCR' : 'OCR', ++index);
-            delete addedItems[existingIdx]._vp;
+          if (!clipped && cleanKey(str).length > cleanKey(mainItems[existingIdx].value).length) {
+            mainItems[existingIdx] = makeItem(str, vpBox, W, H, pageNo, srcTag, ++seq);
+            delete mainItems[existingIdx]._vp;
           }
           continue;
         }
-        const it = makeItem(str, vpBox, workCanvas.width, workCanvas.height, pageNo, doEnhance ? '增强OCR' : 'OCR', ++index);
+        const it = makeItem(str, vpBox, W, H, pageNo, srcTag, ++seq);
         delete it._vp;
-        addedItems.push(it);
+        mainItems.push(it);
       }
       tile.width = tile.height = 0;
     }
+
+    // Stage R3: High-Res 2.6x Technical Requirements Paragraph Block OCR (PSM 6)
+    let techRegionBox = null;
+    if (!techAnchor) {
+      const firstNote = mainItems.find(it => it.box && it.box[1] > 0.62 && it.box[0] > 0.35 && it.box[0] < 0.72 && /^[12]\s*[、.\\]|技术要求|无指示尺寸/.test(it.value));
+      if (firstNote) techAnchor = [firstNote.box[0], Math.max(0.62, firstNote.box[1] - 0.025), firstNote.box[2], firstNote.box[3]];
+    }
+    if (techAnchor) {
+      progress(`第 ${pageNo}/${pages} 页 · 2.6× 高清精读《技术要求》段落`, (pageNo - 0.32) / pages);
+      const tx0 = Math.max(0.04, techAnchor[0] - 0.015);
+      const ty0 = Math.max(0.04, techAnchor[1] - 0.012);
+      const tx1 = Math.min(regionsMeta.titleBlock ? 0.785 : 0.96, techAnchor[0] + 0.36);
+      const ty1 = 0.965;
+      techRegionBox = [tx0, ty0, tx1, ty1];
+      const tnLines = await ocrSubRegion(workCanvas, techRegionBox, { scale: W < 2200 ? 2 : 1, psm: 6, enhance: doEnhance });
+      const clauses = [];
+      for (const ln of tnLines) {
+        let t = ln.text.replace(/^(\d+)\s*[\\,，.．、]\s*/, '$1、');
+        if (!t || /^技术要求[:：]?$/i.test(t) || isBorderOrOcrJunk(t, ln.box)) continue;
+        // Handle "8 注塑材料..." missing punctuation after leading clause number
+        t = t.replace(/^(\d{1,2})\s+([\u4e00-\u9fff])/, '$1、$2');
+        const startsClause = /^\d{1,2}、/.test(t);
+        if (startsClause || !clauses.length) {
+          clauses.push({ text: t, box: [...ln.box] });
+        } else {
+          const prev = clauses[clauses.length - 1];
+          prev.text = tidyText(prev.text + t);
+          const x0 = Math.min(prev.box[0], ln.box[0]), y0 = Math.min(prev.box[1], ln.box[1]);
+          const x1 = Math.max(prev.box[0] + prev.box[2], ln.box[0] + ln.box[2]);
+          const y1 = Math.max(prev.box[1] + prev.box[3], ln.box[1] + ln.box[3]);
+          prev.box = [x0, y0, x1 - x0, y1 - y0];
+        }
+      }
+      if (clauses.length >= 2) {
+        // Remove fragmented Stage R2 items inside techRegionBox and insert clean assembled clauses
+        for (let k = mainItems.length - 1; k >= 0; k--) {
+          const b = mainItems[k].box;
+          if (!b) continue;
+          const cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+          if (cx >= tx0 - 0.008 && cx <= tx1 + 0.008 && cy >= ty0 - 0.008 && cy <= ty1 + 0.008) {
+            mainItems.splice(k, 1);
+          }
+        }
+        const derivedMats = [];
+        for (const cl of clauses) {
+          pushStructured('技术要求', '要求原文', cl.text, cl.box);
+          const m1 = cl.text.match(/(?:端子|本体|基材|主体)材料\s*[:：]?\s*([A-Za-z0-9\-+%]+(?:\s*[\u4e00-\u9fff]{0,4})?)/);
+          const m2 = cl.text.match(/(?:注塑|塑胶|塑料|橡胶|密封)材料\s*[:：]?\s*([A-Za-z0-9\-+%]+(?:\s*[\u4e00-\u9fff]{0,4})?)/);
+          if (m1) derivedMats.push(m1[1].trim());
+          if (m2) derivedMats.push(m2[1].trim());
+        }
+        // If Title Block MATERIAL cell was blank (multi-material assembly), synthesize Material from Tech Notes!
+        if (derivedMats.length && !out.some(i => i.category === '基本信息' && i.label === '材料牌号')) {
+          pushStructured('基本信息', '材料牌号', [...new Set(derivedMats)].join(' / ') + ' (源自技术要求)', clauses[clauses.length - 1].box);
+        }
+      }
+    }
+
+    // Stage R4: +90deg Clockwise Rotated Vertical Dimension Scan on Main Views
+    progress(`第 ${pageNo}/${pages} 页 · 旋转 90° 扫描竖排尺寸与公差`, (pageNo - 0.16) / pages);
+    const vertZones = [
+      [0.036, 0.04, 0.44, 0.955],
+      [0.40, 0.04, 0.775, techRegionBox ? Math.max(0.55, techRegionBox[1] - 0.008) : 0.955]
+    ];
+    for (const vz of vertZones) {
+      const vLines = await ocrSubRegion(workCanvas, vz, { scale: W < 2200 ? 2 : 1, psm: 11, rotate: 1, enhance: doEnhance });
+      for (const vl of vLines) {
+        const s = vl.text;
+        if (!s || isBorderOrOcrJunk(s, vl.box) || inParsedCorner(vl.box)) continue;
+        // Skip anything overlapping Tech Notes
+        if (techRegionBox) {
+          const cx = vl.box[0] + vl.box[2] / 2, cy = vl.box[1] + vl.box[3] / 2;
+          if (cx >= techRegionBox[0] && cx <= techRegionBox[2] && cy >= techRegionBox[1] && cy <= techRegionBox[3]) continue;
+        }
+        // Keep vertical items that are clearly dimensions, tolerances, balloons, or roughness
+        const isVertBalloon = /^[【\[(\s]*\d{1,2}[】\])]$/.test(s);
+        const isVertDim = /^(?:\d+\s*[-×x]\s*)?[⌀ØΦRrMm]?\d+(?:\.\d+)?(?:\s*(?:±\s*\d+(?:\.\d+)?|[+\-−]\d+(?:\.\d+)?\s*[/\s]*[+\-−]\d+(?:\.\d+)?|[A-Za-z]{1,2}\d{1,2}|°|MAX|min))?$/i.test(s) ||
+          /^(?:Ra|Rz)\s*\d+(?:\.\d+)?$/i.test(s);
+        if (!isVertBalloon && !isVertDim) continue;
+        // Avoid duplicating horizontal items already captured in the exact same region
+        if (mainItems.some(f => f.box && sameRegion(f.box, vl.box, 0.42))) continue;
+        if (out.some(f => f.box && sameRegion(f.box, vl.box, 0.42))) continue;
+        const it = makeItem(s, vl.rawVp, W, H, pageNo, srcTag, ++seq);
+        delete it._vp;
+        mainItems.push(it);
+      }
+    }
+
+    // Stage R5: Raster Inspection Balloon Detection & Pairing (fixes [23] / (26) / 【71 misreads!)
+    const allDimTargets = mainItems.filter(it => it.category === '尺寸与公差' && it.box && !/^[【\[(\s]*\d{1,2}[】\])1]$/.test(it.value.trim()));
+    const balloonIdxSet = new Set();
+    const boxEdgeDistNorm = (a, b) => {
+      const dx = Math.max(0, Math.max(a[0] - (b[0] + b[2]), b[0] - (a[0] + a[2])));
+      const dy = Math.max(0, Math.max(a[1] - (b[1] + b[3]), b[1] - (a[1] + a[3])));
+      return Math.hypot(dx, dy);
+    };
+    const claimedTargets = new Set();
+
+    mainItems.forEach((it, idx) => {
+      const v = String(it.value || '').trim();
+      const bm = v.match(/^(?:【\s*(\d{1,2})\s*[】\]1]|[\[(]\s*(\d{1,2})\s*[\])]|(\d{1,2})\s*[】\]])?$/);
+      const bNumStr = bm ? (bm[1] || bm[2] || bm[3]) : null;
+      if (!bNumStr || !it.box) return;
+      const bNum = parseInt(bNumStr, 10);
+      if (bNum < 1 || bNum > 99) return;
+      // Only treat [N] / (N) as inspection balloon if directly adjacent to an UNCLAIMED dimension target within 0.038 normalized distance
+      let best = null, bestD = Infinity;
+      for (const tgt of allDimTargets) {
+        if (tgt === it || claimedTargets.has(tgt)) continue;
+        const d = boxEdgeDistNorm(it.box, tgt.box);
+        if (d < bestD) { bestD = d; best = tgt; }
+      }
+      if (best && bestD <= 0.038) {
+        claimedTargets.add(best);
+        balloonIdxSet.add(idx);
+        if (!best.label.includes(`【${bNum}】`)) {
+          best.label = best.label.startsWith('【') ? `${best.label}·【${bNum}】` : `【${bNum}】${best.label}`;
+        }
+        const x0 = Math.min(best.box[0], it.box[0]), y0 = Math.min(best.box[1], it.box[1]);
+        const x1 = Math.max(best.box[0] + best.box[2], it.box[0] + it.box[2]);
+        const y1 = Math.max(best.box[1] + best.box[3], it.box[1] + it.box[3]);
+        best.box = [x0, y0, x1 - x0, y1 - y0];
+      }
+    });
+
+    const filteredMain = mainItems.filter((_, idx) => !balloonIdxSet.has(idx));
     if (cloned) workCanvas.width = workCanvas.height = 0;
-    return addedItems;
+    return { items: [...out, ...filteredMain], regions: regionsMeta };
   };
 
   try {
@@ -2129,13 +2529,13 @@ export async function extract({ pdf, img, pages, progress, options = {} }) {
 
           for (const it of pageItems) delete it._vp;
 
-          // Automatic Pseudo-Vector Scan Rescue: if PDF only had a stray watermark/header token and <3 items extracted, run enhanced full-page OCR!
+          // Automatic Pseudo-Vector Scan Rescue: if PDF only had a stray watermark/header token and <3 items extracted, run structured raster OCR!
           let hybridRescued = false;
           if ((qDiag.isPseudoVectorScan || qDiag.hasGarbledFonts) && pageItems.length < 4) {
             try {
-              const extra = await runTiledFullPageOCR(canvas, n, pageItems, true);
-              if (extra.length > 0) {
-                pageItems.push(...extra);
+              const extraRes = await runStructuredRasterCADOCR(canvas, n, pageItems, true);
+              if (extraRes.items.length > 0) {
+                pageItems.push(...extraRes.items);
                 hybridRescued = true;
               }
             } catch (e) { ocrError = e; }
@@ -2216,25 +2616,29 @@ export async function extract({ pdf, img, pages, progress, options = {} }) {
         }
       }
 
-      // Fallback full-page tiled OCR for raster images, scanned PDFs, or forced enhanced CV-OCR mode
+      // Structured 5-Stage Raster CAD Pipeline for scanned/bitmap PDFs or forced CV-enhanced mode
       const rasterDiag = diagnosePageQuality(canvas, [], null, {});
       const autoEnhance = Boolean(enhanceImage || forceEnhancedOCR || rasterDiag.isBlurry || rasterDiag.isLowContrast);
+      let rasterRegions = null;
+      try {
+        const rOut = await runStructuredRasterCADOCR(canvas, n, [], autoEnhance);
+        rasterRegions = rOut.regions;
+        results.push(...rOut.items);
+      } catch (e) { ocrError = e; }
+      const pageSheetItem = results.find(it => it.page === n && it.category === '基本信息' && it.label === '图幅' && /^A[0-4]$/i.test(it.value));
       preflightPages.push({
         page: n,
         mode: page
-          ? (autoEnhance ? '扫描/模糊PDF（CV锐化去噪+切片OCR）' : '无文字层扫描/转曲PDF（切片OCR）')
-          : (autoEnhance ? '图纸图像（CV锐化去噪+切片OCR）' : '栅格图纸图像（切片OCR）'),
-        inferredSheet: vp ? inferSheetSize(vp.width, vp.height) : `${canvas.width}×${canvas.height}px`,
+          ? (autoEnhance ? '栅格扫描PDF（CV锐化+分区定向+90°旋转OCR）' : '纯位图PDF（分区定向+90°旋转结构化OCR）')
+          : (autoEnhance ? '图纸图像（CV锐化+分区定向+90°旋转OCR）' : '栅格图纸图像（分区定向+90°旋转OCR）'),
+        inferredSheet: pageSheetItem ? pageSheetItem.value.toUpperCase() : (vp ? inferSheetSize(vp.width, vp.height) : `${canvas.width}×${canvas.height}px`),
         textTokens: 0,
         vectorPrimitives: 0,
-        ocrCalls: 1,
+        ocrCalls: ocrCallCount,
         coverageComplete: false,
+        regions: rasterRegions,
         qualityDiagnostics: rasterDiag
       });
-      try {
-        const pageItems = await runTiledFullPageOCR(canvas, n, [], autoEnhance);
-        results.push(...pageItems);
-      } catch (e) { ocrError = e; }
       canvas.width = canvas.height = 0;
     }
   } finally {
