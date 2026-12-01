@@ -190,4 +190,22 @@ details.passfold{border:1px solid #dce6db;border-radius:9px;background:#fafcf9;p
 .rescue-card{background:#fafcf9;border:1px solid #dce5db;border-radius:10px;padding:14px 15px;display:flex;flex-direction:column;gap:8px}
 .rescue-card h4{margin:0;font-size:15px;color:#1b2d21}.rescue-card p{margin:0;font-size:12.5px;color:#4f6054;line-height:1.52;flex:1}
 .rc-badge{align-self:flex-start;font:700 11px/1.2 sans-serif;padding:3px 8px;border-radius:99px}.rc-badge.t1{background:#e4f4e7;color:#1c5e2b}.rc-badge.t2{background:#e6f0fc;color:#1d4f8c}.rc-badge.t3{background:#fef3c7;color:#92400e}.rc-badge.t4{background:#f1f4f2;color:#46574c}
+/* Dynamic Applicable Standards Profile Strip & Manual UNKNOWN Decision Controls */
+.stdstrip{margin-top:11px;padding:10px 13px;background:#f4f8f5;border:1px solid #d4e3d7;border-radius:10px;display:flex;flex-direction:column;gap:8px}
+.stdstrip-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;color:#3d5342}.stdstrip-head strong{font-size:13px;color:#183422}
+.stdstrip-chips{display:flex;flex-wrap:wrap;gap:6px}
+.stdchip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:11.5px;border:1px solid #cddcce;background:#fff;color:#213a29;cursor:help}.stdchip b{font-weight:700}.stdchip small{color:#5a6e60;font-size:11px}
+.stdchip.st-drawing_standard,.stdchip.st-drawing_clause{background:#eef6ff;border-color:#b6d3f5;color:#17477a}
+.stdchip.st-enterprise_standard{background:#f5f0ff;border-color:#d4c3f4;color:#4c2889}
+.stdchip.st-historical_case{background:#fff3ed;border-color:#f4c5b0;color:#923414}
+.stdtag.drw{background:#e8f3ff;border-color:#b2d1f4;color:#154b84}
+.stdtag.clause{background:#e7f6ee;border-color:#aad9be;color:#145632}
+.manual-bar{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rcmanual{margin-top:8px;padding-top:7px;border-top:1px dashed #d7e0d8;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#4a5e50}
+.locbtn.manual-pass{background:#1d6f3b;border-color:#1d6f3b;color:#fff;font-weight:650}.locbtn.manual-pass:hover{background:#16582e}
+.locbtn.manual-fail{background:#b92b27;border-color:#b92b27;color:#fff;font-weight:650}.locbtn.manual-fail:hover{background:#94211e}
+.manual-badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
+.manual-badge.pass{background:#dcfce7;color:#14532d;border:1px solid #86efac}
+.manual-badge.fail{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5}
+.passstd{display:block;margin-top:3px;color:#466651;font-size:11px}
 @media(min-width:1600px){.grid{grid-template-columns:minmax(0,1fr) 540px}}@media(max-width:1180px){.toolgrid,.issuecols,.passgrid,.compgrid,.relgrid,.ontgrid,.termgrid,.rescue-grid{grid-template-columns:1fr}.edmlayers,.matstrip,.oringkpis{grid-template-columns:1fr 1fr}.repkpis{grid-template-columns:repeat(3,1fr)}.kgx-shell{grid-template-columns:1fr;height:780px}.kgx-side{max-height:240px;border-right:0;border-bottom:1px solid #dfe6df}}@media(max-width:920px){.grid{grid-template-columns:minmax(0,1.3fr) minmax(320px,1fr);gap:10px;height:calc(100dvh - 180px)}.private{display:none}}@media(max-width:700px){.top{height:53px;gap:8px}.divider,.workspace,.pdfdl,.pfbadge{display:none}.grid{display:flex;flex-direction:column;height:auto}.viewer{height:48dvh;min-height:300px}.results{height:min(720px,85dvh);min-height:480px}.repkpis,.edmlayers,.fitform,.fitkpis,.revsum,.vecfunnel,.linegrid,.matstrip,.oringkpis,.mgrid2{grid-template-columns:1fr}main{padding:0 10px 28px}.tabbody{padding:14px}}

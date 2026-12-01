@@ -1,15 +1,15 @@
-import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261201c';
+import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261201d';
 import {
   STANDARDS_INDEX, REVIEW_STATES, FUNCTIONAL_ROLES,
   buildEDM, runDesignReview, evaluateShaftHoleFit, runVersionDiffReview, exportReviewMarkdown,
   formatDimLimitDesc, computeCompletenessReport, fmtMm, fmtSignedMm
-} from './review-engine.js?v=20261201c';
-import { createKGExplorer } from './kg-explorer.js?v=20261201c';
+} from './review-engine.js?v=20261201d';
+import { createKGExplorer } from './kg-explorer.js?v=20261201d';
 import {
   LLM_PROVIDER_PRESETS, loadLLMConfig, saveLLMConfig, clearLLMConfig, isLLMConfigured,
   buildDrawingSystemPrompt, captureDrawingImagesForVLM, callLLMChat,
   runVlmFallbackExtraction, recognizeRegionWithVLM, renderChatMarkdown
-} from './llm-assistant.js?v=20261201c';
+} from './llm-assistant.js?v=20261201d';
 
 const $=id=>document.getElementById(id);
 const patterns={
@@ -54,7 +54,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 let data={name:'',pages:[],items:[]},sample,key='',pdf=null,img=null,fileBlob=null,removed=new Set(),fileURLs=[],busy=false;
 let preflight=null,currentEDM=null,currentReview=null,currentCompleteness=null;
-let roleOverrides={},ruleExceptions={},relationConfirmations={};
+let roleOverrides={},ruleExceptions={},relationConfirmations={},manualDecisions={};
 let rightMode='review',reviewFilter='issues',selectedReviewId=null,showCoverage=true;
 let mateDoc=null,diffOtherDoc=null,fitPool={shafts:[],holes:[]};
 let kgExplorer=null,llmConfig=loadLLMConfig(),chatHistories=new Map(),chatAbortCtrl=null;
@@ -69,7 +69,7 @@ idb.catch(()=>{});
 async function dbRead(k){const db=await idb;return new Promise((res,rej)=>{const r=db.transaction('drawings').objectStore('drawings').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function persist(){
   if(!key)return;
-  const docKey=key,record={items:structuredClone(data.items),removed:[...removed],name:data.name,blob:fileBlob,roleOverrides,ruleExceptions,relationConfirmations};
+  const docKey=key,record={items:structuredClone(data.items),removed:[...removed],name:data.name,blob:fileBlob,roleOverrides,ruleExceptions,relationConfirmations,manualDecisions};
   try{const db=await idb;await new Promise((res,rej)=>{const t=db.transaction('drawings','readwrite');const s=t.objectStore('drawings');s.put(record,docKey);s.put(docKey,'current');t.oncomplete=res;t.onabort=t.onerror=()=>rej(t.error);});}
   catch{toast('浏览器未能保存本次更改，请导出报告留存。');}
 }
@@ -170,6 +170,7 @@ async function startDoc(file,docKey,record,initial=false){
   roleOverrides=record?.roleOverrides||{};
   ruleExceptions=record?.ruleExceptions||{};
   relationConfirmations=record?.relationConfirmations||{};
+  manualDecisions=record?.manualDecisions||{};
   selected=null;selectedReviewId=null;page=1;filter='all';limits={};opened=new Set([cats[0],cats[1]]);
   $('search').value='';$('editor').hidden=true;cancelBox();$('filename').textContent=data.name;
   const isPDF=isPresetKey(key)||!!pdf;
@@ -275,7 +276,7 @@ function paintMarks(){
 // --- Core Review Computation & Detailed Report Rendering ---
 function recomputeReviewAndEDM(){
   currentEDM=buildEDM(data,preflight,roleOverrides);
-  currentReview=runDesignReview(currentEDM,{exceptions:ruleExceptions});
+  currentReview=runDesignReview(currentEDM,{exceptions:ruleExceptions,manualDecisions});
   currentCompleteness=computeCompletenessReport(currentEDM,currentReview,preflight,{
     mateLoaded:!!mateDoc,
     diffLoaded:!!diffOtherDoc,
@@ -619,6 +620,19 @@ function renderReviewPane(){
   }
   $('reviewList').innerHTML=filtered.map(r=>{
     const stInfo=REVIEW_STATES[r.status]||REVIEW_STATES.UNKNOWN;
+    const mKey=esc(r.issueKey||r.id);
+    const manualHtml=r.status==='UNKNOWN'
+      ?`<div class="rcmanual">
+          <span>人工审核判定：</span>
+          <button type="button" class="locbtn manual-pass" data-manual-decide="PASS" data-issue-key="${mKey}">✓ 通过</button>
+          <button type="button" class="locbtn manual-fail" data-manual-decide="FAIL" data-issue-key="${mKey}">✕ 不通过</button>
+        </div>`
+      :(r.manualDecision
+        ?`<div class="rcmanual">
+            <span class="manual-badge ${r.manualDecision.status==='PASS'?'pass':'fail'}">人工判定·${r.manualDecision.status==='PASS'?'已通过':'不通过'}</span>
+            <button type="button" class="locbtn sec" data-manual-clear="${mKey}">↺ 撤销判定</button>
+          </div>`
+        :'');
     return `<article class="rcard st-${r.status} ${selectedReviewId===r.id?'active':''}" data-revcard="${esc(r.id)}">
       <div class="rctop">
         <span class="stpill ${r.status}">${stInfo.label}</span>
@@ -627,6 +641,7 @@ function renderReviewPane(){
       </div>
       <div class="rcgrid"><div><b>发现：</b>${esc(r.actualValue)}</div></div>
       ${r.status!=='PASS'&&r.status!=='NOT_APPLICABLE'?`<div class="rcsuggest">${esc(r.suggestion)}</div>`:''}
+      ${manualHtml}
     </article>`;
   }).join('');
 }
@@ -634,10 +649,13 @@ function renderReviewPane(){
 function formatStdBadge(std){
   if(!std)return '';
   if(std.url)return `<a class="stdtag" href="${esc(std.url)}" target="_blank" rel="noopener">${esc(std.code)} · ${esc(std.title)} ↗</a>`;
+  if(std.sourceType==='drawing_standard')return `<span class="stdtag drw">${esc(std.code)} · 图面声明标准</span>`;
+  if(std.sourceType==='drawing_clause')return `<span class="stdtag clause">${esc(std.code)} · 本图自声明条款</span>`;
   if(std.sourceType==='enterprise_standard')return `<span class="stdtag ent">${esc(std.code)} · 企业设计规范</span>`;
   if(std.sourceType==='historical_case')return `<span class="stdtag case">${esc(std.code)} · 历史失效与 ECN 库</span>`;
   if(std.sourceType==='kg_national_standard')return `<span class="stdtag kgstd">${esc(std.code)} · 国家标准 (KG V2)</span>`;
-  return `<span class="stdtag demo">${esc(std.code)} · 模拟专业规则</span>`;
+  if(std.sourceType==='standard_index')return `<span class="stdtag">${esc(std.code)} · ${esc(std.title)}</span>`;
+  return `<span class="stdtag demo">${esc(std.code)} · 扩展专业规则</span>`;
 }
 
 // Detailed Issue Report Right Below the Workspace (100% focused on current drawing!)
@@ -682,6 +700,17 @@ function renderDetailedReport(){
     </div>`;
   }
 
+  const sp=currentReview.standardProfile;
+  const stdStripHtml=sp?.applicableStandards?.length
+    ?`<div class="stdstrip">
+        <div class="stdstrip-head">
+          <strong>📚 本图动态匹配标准依据档案</strong>
+          <span>制图体系：<b>${esc(sp.draftingSystem)}</b> · 零件域：<b>${esc(sp.partFamilyLabel)}</b> · 动态挂载 ${sp.applicableStandards.length} 项针对性依据</span>
+        </div>
+        <div class="stdstrip-chips">${sp.applicableStandards.map(s=>`<span class="stdchip st-${esc(s.sourceType||'standard_index')}" title="${esc(s.title+'｜触发依据：'+s.triggerSource+' — '+s.reason)}"><b>${esc(s.code)}</b><small>${esc(s.scope)}</small></span>`).join('')}</div>
+      </div>`
+    :'';
+
   banner.innerHTML=`
     <div class="repbanner-top">
       <div>
@@ -697,6 +726,7 @@ function renderDetailedReport(){
       </div>
       <span class="gatebadge ${gCls}">${gTxt}</span>
     </div>
+    ${stdStripHtml}
     ${ontStripHtml}
     <div class="repkpis">
       <div class="repkpi k-fail"><small>必改不通过 (FAIL)</small><strong>${c.FAIL||0}</strong></div>
@@ -711,6 +741,7 @@ function renderDetailedReport(){
   const renderIssueBox=(r,idx)=>{
     const stInfo=REVIEW_STATES[r.status]||REVIEW_STATES.UNKNOWN;
     const stdTag=formatStdBadge(r.standard);
+    const mKey=esc(r.issueKey||r.id);
 
     const evBtns=(r.evidenceItems?.length?r.evidenceItems:(r.box?[{id:r.evidenceId,label:r.evidenceLabel,box:r.box,page:r.page}]:[]))
       .filter(ev=>ev.box)
@@ -723,6 +754,20 @@ function renderDetailedReport(){
       const opts=FUNCTIONAL_ROLES.map(fr=>`<option value="${fr.id}" ${fr.id===r.confirmTarget.currentRole?'selected':''}>${esc(fr.label)}</option>`).join('');
       ctrlHtml+=`<label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#234f82;font-weight:600">确认表面工程功能角色：<select data-role-item="${esc(r.confirmTarget.itemId)}" style="padding:4px 8px;border:1px solid #9dbce0;border-radius:5px;background:#fff">${opts}</select></label>`;
     }
+    if(r.status==='UNKNOWN'){
+      ctrlHtml+=`<span class="manual-bar">
+        <button type="button" class="locbtn manual-pass" data-manual-decide="PASS" data-issue-key="${mKey}" title="人工确认符合要求并标记为通过">✓ 人工通过</button>
+        <button type="button" class="locbtn manual-fail" data-manual-decide="FAIL" data-issue-key="${mKey}" title="人工确认存在问题并标记为不通过">✕ 人工不通过</button>
+      </span>`;
+    }else if(r.manualDecision){
+      const flipTo=r.manualDecision.status==='PASS'?'FAIL':'PASS';
+      const flipLbl=flipTo==='PASS'?'改为通过':'改为不通过';
+      ctrlHtml+=`<span class="manual-bar">
+        <span class="manual-badge ${r.manualDecision.status==='PASS'?'pass':'fail'}">人工判定·${r.manualDecision.status==='PASS'?'已通过':'不通过'}</span>
+        <button type="button" class="locbtn sec" data-manual-decide="${flipTo}" data-issue-key="${mKey}">${flipLbl}</button>
+        <button type="button" class="locbtn sec" data-manual-clear="${mKey}">↺ 恢复待确认</button>
+      </span>`;
+    }
     if(r.status==='FAIL'||r.status==='WARNING'){
       ctrlHtml+=`<button class="locbtn sec" data-approve-exc="${esc(r.ruleId)}">登记偏离放行</button>`;
     }else if(r.status==='APPROVED_EXCEPTION'){
@@ -730,10 +775,12 @@ function renderDetailedReport(){
     }
     ctrlHtml+=`<button class="locbtn sec" data-ask-rev="${esc(r.id)}" title="调用大模型针对该审核项深度解读与生成改图话术">💬 问 AI 怎么改</button>`;
 
+    const manualPill=r.manualDecision?`<span class="manual-badge ${r.manualDecision.status==='PASS'?'pass':'fail'}">人工判定</span>`:'';
     return `<article class="issuebox st-${r.status}">
       <div class="issuehead">
         <div class="issuehead-left">
           <span class="stpill ${r.status}">${stInfo.label} (${r.status})</span>
+          ${manualPill}
           <span class="rulecode">${esc(r.ruleId)} · ${esc(r.dimension)}</span>
           <h4>${idx+1}. ${esc(r.title)}</h4>
         </div>
@@ -775,7 +822,7 @@ function renderDetailedReport(){
     chunks.push(`<div class="issuebox"><h4>未发现必改问题或风险项</h4><p style="margin:0;font-size:13.5px;color:#3d5342">当前图纸已通过全部 ${passes.length} 项自动化常规规范核验。</p></div>`);
   }
   if(passes.length){
-    chunks.push(`<details class="passfold"><summary><span class="secnum pass">PASS · ${passes.length} 项</span>展开查看全部已通过的规范核验明细 ▾</summary><div class="passgrid">${passes.map(r=>`<div class="passcard"><b>[${esc(r.ruleId)}] ${esc(r.title)}</b><small>${esc(r.actualValue)}</small></div>`).join('')}</div></details>`);
+    chunks.push(`<details class="passfold"><summary><span class="secnum pass">PASS · ${passes.length} 项</span>展开查看全部已通过的规范核验明细 ▾</summary><div class="passgrid">${passes.map(r=>`<div class="passcard"><b>[${esc(r.ruleId)}] ${esc(r.title)}${r.manualDecision?' <span class="manual-badge pass">人工通过</span>':''}</b><small>${esc(r.actualValue)}</small>${r.standard?`<small class="passstd">依据：${esc(r.standard.code)}</small>`:''}${r.manualDecision?`<div style="margin-top:6px;display:flex;gap:6px"><button type="button" class="locbtn manual-fail" data-manual-decide="FAIL" data-issue-key="${esc(r.issueKey||r.id)}">改为不通过</button><button type="button" class="locbtn sec" data-manual-clear="${esc(r.issueKey||r.id)}">↺ 恢复待确认</button></div>`:''}</div>`).join('')}</div></details>`);
   }
   body.innerHTML=chunks.join('');
 }
@@ -808,6 +855,28 @@ function handleAuditActions(e){
     switchRightMode('review');
     focusReviewIssue(loc.dataset.locRev,true,loc.dataset.locItem||'');
     $('viewport')?.scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
+  const decBtn=e.target.closest('[data-manual-decide]');
+  if(decBtn){
+    e.stopPropagation();
+    const ik=decBtn.dataset.issueKey,st=decBtn.dataset.manualDecide;
+    if(ik&&(st==='PASS'||st==='FAIL')){
+      manualDecisions[ik]={status:st,decidedAt:new Date().toISOString()};
+      recomputeReviewAndEDM();persist();
+      toast(st==='PASS'?'已人工判定该项为「通过 (PASS)」':'已人工判定该项为「不通过 (FAIL)」');
+    }
+    return;
+  }
+  const clrDecBtn=e.target.closest('[data-manual-clear]');
+  if(clrDecBtn){
+    e.stopPropagation();
+    const ik=clrDecBtn.dataset.manualClear;
+    if(ik&&manualDecisions[ik]){
+      delete manualDecisions[ik];
+      recomputeReviewAndEDM();persist();
+      toast('已撤销人工判定，恢复为「待确认 (UNKNOWN)」');
+    }
     return;
   }
   const excBtn=e.target.closest('[data-approve-exc]');
@@ -1711,6 +1780,13 @@ function initIntegratedWorkbenchModules(){
   if($('jumpChatTopBtn'))$('jumpChatTopBtn').onclick=()=>{toggleAiDock(true);$('chatInput')?.focus();};
   if($('aiDockHandle'))$('aiDockHandle').onclick=()=>{const opened=toggleAiDock();if(opened)$('chatInput')?.focus();};
   if($('aiDockCollapseBtn'))$('aiDockCollapseBtn').onclick=()=>toggleAiDock(false);
+  // Click anywhere outside the AI dialog (regular page areas) to auto-collapse the right-side drawer
+  document.addEventListener('pointerdown',e=>{
+    const dock=$('aiDock');
+    if(!dock||!dock.classList.contains('open'))return;
+    if(e.target.closest('#aiDock, #jumpChatTopBtn, [data-ask-rev], [data-act="askai"], #apiModal, #rescueModal, dialog, .modal-backdrop, .modal'))return;
+    toggleAiDock(false);
+  });
   if($('openApiConfigBtn'))$('openApiConfigBtn').onclick=openApiModal;
   if($('chatConfigBtn'))$('chatConfigBtn').onclick=openApiModal;
   if($('openRescueBtn'))$('openRescueBtn').onclick=openRescueModal;
@@ -1948,7 +2024,7 @@ $('export').onclick=()=>{
       provenance:f.provenance,verificationStatus:f.verificationStatus,functionalRole:f.functionalRole,
       minLimit:f.dim.minLimit??null,maxLimit:f.dim.maxLimit??null
     })):[],
-    智能评审报告:currentReview?{门禁结论:currentReview.overallGate,自动化覆盖率:currentReview.autoCoveragePct+'%',状态统计:currentReview.counts,角色确认:roleOverrides,关系确认:relationConfirmations,偏离放行:ruleExceptions,逐条结论:currentReview.results}:null,
+    智能评审报告:currentReview?{门禁结论:currentReview.overallGate,自动化覆盖率:currentReview.autoCoveragePct+'%',动态适用标准档案:currentReview.standardProfile,状态统计:currentReview.counts,角色确认:roleOverrides,人工判定:manualDecisions,关系确认:relationConfirmations,偏离放行:ruleExceptions,逐条结论:currentReview.results}:null,
     items:data.items.map(i=>({...i,status:i.review?'待复核':'已确认'}))
   };
   const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}));

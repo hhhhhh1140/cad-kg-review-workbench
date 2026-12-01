@@ -1,6 +1,6 @@
 // Pure-Browser API LLM Engineering Review Assistant & Multimodal VLM Fallback Parser
 // Supports OpenAI-Compatible (DeepSeek / Qwen / SiliconFlow / GLM / OpenRouter / OpenAI / Ollama), Gemini & Claude.
-import { renderPage, enhanceBlueprintCanvas, tidyText } from './recognition.js?v=20261201c';
+import { renderPage, enhanceBlueprintCanvas, tidyText } from './recognition.js?v=20261201d';
 
 const STORAGE_KEY = 'drawing_workbench_llm_config_v1';
 
@@ -153,16 +153,27 @@ export function buildDrawingSystemPrompt({ data, edm, review, completeness, mate
     mateDoc ? `- 已加载跨图配合件：${mateDoc.name}（${mateDoc.items?.length || 0} 项）` : ''
   ].filter(Boolean);
 
-  // Section 2: Review Results
+  // Section 2: Review Results & Dynamic Applicable Standards Profile
   const c = review.counts || {};
+  const sp = review.standardProfile || null;
+  if (sp?.applicableStandards?.length) {
+    lines.push(
+      '',
+      `=== 1.5 本图动态匹配标准依据档案（制图体系：${sp.draftingSystem}｜零件域：${sp.partFamilyLabel}） ===`
+    );
+    for (const s of sp.applicableStandards) {
+      lines.push(`- [${s.code}] ${s.title}（适用域：${s.scope}；触发依据：${s.triggerSource} — ${s.reason}）`);
+    }
+  }
   lines.push(
     '',
     `=== 二、自动化与本体审核结论汇总（门禁：${review.overallGate}｜自动覆盖率 ${review.autoCoveragePct}%） ===`,
-    `- 统计：必改 FAIL=${c.FAIL || 0}｜风险预警 WARNING=${c.WARNING || 0}｜待确认 UNKNOWN=${c.UNKNOWN || 0}｜通过 PASS=${c.PASS || 0}｜不适用=${c.NOT_APPLICABLE || 0}`
+    `- 统计：必改 FAIL=${c.FAIL || 0}｜风险预警 WARNING=${c.WARNING || 0}｜待确认 UNKNOWN=${c.UNKNOWN || 0}｜通过 PASS=${c.PASS || 0}｜不适用=${c.NOT_APPLICABLE || 0}${review.manualDecisionCount ? `（其中人工判定 ${review.manualDecisionCount} 项）` : ''}`
   );
   for (const r of review.results) {
+    const manualTag = r.manualDecision ? ` · 人工判定:${r.manualDecision.status}` : '';
     lines.push(
-      `- [${r.ruleId}] (${r.status} · ${r.dimension} · 依据:${r.standard?.code || ''}) ${r.title}：` +
+      `- [${r.ruleId}] (${r.status}${manualTag} · ${r.dimension} · 依据:${r.standard?.code || ''}) ${r.title}：` +
       `发现="${r.actualValue}"；要求="${r.requiredValue}"` +
       (r.status !== 'PASS' && r.status !== 'NOT_APPLICABLE' ? `；风险="${r.risk}"；整改建议="${r.suggestion}"` : '')
     );

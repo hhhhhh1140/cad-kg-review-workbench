@@ -205,10 +205,122 @@ export const STANDARDS_INDEX = {
     sourceType: 'historical_case',
     url: ''
   },
+  'AS 1100.101-1992': {
+    code: 'AS 1100.101-1992',
+    title: '澳大利亚技术制图通则（图幅、图栏与第三角投影）',
+    category: '01 国际/图面声明制图标准',
+    priority: 'P0',
+    sourceType: 'drawing_standard',
+    url: ''
+  },
+  'ISO 2768-1': {
+    code: 'ISO 2768-1',
+    title: '一般公差 未注公差的线性和角度尺寸公差（ISO 体系）',
+    category: '02 GPS与公差',
+    priority: 'P0',
+    sourceType: 'drawing_standard',
+    url: ''
+  },
+  'ASME Y14.5-2018': {
+    code: 'ASME Y14.5-2018',
+    title: '尺寸与几何公差标注标准（ASME 美标体系）',
+    category: '02 GPS与公差',
+    priority: 'P0',
+    sourceType: 'drawing_standard',
+    url: ''
+  },
+  'JIS K 6253': {
+    code: 'JIS K 6253',
+    title: '硫化橡胶及热塑性橡胶硬度测定方法（JIS A / IRHD）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P1',
+    sourceType: 'drawing_standard',
+    url: ''
+  },
+  'GB/T 3452.1-2005': {
+    code: 'GB/T 3452.1-2005',
+    title: '液压气动用 O 形橡胶密封圈 第1部分：尺寸系列及公差',
+    category: '03 专项材料与工艺标准',
+    priority: 'P0',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 3452.2-2007': {
+    code: 'GB/T 3452.2-2007',
+    title: '液压气动用 O 形橡胶密封圈 第2部分：外观质量检验规范',
+    category: '03 专项材料与工艺标准',
+    priority: 'P1',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 3452.3-2005': {
+    code: 'GB/T 3452.3-2005',
+    title: '液压气动用 O 形橡胶密封圈 沟槽尺寸与表面粗糙度规范',
+    category: '03 专项材料与工艺标准',
+    priority: 'P0',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 531.1-2008': {
+    code: 'GB/T 531.1-2008',
+    title: '硫化橡胶或热塑性橡胶 压入硬度试验方法（邵氏硬度）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P1',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 2059-2017': {
+    code: 'GB/T 2059-2017',
+    title: '铜及铜合金带材（导电/信号端子用黄铜 H65 / C2680）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P1',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 13914-2013': {
+    code: 'GB/T 13914-2013',
+    title: '冲压件尺寸公差（金属冲压端子、拉深壳体与支架）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P0',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 14486-2008': {
+    code: 'GB/T 14486-2008',
+    title: '塑料模塑件尺寸公差（注塑壳体与齿轮盒）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P0',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'QC/T 29106-2014': {
+    code: 'QC/T 29106-2014',
+    title: '汽车电线束技术条件（车用端子压接、镀层与插拔/导通规范）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P1',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 275-2015': {
+    code: 'GB/T 275-2015',
+    title: '滚动轴承 轴和外壳配合（轴承安装面公差与粗糙度规范）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P0',
+    sourceType: 'standard_index',
+    url: ''
+  },
+  'GB/T 10125-2021': {
+    code: 'GB/T 10125-2021',
+    title: '人造气氛腐蚀试验 盐雾试验（金属壳体与镀层耐蚀规范）',
+    category: '03 专项材料与工艺标准',
+    priority: 'P1',
+    sourceType: 'standard_index',
+    url: ''
+  },
   'DEMO-SPEC-001': {
     code: 'DEMO-SPEC-001',
-    title: '机电零件研发评审模拟规则集（PoC 演示规则，非正式国标/企标条款）',
-    category: '05 模拟专业规则',
+    title: '机电零件研发评审扩展规则集',
+    category: '05 扩展专业规则',
     priority: 'P0',
     sourceType: 'demo_simulated',
     url: ''
@@ -687,15 +799,21 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   const hasGeneralFilletChamfer = /未注(?:圆角|倒角)|SHARP\s*EDGES\s*\d|CHAMFER|R\s*\d+(?:\.\d+)?/i.test(allNotesText);
   const hasBurrClause = /毛刺|毛口|飞边|锐边|DEBURR|SHARP\s*EDGES/i.test(allNotesText);
 
-  // L5 Part Family Inference (Ontology-aware domain classification)
+  // L5 Part Family Inference (Ontology-aware domain classification — fine-grained by part × material × process)
   const nameAndMat = `${metadata.docName} ${metadata.partName} ${metadata.material}`;
+  const partText = `${metadata.partName || ''} ${metadata.docName || ''}`;
+  const isPlasticMat = /PA66|PA6|PBT|POM|ABS|PC\b|PP\b|PEEK|GF\d|注塑|塑料|模塑/i.test(`${metadata.material} ${allNotesText}`);
+  const isCopperTerminalMat = /C2680|H65|H62|C5191|C5210|C1100|T2|黄铜|磷铜|紫铜|铜带|镀锡/i.test(`${metadata.material} ${allNotesText}`);
   let partFamily = 'general_machined';
-  if (/O\s*环|O形圈|密封圈|防水圈|油封|NBR|EPDM|FKM|硅橡胶/i.test(nameAndMat)) partFamily = 'elastomer_seal';
-  else if (/轴(?!承座|承端盖)|SHAFT|SPINDLE|ROTOR/i.test(metadata.partName || metadata.docName)) partFamily = 'motor_shaft';
-  else if (/齿轮盒|减速盒|轴承座|端盖|机壳|壳体|大壳|小壳|GEARBOX|HOUSING|BRACKET|COVER|FLANGE|BDJ3|SGCD|SPCC/i.test(nameAndMat)) partFamily = 'housing_cover';
-  else if (/齿轮|蜗轮|蜗杆|GEAR|PINION|WORM/i.test(metadata.partName || metadata.docName)) partFamily = 'gear';
-  else if (/PA66|PBT|POM|ABS|PC|PP|PEEK|注塑|塑料/i.test(nameAndMat)) partFamily = 'plastic_molded';
-  else if (/板|支架|PLATE|MOUNT/i.test(metadata.partName || metadata.docName)) partFamily = 'plate_bracket';
+  if (/组件|总成|装配|ASSY|ASSEMBLY/i.test(partText)) partFamily = 'assembly_sub';
+  else if (/O\s*环|O形圈|密封圈|防水圈|油封|NBR|EPDM|FKM|硅橡胶/i.test(nameAndMat)) partFamily = 'elastomer_seal';
+  else if (/端子|插片|弹片|触片|TERMINAL|CONTACT/i.test(partText) || (isCopperTerminalMat && !/壳|盒|轴|齿轮/.test(partText))) partFamily = 'terminal_contact';
+  else if (/齿轮盒|减速盒|GEARBOX/i.test(partText) || (/壳体|端盖|外罩|HOUSING|COVER/i.test(partText) && isPlasticMat)) partFamily = 'plastic_housing';
+  else if (/轴(?!承座|承端盖)|SHAFT|SPINDLE|ROTOR/i.test(partText)) partFamily = 'motor_shaft';
+  else if (/轴承座|端盖|机壳|壳体|大壳|小壳|HOUSING|BRACKET|COVER|FLANGE|BDJ3|SGCD|SPCC/i.test(nameAndMat)) partFamily = 'housing_cover';
+  else if (/齿轮|蜗轮|蜗杆|GEAR|PINION|WORM/i.test(partText)) partFamily = 'gear';
+  else if (isPlasticMat) partFamily = 'plastic_molded';
+  else if (/板|支架|PLATE|MOUNT/i.test(partText)) partFamily = 'plate_bracket';
 
   // L3 Geometric Feature Occurrence Recovery & Annotation-Feature Binding
   const features = dimensions.map((d, idx) => {
@@ -807,13 +925,16 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
     L5_Context: {
       partFamily,
       partFamilyLabel: {
+        assembly_sub: '组件/子总成装配图 (Assembly)',
         elastomer_seal: '弹性体橡胶密封件 (SealingRing)',
-        motor_shaft: '电机轴类零件',
-        housing_cover: '壳体/端盖/轴承座类零件 (Housing)',
+        terminal_contact: '铜合金冲压/折弯导电端子 (Terminal)',
+        plastic_housing: '玻纤增强注塑壳体/齿轮盒 (PlasticHousing)',
+        motor_shaft: '电机轴类零件 (Shaft)',
+        housing_cover: '金属壳体/大壳/轴承座 (MetalHousing)',
         gear: '齿轮/蜗杆传动件 (Gear)',
-        plastic_molded: '塑料模塑件',
-        plate_bracket: '板类/安装支架零件',
-        general_machined: '通用机加工零件'
+        plastic_molded: '塑料模塑件 (PlasticMolded)',
+        plate_bracket: '冲压板类/安装支架 (Bracket)',
+        general_machined: '通用机加工零件 (Machined)'
       }[partFamily]
     },
     rawDoc: doc
@@ -822,33 +943,167 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   return edmResult;
 }
 
-// 4. Deterministic Engineering Review Rule Engine (16 Core Rules across 6 Dimensions)
-export function runDesignReview(edm, { exceptions = {} } = {}) {
+// 3.5 Dynamic Standard Profile Router (adapts applicable standards & citations per drawing!)
+function buildStandardProfile(edm) {
+  const { L2_Specifications: spec, L5_Context: ctx } = edm;
+  const meta = spec.metadata;
+  const allItemsText = (edm.rawDoc?.items || []).map(i => `${i.label || ''} ${i.value || ''}`).join(' ');
+  const notesText = spec.techNotes.map(n => n.value).join(' ； ');
+  const combined = `${meta.docName || ''} ${meta.partName || ''} ${meta.material || ''} ${meta.projection || ''} ${allItemsText}`;
+  const pf = ctx.partFamily;
+
+  const hasAS1100 = /\bAS\s*1100\b/i.test(combined);
+  const hasASME = /\bASME\s*Y14\.5\b/i.test(combined);
+  const hasISO2768 = /\bISO\s*2768\b/i.test(combined);
+  const hasJisHardness = /\bJIS\s*[AK]\b/i.test(combined);
+  const hasSelfGenTable = spec.generalTolerance?.standard === '图面普通尺寸允许差表';
+  const hasStampedSteel = /\b(?:BDJ3|SGCD|SPCC|SPHC|SECC|SUS304)\b/i.test(`${meta.material} ${notesText}`);
+
+  const draftingStd = hasAS1100 ? 'AS 1100.101-1992' : 'GB/T 14689-2008';
+  const titleStd = hasAS1100 ? 'AS 1100.101-1992' : 'GB/T 10609.1-2008';
+  const gdtStd = hasASME ? 'ASME Y14.5-2018' : 'GB/T 1182-2018';
+
+  let genTolStd = 'GB/T 1804-2000';
+  let genTolCustomObj = null;
+  let genTolReason = '通用线性与角度未注公差国标基准';
+  if (hasSelfGenTable) {
+    genTolStd = 'DRAWING-GEN-TOL';
+    genTolCustomObj = {
+      code: '本图《普通尺寸允许差表》',
+      title: `图面明示未注公差标准（${spec.generalTolerance.grade || '分段允许差'}）`,
+      category: '00 本图声明标准与条款',
+      priority: 'P0',
+      sourceType: 'drawing_clause',
+      url: ''
+    };
+    genTolReason = '图纸技术要求自带《普通尺寸允许差表》，优先采用本图自声明依据';
+  } else if (hasISO2768) {
+    genTolStd = 'ISO 2768-1';
+    genTolReason = '图纸技术要求明确声明采用 ISO 2768 一般公差体系';
+  } else if (pf === 'plastic_housing' || pf === 'plastic_molded') {
+    genTolStd = 'GB/T 14486-2008';
+    genTolReason = `识别为${ctx.partFamilyLabel}，按塑料模塑件公差体系校核`;
+  } else if (pf === 'terminal_contact' || (pf === 'housing_cover' && hasStampedSteel)) {
+    genTolStd = 'GB/T 13914-2013';
+    genTolReason = `识别为冲压/折弯类零件（${meta.material || pf}），按冲压件尺寸公差体系校核`;
+  } else if (pf === 'elastomer_seal') {
+    genTolStd = 'GB/T 3452.1-2005';
+    genTolReason = '识别为弹性体 O 形密封圈，按橡胶密封圈尺寸公差体系校核';
+  }
+
+  const applicableStandards = [];
+  const seenCodes = new Set();
+  const addStd = (codeOrObj, scope, triggerSource, reason) => {
+    const obj = typeof codeOrObj === 'string' ? STANDARDS_INDEX[codeOrObj] : codeOrObj;
+    if (!obj || seenCodes.has(obj.code)) return;
+    seenCodes.add(obj.code);
+    applicableStandards.push({
+      code: obj.code,
+      title: obj.title,
+      sourceType: obj.sourceType,
+      url: obj.url || '',
+      scope,
+      triggerSource,
+      reason
+    });
+  };
+
+  addStd(draftingStd, '图幅格式与审签/投影', hasAS1100 ? '图栏声明 DRAWN TO AS 1100' : '默认国标制图体系',
+    hasAS1100 ? '标题栏明示 AS 1100（第三角投影），优先按 AS 1100 并对照 GB/T 14689 校核' : '采用 GB/T 14689 / GB/T 10609.1 规范图幅与图栏');
+  addStd(genTolCustomObj || genTolStd, '未注公差覆盖', hasSelfGenTable ? '图面《普通尺寸允许差表》' : (hasISO2768 ? '图面声明 ISO 2768' : `零件域：${ctx.partFamilyLabel}`), genTolReason);
+  if (spec.gdts.length > 0) {
+    addStd(gdtStd, '几何公差与基准', hasASME ? '图面声明 ASME Y14.5' : `检出 ${spec.gdts.length} 处 GD&T 公差框`,
+      hasASME ? '按图面声明 ASME Y14.5 校验 GD&T 框与基准体系' : '按 GB/T 1182 校验基准完整性与圆柱公差带 ⌀ 标注');
+  }
+
+  if (pf === 'elastomer_seal') {
+    addStd('GB/T 3452.2-2007', 'O环外观与飞边', `零件域：${ctx.partFamilyLabel}`, '核查分型面合模飞边/错位上限与表面缺陷条款');
+    addStd(hasJisHardness ? 'JIS K 6253' : 'GB/T 531.1-2008', '橡胶硬度与物性', hasJisHardness ? '图面注记 JIS A 硬度标尺' : `材料：${meta.material || '橡胶'}`, '核查成品硬度标尺与拉伸/压缩永久变形要求');
+  } else if (pf === 'terminal_contact') {
+    addStd('GB/T 2059-2017', '铜合金带材规范', `材料：${meta.material || '铜合金端子'}`, '校核黄铜/磷铜带材牌号状态、料厚与折弯防开裂要求');
+    addStd('GB/T 13914-2013', '冲压件公差与毛刺', `零件域：${ctx.partFamilyLabel}`, '校核冲裁毛刺方向、折弯回弹与冲压公差合理性');
+    addStd('QC/T 29106-2014', '车用端子镀层与电性能', `零件名称：${meta.partName || '端子'}`, '核查表面镀锡/镀银层、防氧化及压接/插拔要求');
+  } else if (pf === 'plastic_housing' || pf === 'plastic_molded') {
+    addStd('GB/T 14486-2008', '注塑件公差与成型工艺', `材料：${meta.material || '工程塑料'}`, '核查注塑公差、分型线/注胶口禁区、拔模与再生料比例上限');
+    addStd('GB/T 30512-2014', '车用环保与禁用物质', '车用塑料壳体合规要求', '核查 RoHS / ELV 环保禁用物质声明');
+  } else if (pf === 'assembly_sub') {
+    addStd('QC/T 29106-2014', '组件装配与电性能检验', `零件域：${ctx.partFamilyLabel}`, '切换装配图审核模式：聚焦包络定位尺寸、BOM 配套与插拔/导通测试');
+  } else if (pf === 'housing_cover') {
+    if (hasStampedSteel) addStd('GB/T 13914-2013', '金属冲压/拉深壳体工艺', `材料：${meta.material}`, '金属大壳/板材冲压件按冲压工艺与去毛刺规范核查');
+    addStd('GB/T 10125-2021', '防腐镀层与盐雾耐蚀', `零件域：${ctx.partFamilyLabel}`, '核查金属壳体镀层厚度/盐雾/防腐与气密防护条款');
+  } else if (pf === 'motor_shaft') {
+    addStd('GB/T 275-2015', '轴承位配合与表面质量', `零件域：${ctx.partFamilyLabel}`, '核查电机轴热处理硬度区间及轴承安装面粗糙度');
+  } else {
+    addStd('GB/T 39568-2020', '微电机通用技术要求', `零件域：${ctx.partFamilyLabel}`, '核查通用机加工去毛刺、未注圆角及工艺条款');
+  }
+
+  return {
+    draftingSystem: hasAS1100 ? 'AS 1100（澳标 · 第三角投影）' : (hasASME ? 'ASME Y14.5（美标）' : 'GB/T（国家标准体系）'),
+    draftingStd,
+    titleStd,
+    gdtStd,
+    genTolStd,
+    genTolCustomObj,
+    hasAS1100,
+    hasASME,
+    hasISO2768,
+    hasJisHardness,
+    hasSelfGenTable,
+    hasStampedSteel,
+    applicableStandards,
+    addStd
+  };
+}
+
+// 4. Deterministic Engineering Review Rule Engine (Dynamic Standards + Domain Rule Packs + KG V2)
+export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } = {}) {
   const results = [];
   const { L1_Observation: obs, L2_Specifications: spec, L3_Features: features, L5_Context: ctx } = edm;
   const meta = spec.metadata;
+  const stdProfile = buildStandardProfile(edm);
 
   const pushIssue = ({
-    ruleId, title, dimension, priority = 'P0', standardCode, status,
+    ruleId, title, dimension, priority = 'P0', standardCode, standardObj = null, status,
     actualValue, requiredValue, risk, suggestion, evidenceItem = null, evidenceItems = null,
     confirmTarget = null
   }) => {
-    const finalStatus = exceptions[ruleId] ? 'APPROVED_EXCEPTION' : status;
-    const std = STANDARDS_INDEX[standardCode] || STANDARDS_INDEX['DEMO-SPEC-001'];
     const evList = (evidenceItems && evidenceItems.length ? evidenceItems : (evidenceItem ? [evidenceItem] : [])).filter(Boolean);
     const primaryEv = evidenceItem || evList[0] || null;
+    const issueKey = `${ruleId}::${primaryEv?.id || title}`;
+    const mDec = status === 'UNKNOWN' ? manualDecisions[issueKey] : null;
+    const finalStatus = exceptions[ruleId]
+      ? 'APPROVED_EXCEPTION'
+      : (mDec && (mDec.status === 'PASS' || mDec.status === 'FAIL') ? mDec.status : status);
+    const std = standardObj || STANDARDS_INDEX[standardCode] || {
+      code: standardCode || 'GB/T 39568-2020',
+      title: '本图动态匹配规范依据',
+      category: '00 本图声明标准与条款',
+      priority,
+      sourceType: 'drawing_clause',
+      url: ''
+    };
+    const finalSuggestion = finalStatus === 'APPROVED_EXCEPTION'
+      ? `已按批准偏离放行（备注：${exceptions[ruleId]}）`
+      : (mDec
+          ? (mDec.status === 'PASS'
+              ? `工程师已人工判定通过${mDec.note ? `（备注：${mDec.note}）` : ''}，可随时撤销恢复为待确认`
+              : `工程师已人工判定不通过${mDec.note ? `（备注：${mDec.note}）` : ''}，请按风险项组织整改`)
+          : suggestion);
     results.push({
       id: `${ruleId}-${results.length + 1}`,
+      issueKey,
       ruleId,
       title,
       dimension,
       priority,
       standard: std,
+      autoStatus: status,
       status: finalStatus,
+      manualDecision: mDec || null,
       actualValue,
       requiredValue,
       risk,
-      suggestion: finalStatus === 'APPROVED_EXCEPTION' ? `已按批准偏离放行（备注：${exceptions[ruleId]}）` : suggestion,
+      suggestion: finalSuggestion,
       page: primaryEv?.page || 1,
       box: primaryEv?.box || null,
       evidenceId: primaryEv?.id || null,
@@ -873,12 +1128,12 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
     title: '标题栏核心五项完整性校验',
     dimension: '完整性及版本',
     priority: 'P0',
-    standardCode: 'GB/T 10609.1-2008',
+    standardCode: stdProfile.titleStd,
     status: missingFields.length === 0 ? 'PASS' : (obs.coverageComplete ? 'FAIL' : 'UNKNOWN'),
     actualValue: missingFields.length === 0
       ? `5/5 齐全（${meta.partName} · ${meta.drawingNo || meta.partCode} · ${meta.material} · Rev ${meta.revision}）`
       : `缺失 ${missingFields.length} 项：${missingFields.join('、')}`,
-    requiredValue: '标题栏须具备零件名称、图号、材料牌号、比例/页次及现行版本号',
+    requiredValue: `${stdProfile.hasAS1100 ? 'AS 1100.101（图面声明）' : 'GB/T 10609.1'}：标题栏须具备零件名称、图号、材料牌号、比例/页次及现行版本号`,
     risk: '元数据残缺会导致投产错版、ERP/BOM 建档失败或错用材料',
     suggestion: missingFields.length === 0 ? '无需整改' : `请在标题栏补齐：${missingFields.join('、')}（若系转曲未识别可在工作台补录确认）`,
     evidenceItem: meta.partNameItem || meta.drawingNoItem
@@ -895,12 +1150,12 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
     title: '审签责任链、CAD模板占位符与投影声明校验',
     dimension: '完整性及版本',
     priority: 'P0',
-    standardCode: 'GB/T 14689-2008',
+    standardCode: stdProfile.draftingStd,
     status: hasPlaceholders ? 'FAIL' : ((hasSign && hasProjOrSheet) ? 'PASS' : 'WARNING'),
     actualValue: hasPlaceholders
       ? `发现未替换 CAD 模板宏占位符：${meta.placeholderItems.map(p => `${p.label}="${p.value}"`).join('、')}`
       : `签署:${meta.drawnBy || '—'}/${meta.checkedBy || '—'}/${meta.approvedBy || '—'} · 图幅:${meta.sheetSize || '未标'} · 投影:${meta.projection || '未明示'}`,
-    requiredValue: '正式受控图样不得残留 #SH#/#PZ#/TBD 等模板占位符，须具备完整审签责任人及第一角/第三角投影声明',
+    requiredValue: `${stdProfile.hasAS1100 ? 'AS 1100.101（第三角投影）' : 'GB/T 14689'}：正式受控图样不得残留 #SH#/#PZ#/TBD 等模板占位符，须具备完整审签责任人及投影视角声明`,
     risk: hasPlaceholders ? '审批栏残留模板宏占位符说明图纸未经正式校审流程直接导出，违反受控文件放行要求' : '缺少投影视角声明在外协加工时易导致镜像报废',
     suggestion: hasPlaceholders ? `请在 PDM/CAD 图栏属性中完成审核/批准电子签章，清除 ${meta.placeholderItems.map(p => p.value).join('/')} 占位符` : ((hasSign && hasProjOrSheet) ? '无需整改' : '建议补全制图/审核/批准签署及视角投影符号声明'),
     evidenceItem: meta.placeholderItems[0] || meta.scaleItem || meta.drawingNoItem,
@@ -914,7 +1169,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '标题栏 2D 图纸版本与 3D 数模版本同步核查',
       dimension: '跨文档及版本',
       priority: 'P1',
-      standardCode: 'GB/T 10609.1-2008',
+      standardCode: stdProfile.titleStd,
       status: 'WARNING',
       actualValue: `2D 图纸版本为 ${meta.revision}，但标题栏关联 3D 数模版本仍为 ${meta.rev3D}`,
       requiredValue: '涉及几何结构或配合尺寸修改时，2D 工程图与 3D 数模版本宜保持同步并在 PDM 中建立明确映射',
@@ -946,7 +1201,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '版本履历表与现行图栏交叉一致性',
       dimension: '完整性及版本',
       priority: 'P0',
-      standardCode: 'GB/T 10609.1-2008',
+      standardCode: stdProfile.titleStd,
       status: (revMatch && contentConsistent) ? 'PASS' : 'FAIL',
       actualValue: mismatchDetail || `变更表最新行 Rev ${latest.rev || '—'} vs 标题栏版本 ${meta.revision || '—'}`,
       requiredValue: '修订栏最新版本号及变更内容（材料/编码/关键尺寸）须与图面现行标注严格自洽',
@@ -960,7 +1215,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '版本履历表与现行图栏交叉一致性',
       dimension: '完整性及版本',
       priority: 'P1',
-      standardCode: 'GB/T 10609.1-2008',
+      standardCode: stdProfile.titleStd,
       status: /^1\.0$|^A$|^V?1\.0$/i.test(meta.revision) ? 'PASS' : 'WARNING',
       actualValue: `当前版本 ${meta.revision || '未标注'}，图面未提取到多行修订履历表`,
       requiredValue: '非首版图纸（如 B版 / V2.0）应保留历史变更记录说明',
@@ -978,7 +1233,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '图纸源文件清晰度与图层健康度风险预警（防误判护栏）',
       dimension: '完整性及版本',
       priority: 'P0',
-      standardCode: 'GB/T 14689-2008',
+      standardCode: stdProfile.draftingStd,
       status: qd.isBlurry ? 'UNKNOWN' : 'WARNING',
       actualValue: `预检检出源文件质量问题：${(qd.issues || []).join('；')}（当前解析模式：${obs.primaryMode}，清晰度评分 ${qd.sharpnessScore ?? '—'}/100）`,
       requiredValue: '正式设计评审与公差核算宜基于 CAD 原生矢量 PDF（保留 TrueType 文字与原始线宽图层）或 ≥300 DPI 高对比扫描件；模糊像素区的微米级公差禁止盲目自动放行 PASS',
@@ -1122,20 +1377,22 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
     }
   }
 
-  // R-TOL-02: Untoleranced dimensions & General Tolerance coverage (GB/T 1804-2000)
+  // R-TOL-02: Untoleranced dimensions & General Tolerance coverage (dynamically routed by part/drawing standard)
   const freeDims = spec.dimensions.filter(d => d.tolType === 'none' && d.prefix !== 'M');
   if (freeDims.length > 0 && !spec.generalTolerance) {
+    const recStdCode = stdProfile.genTolCustomObj?.code || stdProfile.genTolStd;
     pushIssue({
       ruleId: 'R-TOL-02',
       title: '未注线性/角度尺寸一般公差覆盖检查',
       dimension: '尺寸与几何公差',
       priority: 'P0',
-      standardCode: 'GB/T 1804-2000',
+      standardCode: stdProfile.genTolStd,
+      standardObj: stdProfile.genTolCustomObj,
       status: obs.coverageComplete ? 'FAIL' : 'UNKNOWN',
       actualValue: `发现 ${freeDims.length} 处未单独注公差的线性/圆角尺寸（如 ${freeDims.slice(0, 3).map(d => d.raw).join('、')}），且图面未见未注公差标准声明`,
-      requiredValue: '凡存在未单独注出公差的线性或角度尺寸，须在技术要求或标题栏声明 GB/T 1804 等级（如 GB/T 1804-m）或全局允许偏差',
+      requiredValue: `凡存在未单独注出公差的自由尺寸，须在技术要求或标题栏按 ${recStdCode} 声明一般公差等级或图面允许差表`,
       risk: '缺少未注公差约束将导致自由尺寸在来料检验与供应商争议时缺乏法定验收依据',
-      suggestion: '请在《技术要求》或标题栏补充“未注尺寸公差按 GB/T 1804-m 执行”（或对应精密/粗级标准）',
+      suggestion: `请在《技术要求》或标题栏补充未注尺寸公差标准（当前零件类型推荐引用 ${recStdCode}）`,
       evidenceItem: freeDims[0]?.item
     });
   } else {
@@ -1149,7 +1406,8 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '未注线性/角度尺寸一般公差覆盖检查',
       dimension: '尺寸与几何公差',
       priority: 'P0',
-      standardCode: 'GB/T 1804-2000',
+      standardCode: stdProfile.genTolStd,
+      standardObj: stdProfile.genTolCustomObj,
       status: 'PASS',
       actualValue: gtDesc,
       requiredValue: '所有尺寸均须由局部显式公差或全局未注公差条款完整覆盖',
@@ -1159,7 +1417,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
     });
   }
 
-  // --- Dimension 4: 几何公差 GD&T 与基准引用完整性 (GB/T 1182-2018) ---
+  // --- Dimension 4: 几何公差 GD&T 与基准引用完整性 (GB/T 1182-2018 / ASME Y14.5) ---
   const definedSet = new Set(spec.datumsDefined.map(d => d.letter));
   if (spec.gdts.length > 0) {
     // R-GDT-01: Dangling / Undefined Datum Reference Check!
@@ -1175,7 +1433,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
           title: `几何公差基准引用完整性（悬空基准 ${missingDatums.join('、')}）`,
           dimension: '尺寸与几何公差',
           priority: 'P0',
-          standardCode: 'GB/T 1182-2018',
+          standardCode: stdProfile.gdtStd,
           status: obs.coverageComplete ? 'FAIL' : 'UNKNOWN',
           actualValue: `公差框「${g.raw}」引用了基准 ${g.datums.join('、')}，但图面仅定义了基准 [${[...definedSet].join(', ') || '无'}]，缺失基准 [${missingDatums.join(', ')}]`,
           requiredValue: '几何公差框引用的每一级有序基准字母（第一/第二/第三基准），必须在相应视图特征上明确标注对应的基准符号框',
@@ -1190,7 +1448,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
         title: '几何公差基准引用完整性校验',
         dimension: '尺寸与几何公差',
         priority: 'P0',
-        standardCode: 'GB/T 1182-2018',
+        standardCode: stdProfile.gdtStd,
         status: 'PASS',
         actualValue: `共核验 ${spec.gdts.length} 处几何公差框，所引用的基准 [${[...new Set(spec.gdts.flatMap(g => g.datums))].join(', ') || '无'}] 在图面均有明确定义`,
         requiredValue: '所有几何公差引用的基准必须在图面完整定义且无悬空引用',
@@ -1211,12 +1469,12 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '几何公差框语法（形状/方向/跳动基准约束）',
       dimension: '尺寸与几何公差',
       priority: 'P0',
-      standardCode: 'GB/T 1182-2018',
+      standardCode: stdProfile.gdtStd,
       status: syntaxBad ? 'FAIL' : 'PASS',
       actualValue: syntaxBad ? `公差框「${syntaxBad.raw}」语法不合规` : `全部 ${spec.gdts.length} 处几何公差框符号、公差值与基准格结构合规`,
       requiredValue: '平面度/圆度等形状公差不得引用基准；垂直度/平行度/同轴度/跳动公差必须关联基准且公差值 > 0',
       risk: '几何公差语法错误会导致图纸语义歧义与检验标准冲突',
-      suggestion: syntaxBad ? `请按 GB/T 1182-2018 修正公差框「${syntaxBad.raw}」的基准格或公差数值` : '无需整改',
+      suggestion: syntaxBad ? `请按 ${stdProfile.gdtStd} 修正公差框「${syntaxBad.raw}」的基准格或公差数值` : '无需整改',
       evidenceItem: syntaxBad?.item || spec.gdts[0]?.item
     });
 
@@ -1228,7 +1486,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
         title: '位置度/同轴度圆柱公差带直径符 ⌀ 规范提示',
         dimension: '尺寸与几何公差',
         priority: 'P1',
-        standardCode: 'GB/T 1182-2018',
+        standardCode: stdProfile.gdtStd,
         status: 'WARNING',
         actualValue: `${noDiaLoc.map(g => `「${g.raw}」`).join('、')} 公差值前未标注直径符号 ⌀`,
         requiredValue: '孔轴轴线位置度与同轴度公差带为圆柱区域时，公差值前应加注符号 ⌀（如 ⌖ ⌀0.12 | A | B）',
@@ -1276,22 +1534,22 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       evidenceItem: (nonStdRa || spec.roughness[0]).item
     });
 
-    // R-FUNC-01: Functional Role Driven Rule — Bearing Seat Roughness Ra <= 0.8 um (DEMO-SHAFT-002)
+    // R-FUNC-01: Functional Role Driven Rule — Bearing Seat / Sealing Surface Roughness (GB/T 275 / GB/T 3452.3)
     for (const r of spec.roughness) {
       const role = r.functionalRole || 'UNCONFIRMED';
       const targetDesc = r.targetFeature ? `（关联特征 ${r.targetFeature.featureId}: ${r.targetFeature.dim.raw}）` : '';
       if (role === 'UNCONFIRMED') {
         pushIssue({
           ruleId: 'R-FUNC-01',
-          title: `轴承安装面粗糙度规则核验 ${targetDesc}`,
+          title: `功能配合面粗糙度上限核验 ${targetDesc}`,
           dimension: '功能设计',
           priority: 'P0',
-          standardCode: 'DEMO-SPEC-001',
+          standardCode: 'GB/T 275-2015',
           status: 'UNKNOWN',
           actualValue: `${r.param} ${r.value} μm ${targetDesc} · 当前目标表面功能角色未确认`,
-          requiredValue: '模拟规则 DEMO-SHAFT-002：若该圆柱面功能角色为轴承安装面 (BearingSeat)，则须满足 Ra ≤ 0.8 μm；未确认角色前不得武断误判 FAIL 或默认放行 PASS',
-          risk: '若该表面实际装配滚动轴承且 Ra > 0.8 μm，微观峰谷被压平后会引起轴承内圈松动、微动磨损与异响',
-          suggestion: '请在下方点击确认该表面的真实工程功能角色（轴承安装面 / 密封面 / 普通非轴承表面），确认后自动重新计算结论',
+          requiredValue: 'GB/T 275-2015 / GB/T 3452.3：若该圆柱面功能角色为轴承安装面 (BearingSeat) 或动态密封面，则须满足 Ra ≤ 0.8 μm；未确认角色前不得盲目放行 PASS',
+          risk: '若该表面实际装配滚动轴承或密封圈且 Ra > 0.8 μm，微观峰谷被压平后会引起轴承内圈松动、微动磨损或渗漏异响',
+          suggestion: '请在下方确认该表面的真实工程功能角色，或直接点击「人工通过 / 人工不通过」完成签审判定',
           evidenceItem: r.item,
           confirmTarget: { itemId: r.id, currentRole: role }
         });
@@ -1302,10 +1560,10 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
           title: `轴承安装面粗糙度上限核验 ${targetDesc}`,
           dimension: '功能设计',
           priority: 'P0',
-          standardCode: 'DEMO-SPEC-001',
+          standardCode: 'GB/T 275-2015',
           status: ok ? 'PASS' : 'FAIL',
           actualValue: `已确认功能角色：轴承安装面 (BearingSeat) · 实标 ${r.param} = ${r.value} μm`,
-          requiredValue: '模拟规则 DEMO-SHAFT-002：轴承安装面粗糙度须满足 Ra ≤ 0.8 μm（特殊工况须持有批准偏离单）',
+          requiredValue: 'GB/T 275-2015：滚动轴承配合安装面表面粗糙度须满足 Ra ≤ 0.8 μm（特殊工况须持有批准偏离单）',
           risk: ok ? '符合轴承安装面粗糙度上限要求' : `实标 Ra ${r.value} μm > 允许上限 0.8 μm，存在轴承配合面早期磨损、跑圈与 NVH 噪声风险`,
           suggestion: ok ? '无需整改' : `请将轴承安装面粗糙度由 Ra ${r.value} 加严至 Ra 0.8（磨削加工），或登记有效偏离批准`,
           evidenceItem: r.item,
@@ -1318,10 +1576,10 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
           title: `密封配合面粗糙度上限核验 ${targetDesc}`,
           dimension: '功能设计',
           priority: 'P0',
-          standardCode: 'DEMO-SPEC-001',
+          standardCode: 'GB/T 3452.3-2005',
           status: ok ? 'PASS' : 'FAIL',
           actualValue: `已确认功能角色：密封配合面 (SealingSurface) · 实标 ${r.param} = ${r.value} μm`,
-          requiredValue: '模拟规则 DEMO-SEAL-001：动态油封/O型圈密封面宜满足 Ra ≤ 0.8 μm',
+          requiredValue: 'GB/T 3452.3-2005：动态油封/O型圈密封面宜满足 Ra ≤ 0.8 μm',
           risk: ok ? '符合密封表面粗糙度要求' : `Ra ${r.value} μm 过粗易划伤唇形油封导致早期漏油/漏气失效`,
           suggestion: ok ? '无需整改' : `建议将密封配合面粗糙度加严至 Ra 0.8 或 Ra 0.4`,
           evidenceItem: r.item,
@@ -1330,15 +1588,15 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       } else {
         pushIssue({
           ruleId: 'R-FUNC-01',
-          title: `轴承安装面粗糙度上限核验 ${targetDesc}`,
+          title: `功能配合面粗糙度上限核验 ${targetDesc}`,
           dimension: '功能设计',
           priority: 'P0',
-          standardCode: 'DEMO-SPEC-001',
+          standardCode: 'GB/T 275-2015',
           status: 'NOT_APPLICABLE',
           actualValue: `已确认功能角色：${FUNCTIONAL_ROLES.find(x => x.id === role)?.label || role}（非轴承/密封精密面）`,
-          requiredValue: 'DEMO-SHAFT-002 仅适用于轴承安装面 (BearingSeat)',
-          risk: '不适用该条轴承安装面专项阈值约束',
-          suggestion: '无需执行轴承面上限约束',
+          requiredValue: 'GB/T 275-2015 / GB/T 3452.3 仅适用于轴承安装面或密封配合面',
+          risk: '不适用该条轴承/密封面上限约束',
+          suggestion: '无需执行轴承/密封面上限约束',
           evidenceItem: r.item,
           confirmTarget: { itemId: r.id, currentRole: role }
         });
@@ -1346,9 +1604,10 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
     }
   }
 
-  // --- Dimension 6: 材料工艺与检验气泡可追溯性 ---
+  // --- Dimension 6: 材料工艺与分品类专属规则包 + 图面自有条款升格 + 检验气泡 ---
   const allNotesJoined = spec.techNotes.map(n => n.value).join('；');
-  // R-MAT-01: Domain-aware process & flash/deburr specification check
+  const allTextJoined = (edm.rawDoc?.items || []).map(i => `${i.label || ''} ${i.value || ''}`).join('；');
+  // R-MAT-01: Domain-aware process & flash/deburr/molding/assembly specification check
   if (ctx.partFamily === 'elastomer_seal') {
     const flashDims = spec.dimensions.filter(d => d.tolType === 'limit_max' && d.nominal <= 0.5);
     const hasDefectClause = /变形|歪斜|缺损|毛边|飞边|气泡|裂纹/.test(allNotesJoined);
@@ -1357,21 +1616,69 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '橡胶密封件合模飞边/错位极限与外观缺陷规范检查',
       dimension: '材料与工艺',
       priority: 'P1',
-      standardCode: 'GB/T 39568-2020',
+      standardCode: 'GB/T 3452.2-2007',
       status: (flashDims.length > 0 && hasDefectClause) ? 'PASS' : 'WARNING',
       actualValue: `局部合模飞边/错位上限标注 ${flashDims.length} 处（${flashDims.map(d => d.raw).slice(0, 3).join('、') || '未见'}）· 外观缺陷条款:${hasDefectClause ? '已声明' : '未见'}`,
-      requiredValue: '模压弹性体密封圈须明确分型面飞边/合模错位允许上限（如 0.08 max / 0.20 max）及无缺损歪斜要求',
+      requiredValue: 'GB/T 3452.2：模压弹性体密封圈须明确分型面飞边/合模错位允许上限（如 0.08 max / 0.20 max）及无缺损歪斜要求',
       risk: '分型面飞边超差会破坏动静密封接触线导致减速箱进水渗脂',
       suggestion: (flashDims.length > 0 && hasDefectClause) ? '无需整改' : '建议补充局部放大分型面飞边/错位上限与外观缺陷条款',
       evidenceItem: flashDims[0]?.item || spec.techNotes[0]
     });
+  } else if (ctx.partFamily === 'terminal_contact') {
+    const hasBurrOrShear = /毛刺|毛口|飞边|塌角|压痕|划伤|变形/.test(allNotesJoined);
+    const hasBendR = spec.dimensions.some(d => d.prefix === 'R') || /折弯|弯折|圆角|R\s*\d/i.test(allNotesJoined);
+    pushIssue({
+      ruleId: 'R-MAT-01',
+      title: '铜合金冲压端子毛刺方向、折弯圆角与冲裁外观规范',
+      dimension: '材料与工艺',
+      priority: 'P1',
+      standardCode: 'GB/T 13914-2013',
+      status: (hasBurrOrShear && hasBendR) ? 'PASS' : 'WARNING',
+      actualValue: `技术要求 ${spec.techNotes.length} 条 · 冲裁毛刺/外观条款:${hasBurrOrShear ? '已声明' : '未见'} · 折弯圆角 R 标注:${hasBendR ? '有' : '未见'}`,
+      requiredValue: 'GB/T 13914：铜带冲压折弯端子须明确去毛刺/毛刺方向控制及折弯内圆角过渡（防止半硬态黄铜折弯开裂及插接划伤护套）',
+      risk: '冲裁毛刺超标或折弯内圆角过小会导致插拔力异常、线束护套刮伤及高低温振动下端子微裂纹',
+      suggestion: (hasBurrOrShear && hasBendR) ? '无需整改' : '建议在《技术要求》明确冲裁毛刺允许上限/方向及未注折弯内圆角要求',
+      evidenceItem: spec.techNotes.find(n => /毛刺|折弯|变形|表面/.test(n.value)) || spec.techNotes[0]
+    });
+  } else if (ctx.partFamily === 'plastic_housing' || ctx.partFamily === 'plastic_molded') {
+    const hasGateOrParting = /分型线|注胶口|浇口|顶针|缩痕|缩水|拔模|飞边|毛刺/.test(allTextJoined);
+    const hasRegrind = /再生材料|回料|水口料/.test(allTextJoined);
+    pushIssue({
+      ruleId: 'R-MAT-01',
+      title: '注塑壳体/模塑件分型线、浇口禁区与成型外观规范',
+      dimension: '材料与工艺',
+      priority: 'P1',
+      standardCode: 'GB/T 14486-2008',
+      status: hasGateOrParting ? 'PASS' : 'WARNING',
+      actualValue: `分型线/浇口/毛刺成型要求:${hasGateOrParting ? '已明确' : '未见'} · 再生料比例管控:${hasRegrind ? '已明示' : '未见'}`,
+      requiredValue: 'GB/T 14486 / GB/T 47067：注塑功能壳体须明确配合安装面禁止分型线/浇口、飞边毛刺控制及拔模/缩痕验收准则',
+      risk: '安装密封面或齿轮基准面残留浇口/分型线毛刺会导致壳体合箱漏水、垂直度偏斜与啮合异音',
+      suggestion: hasGateOrParting ? '无需整改' : '建议在《技术要求》或对应视图补充关键安装面禁分型线/禁注胶口、无缩痕毛刺及拔模斜度要求',
+      evidenceItem: (edm.rawDoc?.items || []).find(i => /分型线|注胶口|毛刺/.test(i.value)) || spec.techNotes[0]
+    });
+  } else if (ctx.partFamily === 'assembly_sub') {
+    const hasAssySpec = /装配|组合|注塑|压接|导通|拉拔|插拔|外观|毛刺|尺寸/.test(allTextJoined);
+    pushIssue({
+      ruleId: 'R-MAT-01',
+      title: '组件装配图包络定位尺寸与装配工艺要求核查',
+      dimension: '材料与工艺',
+      priority: 'P1',
+      standardCode: 'QC/T 29106-2014',
+      status: hasAssySpec ? 'PASS' : 'WARNING',
+      actualValue: `组件图提取尺寸 ${spec.dimensions.length} 处 · 技术要求 ${spec.techNotes.length} 条（已切换装配图规则包，跳过单件切削未注倒角约束）`,
+      requiredValue: 'QC/T 29106：组件装配图须具备关键装配包络/插针间距定位尺寸、子件配套/材料标识及防错装配要求',
+      risk: '组件装配图若缺少定位基准或装配工艺约束，会导致端子错位、护套干涉或批量装配不良',
+      suggestion: hasAssySpec ? '无需整改' : '建议补充子件 BOM 明细及装配定位/极性防错要求',
+      evidenceItem: spec.techNotes[0] || spec.dimensions[0]?.item
+    });
   } else {
+    const procStd = (ctx.partFamily === 'housing_cover' && stdProfile.hasStampedSteel) ? 'GB/T 13914-2013' : 'GB/T 39568-2020';
     pushIssue({
       ruleId: 'R-MAT-01',
       title: '去毛刺/未注圆角及工艺技术要求完整性',
       dimension: '材料与工艺',
       priority: 'P1',
-      standardCode: ctx.partFamily === 'plastic_molded' ? 'GB/T 47067-2026' : 'GB/T 39568-2020',
+      standardCode: procStd,
       status: (spec.hasBurrClause && spec.hasGeneralFilletChamfer) ? 'PASS' : 'WARNING',
       actualValue: `技术要求共 ${spec.techNotes.length} 条 · 去毛刺/飞边说明:${spec.hasBurrClause ? '有' : '未见'} · 未注圆角/倒角:${spec.hasGeneralFilletChamfer ? '有' : '未见'}`,
       requiredValue: '机电零件图纸应明确去毛刺/飞边清理要求及未注圆角/倒角过渡规范，避免应力集中与装配划伤',
@@ -1381,7 +1688,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
     });
   }
 
-  // R-MAT-02: Domain-specific mechanical/surface/environmental specification check
+  // R-MAT-02: Domain-specific mechanical/surface/coating/environmental specification check
   if (ctx.partFamily === 'elastomer_seal') {
     const hasRubberHardness = /IRHD|JIS\s*A|邵氏|Shore|硬度/i.test(allNotesJoined);
     const hasMechOrCompSet = /拉伸|切断|永久变形|压缩率/i.test(allNotesJoined);
@@ -1390,13 +1697,60 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       title: '橡胶密封件硬度标尺与力学/压缩永久变形性能要求检查',
       dimension: '材料与工艺',
       priority: 'P1',
-      standardCode: 'GB/T 39568-2020',
+      standardCode: stdProfile.hasJisHardness ? 'JIS K 6253' : 'GB/T 531.1-2008',
       status: (hasRubberHardness && hasMechOrCompSet) ? 'PASS' : 'WARNING',
       actualValue: `橡胶硬度标尺:${hasRubberHardness ? '已标明' : '未见'} · 拉伸/切断/压缩永久变形要求:${hasMechOrCompSet ? '已标明' : '未见'}`,
-      requiredValue: '弹性体密封件应明确成品硬度标尺及允许范围（如 IRHD M / Shore A）以及拉伸强度或高温压缩永久变形指标',
+      requiredValue: `${stdProfile.hasJisHardness ? 'JIS K 6253（图面声明）' : 'GB/T 531.1'}：弹性体密封件应明确成品硬度标尺及允许范围（如 IRHD M / JIS A / Shore A）以及拉伸强度或高温压缩永久变形指标`,
       risk: '缺少硬度与压缩永久变形约束会导致长期高低温循环后密封回弹力衰减失效',
-      suggestion: (hasRubberHardness && hasMechOrCompSet) ? '无需整改' : '建议补充成品硬度标尺（如 IRHD M）及恒定压缩永久变形技术要求',
-      evidenceItem: spec.techNotes.find(n => /IRHD|硬度|永久变形|拉伸/i.test(n.value)) || meta.materialItem
+      suggestion: (hasRubberHardness && hasMechOrCompSet) ? '无需整改' : '建议补充成品硬度标尺（如 IRHD M / JIS A）及恒定压缩永久变形技术要求',
+      evidenceItem: spec.techNotes.find(n => /IRHD|JIS\s*A|硬度|永久变形|拉伸/i.test(n.value)) || meta.materialItem
+    });
+  } else if (ctx.partFamily === 'terminal_contact') {
+    const hasPlating = /镀锡|镀银|镀镍|镀金|电镀|镀层|表面处理|钝化|防氧化/i.test(allTextJoined);
+    const hasEnv = /RoHS|REACH|ELV|禁用物质|无铅|30512/i.test(allTextJoined);
+    pushIssue({
+      ruleId: 'R-MAT-02',
+      title: '导电端子铜带材料状态、表面镀层及环保合规核查',
+      dimension: '材料与工艺',
+      priority: 'P1',
+      standardCode: hasPlating ? 'QC/T 29106-2014' : 'GB/T 2059-2017',
+      status: hasPlating ? 'PASS' : 'WARNING',
+      actualValue: `基体材料:${meta.material || '未明示'} · 表面镀层(镀锡/镀银/镍等):${hasPlating ? '已声明' : '未见'} · RoHS/环保条款:${hasEnv ? '已声明' : '未见'}`,
+      requiredValue: 'GB/T 2059 / QC/T 29106：车用导电端子应明确铜合金带材牌号硬度态（如 C2680-H / H65）、表面镀层厚度与可焊/耐蚀性要求',
+      risk: '铜端子未规定镀层或防氧化条款会导致接触电阻升高、温升烧蚀及焊点虚焊',
+      suggestion: hasPlating ? '无需整改' : '建议在《技术要求》补充表面镀层种类与膜厚（如亮锡/雾锡 ≥3μm，底镍 ≥1μm）及 RoHS 合规要求',
+      evidenceItem: spec.techNotes.find(n => /镀|表面|RoHS|无铅/i.test(n.value)) || meta.materialItem
+    });
+  } else if (ctx.partFamily === 'plastic_housing' || ctx.partFamily === 'plastic_molded') {
+    const hasRegrindOrColor = /再生材料|颜色|本色|PBT|PA66|GF\d|阻燃|UL94/i.test(allTextJoined);
+    const hasEnv = /RoHS|REACH|ELV|禁用物质|30512/i.test(allTextJoined);
+    pushIssue({
+      ruleId: 'R-MAT-02',
+      title: '玻纤注塑壳体材料牌号、再生料管控与环保规范核查',
+      dimension: '客户及风险',
+      priority: 'P1',
+      standardCode: hasEnv ? 'GB/T 30512-2014' : 'GB/T 14486-2008',
+      status: hasRegrindOrColor ? 'PASS' : 'WARNING',
+      actualValue: `材料:${meta.material || '未标'} · 再生料/色号/指定料管控:${hasRegrindOrColor ? '已声明' : '未见'} · RoHS/禁用物质:${hasEnv ? '已声明' : '未见'}`,
+      requiredValue: 'GB/T 14486 / GB/T 30512：车用玻纤注塑壳体应明确指定料号、再生材料比例上限（如 0% max）、颜色及禁用物质合规要求',
+      risk: '未限制再生料回用比例会导致玻纤断裂、壳体强度与耐蠕变性能骤降并诱发装配开裂',
+      suggestion: hasRegrindOrColor ? '无需整改' : '建议明确指定原料牌号与再生料上限（0% max），并核对 RoHS / GB/T 30512 要求',
+      evidenceItem: (edm.rawDoc?.items || []).find(i => /再生材料|PBT|PA66|指定材料/.test(i.value)) || meta.materialItem
+    });
+  } else if (ctx.partFamily === 'assembly_sub') {
+    const hasElecOrPull = /导通|耐压|绝缘|插拔|拉拔|拉力|力值|气密|测试|实验|检验/i.test(allTextJoined);
+    pushIssue({
+      ruleId: 'R-MAT-02',
+      title: '组件总成电性能/机械保持力与出厂检验规范核查',
+      dimension: '制造与检验',
+      priority: 'P1',
+      standardCode: 'QC/T 29106-2014',
+      status: hasElecOrPull ? 'PASS' : 'WARNING',
+      actualValue: hasElecOrPull ? '已包含组件电性能/拉拔/检验试验条款' : '图面未提取到导通/绝缘/插拔保持力等组件出厂检验要求',
+      requiredValue: 'QC/T 29106：端子及电连接组件应明确端子保持力/拉拔力、导通与绝缘耐压检验基准',
+      risk: '缺少端子保持力或导通试验条款会导致装车后退针、虚接或接触不良失效',
+      suggestion: hasElecOrPull ? '无需整改' : '建议在组件图技术要求中补充端子拉拔保持力与 100% 导通/外观检验规范',
+      evidenceItem: spec.techNotes[0] || meta.partNameItem
     });
   } else if (ctx.partFamily === 'motor_shaft') {
     const hm = allNotesJoined.match(/(?:HRC|HBW|HV)\s*(\d+(?:\.\d+)?)\s*(?:[~～\-−]\s*(\d+(?:\.\d+)?))?/i) ||
@@ -1416,19 +1770,63 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
       evidenceItem: spec.techNotes.find(n => /HRC|HBW|HV|热处理|调质|淬火/i.test(n.value)) || meta.materialItem
     });
   } else if (ctx.partFamily === 'housing_cover') {
-    const hasEnvOrSurface = /RoHS|REACH|禁用物质|盐雾|氧化|电泳|钝化|镀|防腐/i.test(allNotesJoined);
+    const hasSaltOrCoat = /盐雾|镀层|镀锌|电泳|阳极氧化|钝化|防腐/i.test(allNotesJoined);
+    const hasEnv = /RoHS|REACH|ELV|禁用物质|30512/i.test(allNotesJoined);
+    const hasEnvOrSurface = hasSaltOrCoat || hasEnv;
     pushIssue({
       ruleId: 'R-MAT-02',
-      title: '壳体/端盖表面防护与环保法规（RoHS/禁用物质）承接',
+      title: '金属壳体表面防护/盐雾与环保法规（RoHS/禁用物质）承接',
       dimension: '客户及风险',
       priority: 'P1',
-      standardCode: 'GB/T 39568-2020',
+      standardCode: hasSaltOrCoat ? 'GB/T 10125-2021' : 'GB/T 30512-2014',
       status: hasEnvOrSurface ? 'PASS' : 'WARNING',
-      actualValue: hasEnvOrSurface ? '已包含表面防腐/盐雾或 RoHS/REACH 环保合规条款' : '技术要求未见表面防腐/盐雾或禁用物质环保条款',
-      requiredValue: '机壳/端盖零件宜明确表面防护要求（如阳极氧化/钝化/盐雾试验）及环保禁用物质要求（GB/T 30512 / RoHS）',
+      actualValue: hasEnvOrSurface
+        ? `已声明表面防腐/镀层:${hasSaltOrCoat ? '有' : '未见'} · RoHS/禁用物质:${hasEnv ? '有' : '未见'}`
+        : '技术要求未见表面防腐/盐雾或禁用物质环保条款',
+      requiredValue: 'GB/T 10125 / GB/T 30512：金属壳体宜明确表面防护镀层/盐雾耐蚀等级及汽车环保禁用物质要求',
       risk: '缺少防腐与禁用物质条款可能导致车载/工业环境早期锈蚀或主机厂 PPAP 环保合规拒收',
-      suggestion: hasEnvOrSurface ? '无需整改' : '建议根据下游客户协议补充表面防腐等级与环保禁用物质条款',
+      suggestion: hasEnvOrSurface ? '无需整改' : '建议根据下游客户协议补充表面防腐镀层/盐雾等级与环保禁用物质条款',
       evidenceItem: spec.techNotes[spec.techNotes.length - 1] || meta.materialItem
+    });
+  }
+
+  // R-CLAUSE-01: Drawing-Clause Self-Binding — elevate explicit drawing-declared specialized clauses into traceable checks
+  const specialClauses = [];
+  const clausePatterns = [
+    { key: 'env', re: /RoHS|REACH|ELV|禁用物质|GB\/?T\s*30512|无铅/i, tag: '环保禁用物质 (GB/T 30512 / RoHS)', stdCode: 'GB/T 30512-2014' },
+    { key: 'coat', re: /镀层厚度|镀锡|镀银|镀镍|镀锌|盐雾/i, tag: '表面镀层/耐蚀要求', stdCode: 'GB/T 10125-2021' },
+    { key: 'parting', re: /分型线|注胶口|不允许有.*浇口|综合面/i, tag: '关键安装面分型线/浇口禁区', stdCode: 'GB/T 14486-2008' },
+    { key: 'leak', re: /漏气实验|气密|不能冒泡/i, tag: '浸水气密/漏气试验规范', stdCode: 'GB/T 4208-2017' }
+  ];
+  for (const cp of clausePatterns) {
+    const hitItem = (edm.rawDoc?.items || []).find(i => (i.category === '技术要求' || i.category === '其他标注') && cp.re.test(String(i.value || '')));
+    if (hitItem) {
+      specialClauses.push({ ...cp, item: hitItem });
+      stdProfile.addStd(cp.stdCode, `图面自声明：${cp.tag}`, `本图条款「${String(hitItem.value).slice(0, 26)}」`, `图面直接声明${cp.tag}，自动升格绑定对应标准依据`);
+    }
+  }
+  if (specialClauses.length > 0) {
+    const primaryClause = specialClauses[0];
+    pushIssue({
+      ruleId: 'R-CLAUSE-01',
+      title: `本图自声明专属技术条款合规映射（命中 ${specialClauses.length} 项）`,
+      dimension: '客户及风险',
+      priority: 'P1',
+      standardObj: {
+        code: `本图技术要求 + ${specialClauses.map(c => c.stdCode).filter((v, i, a) => a.indexOf(v) === i).slice(0, 2).join(' / ')}`,
+        title: `图面明示专属条款动态升格依据（${specialClauses.map(c => c.tag).join('、')}）`,
+        category: '00 本图声明标准与条款',
+        priority: 'P1',
+        sourceType: 'drawing_clause',
+        url: ''
+      },
+      status: 'PASS',
+      actualValue: specialClauses.map(c => `【${c.tag}】${String(c.item.value).slice(0, 42)}`).join(' ｜ '),
+      requiredValue: '图面自声明的环保、镀层/盐雾、分型线禁区及气密试验条款须在首件检验（FAIR）与工艺卡中逐项承接',
+      risk: '图面专属条款若未传递至检验计划，量产阶段易出现漏检或客户审核不符合项',
+      suggestion: '已自动抽取并映射至对应国标/工艺控制项，建议同步纳入首件检验控制计划',
+      evidenceItem: primaryClause.item,
+      evidenceItems: specialClauses.map(c => c.item)
     });
   }
 
@@ -1463,7 +1861,12 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
   // --- Dimension 7: V2 知识图谱本体关联与跨文档规则推理 (KG V2 Ontology Graph-Pattern Rules) ---
   if (edm.L6_Ontology) {
     const kgIssues = evaluateOntologyRulesOnEDM(edm, edm.L6_Ontology);
-    for (const ki of kgIssues) pushIssue(ki);
+    for (const ki of kgIssues) {
+      pushIssue(ki);
+      if (ki.standardCode) {
+        stdProfile.addStd(ki.standardCode, `本体规则 ${ki.ruleId}`, `V2 本体对齐：${edm.L6_Ontology.identity?.masterPart?.label || ctx.partFamilyLabel}`, ki.title);
+      }
+    }
   }
 
   // Summary Metrics (Strictly separating Coverage vs Accuracy / Pass Rate per Chapter 9.2!)
@@ -1472,6 +1875,7 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
   const applicableTotal = results.length - counts.NOT_APPLICABLE;
   const autoResolved = applicableTotal - counts.UNKNOWN - counts.EXECUTION_ERROR;
   const autoCoveragePct = applicableTotal > 0 ? Math.round((autoResolved / applicableTotal) * 100) : 100;
+  const manualDecisionCount = results.filter(r => r.manualDecision).length;
 
   return {
     results,
@@ -1479,6 +1883,13 @@ export function runDesignReview(edm, { exceptions = {} } = {}) {
     applicableTotal,
     autoResolved,
     autoCoveragePct,
+    manualDecisionCount,
+    standardProfile: {
+      draftingSystem: stdProfile.draftingSystem,
+      partFamily: ctx.partFamily,
+      partFamilyLabel: ctx.partFamilyLabel,
+      applicableStandards: stdProfile.applicableStandards
+    },
     overallGate: counts.FAIL > 0 ? 'REJECT_NEEDS_FIX' : (counts.UNKNOWN > 0 || counts.WARNING > 0 ? 'PENDING_ENGINEER_REVIEW' : 'READY_FOR_SIGN_OFF')
   };
 }
@@ -2167,9 +2578,20 @@ export function exportReviewMarkdown(edm, review, completeness = null) {
     `- **零件信息**：${m.partName || '未标'} ｜ 图号：${m.drawingNo || m.partCode || '未标'} ｜ 材料：${m.material || '未标'} ｜ 2D版本：${m.revision || '未标'}${m.rev3D ? ` ｜ 3D版本：${m.rev3D}` : ''} ｜ 页次：${m.sheetPage || '1/1'}`,
     `- **解析预检**：${edm.L1_Observation.primaryMode} ｜ 图幅：${m.sheetSize || '未知'} ｜ 提取条目：${edm.L1_Observation.totalItems} 项 ｜ 零件类型：${edm.L5_Context.partFamilyLabel}`,
     `- **综合门禁结论**：${gateText}`,
-    `- **审核统计**：不通过 (FAIL) **${c.FAIL}** 项 ｜ 风险提示 (WARNING) **${c.WARNING}** 项 ｜ 待人工确认 (UNKNOWN) **${c.UNKNOWN}** 项 ｜ 通过 (PASS) **${c.PASS}** 项 ｜ 本工作台已实现规则执行覆盖率 **${review.autoCoveragePct}%**（执行 ${review.results.length} 条）`,
+    `- **本图动态适用标准体系**：${review.standardProfile?.draftingSystem || 'GB/T'} ｜ 零件域：${edm.L5_Context.partFamilyLabel} ｜ 动态挂载依据 ${(review.standardProfile?.applicableStandards || []).length} 项`,
+    `- **审核统计**：不通过 (FAIL) **${c.FAIL}** 项 ｜ 风险提示 (WARNING) **${c.WARNING}** 项 ｜ 待人工确认 (UNKNOWN) **${c.UNKNOWN}** 项 ｜ 通过 (PASS) **${c.PASS}** 项${review.manualDecisionCount ? `（含人工判定 ${review.manualDecisionCount} 项）` : ''} ｜ 规则执行覆盖率 **${review.autoCoveragePct}%**（执行 ${review.results.length} 条）`,
     ``
   ];
+
+  if (review.standardProfile?.applicableStandards?.length) {
+    lines.push(`## 本图动态匹配的标准依据档案`, ``);
+    lines.push(`| 标准/规范编号 | 标准名称 | 适用审查域 | 图面触发依据 |`);
+    lines.push(`| :--- | :--- | :--- | :--- |`);
+    for (const s of review.standardProfile.applicableStandards) {
+      lines.push(`| \`${s.code}\` | ${s.title} | ${s.scope} | ${s.triggerSource}（${s.reason}） |`);
+    }
+    lines.push(``);
+  }
 
   if (ont) {
     const id = ont.identity || {};
