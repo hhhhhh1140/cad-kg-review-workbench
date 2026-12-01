@@ -692,7 +692,7 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   let partFamily = 'general_machined';
   if (/O\s*环|O形圈|密封圈|防水圈|油封|NBR|EPDM|FKM|硅橡胶/i.test(nameAndMat)) partFamily = 'elastomer_seal';
   else if (/轴(?!承座|承端盖)|SHAFT|SPINDLE|ROTOR/i.test(metadata.partName || metadata.docName)) partFamily = 'motor_shaft';
-  else if (/轴承座|端盖|机壳|壳体|大壳|小壳|HOUSING|BRACKET|COVER|FLANGE|BDJ3|SGCD|SPCC/i.test(nameAndMat)) partFamily = 'housing_cover';
+  else if (/齿轮盒|减速盒|轴承座|端盖|机壳|壳体|大壳|小壳|GEARBOX|HOUSING|BRACKET|COVER|FLANGE|BDJ3|SGCD|SPCC/i.test(nameAndMat)) partFamily = 'housing_cover';
   else if (/齿轮|蜗轮|蜗杆|GEAR|PINION|WORM/i.test(metadata.partName || metadata.docName)) partFamily = 'gear';
   else if (/PA66|PBT|POM|ABS|PC|PP|PEEK|注塑|塑料/i.test(nameAndMat)) partFamily = 'plastic_molded';
   else if (/板|支架|PLATE|MOUNT/i.test(metadata.partName || metadata.docName)) partFamily = 'plate_bracket';

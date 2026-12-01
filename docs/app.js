@@ -1,15 +1,15 @@
-import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261201b';
+import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261201c';
 import {
   STANDARDS_INDEX, REVIEW_STATES, FUNCTIONAL_ROLES,
   buildEDM, runDesignReview, evaluateShaftHoleFit, runVersionDiffReview, exportReviewMarkdown,
   formatDimLimitDesc, computeCompletenessReport, fmtMm, fmtSignedMm
-} from './review-engine.js?v=20261201b';
-import { createKGExplorer } from './kg-explorer.js?v=20261201b';
+} from './review-engine.js?v=20261201c';
+import { createKGExplorer } from './kg-explorer.js?v=20261201c';
 import {
   LLM_PROVIDER_PRESETS, loadLLMConfig, saveLLMConfig, clearLLMConfig, isLLMConfigured,
   buildDrawingSystemPrompt, captureDrawingImagesForVLM, callLLMChat,
   runVlmFallbackExtraction, recognizeRegionWithVLM, renderChatMarkdown
-} from './llm-assistant.js?v=20261201b';
+} from './llm-assistant.js?v=20261201c';
 
 const $=id=>document.getElementById(id);
 const patterns={
