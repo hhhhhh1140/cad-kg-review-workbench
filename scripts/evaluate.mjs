@@ -444,6 +444,7 @@ function runGroundTruthBenchmark(preds, gtPath) {
 // --- 3. CLI Entry ---
 const rawArgs = process.argv.slice(2);
 let outPath = null, gtFlagPath = null, defaultRole = null, matePath = null, diffFromPath = null;
+let dumpSemanticPromptPath = null, semanticPatchPath = null;
 const posArgs = [];
 for (let i = 0; i < rawArgs.length; i++) {
   if (rawArgs[i] === '--out' && rawArgs[i + 1]) { outPath = rawArgs[++i]; }
@@ -451,12 +452,14 @@ for (let i = 0; i < rawArgs.length; i++) {
   else if (rawArgs[i] === '--role' && rawArgs[i + 1]) { defaultRole = rawArgs[++i]; }
   else if (rawArgs[i] === '--mate' && rawArgs[i + 1]) { matePath = rawArgs[++i]; }
   else if (rawArgs[i] === '--diff-from' && rawArgs[i + 1]) { diffFromPath = rawArgs[++i]; }
+  else if (rawArgs[i] === '--dump-semantic-prompt' && rawArgs[i + 1]) { dumpSemanticPromptPath = rawArgs[++i]; }
+  else if (rawArgs[i] === '--semantic-patch' && rawArgs[i + 1]) { semanticPatchPath = rawArgs[++i]; }
   else if (rawArgs[i] === '--review' || rawArgs[i] === '--verbose') { /* flags */ }
   else posArgs.push(rawArgs[i]);
 }
 
 if (!posArgs.length || rawArgs.includes('--help') || rawArgs.includes('-h')) {
-  console.log('用法: node scripts/evaluate.mjs <图纸.pdf|png|jpg|webp> [标准答案.json | --gt 标准答案.json] [--role BearingSeat] [--mate 配合件.pdf|json] [--diff-from 旧版.pdf|json] [--out 导出结果.json]');
+  console.log('用法: node scripts/evaluate.mjs <图纸.pdf|png|jpg|webp> [标准答案.json | --gt 标准答案.json] [--role BearingSeat] [--mate 配合件.pdf|json] [--diff-from 旧版.pdf|json] [--dump-semantic-prompt prompt.txt] [--semantic-patch patch.json] [--out 导出结果.json]');
   process.exit(0);
 }
 
@@ -470,6 +473,7 @@ if (!fs.existsSync(inputPath)) {
 setupEnvironment();
 const { openPDF, extract } = await import(pathToFileURL(path.join(docsDir, 'recognition.js')).href);
 const { buildEDM, runDesignReview, evaluateShaftHoleFit, runVersionDiffReview } = await import(pathToFileURL(path.join(docsDir, 'review-engine.js')).href);
+const { assessSemanticMatchHealth, buildSemanticNormalizationPrompt, applySemanticNormalizationPatch } = await import(pathToFileURL(path.join(docsDir, 'llm-assistant.js')).href);
 
 async function loadDocItems(p) {
   const abs = path.resolve(p);
@@ -499,6 +503,27 @@ const elapsed = ((Date.now() - t0) / 1000).toFixed(2);
 console.log(`图纸文件: ${path.basename(inputPath)} (${pages} 页) · 耗时 ${elapsed}s · 预检类型: ${result.preflight?.primaryMode || 'N/A'}`);
 if (result.warning) console.log('提示:', result.warning);
 
+let semanticPatchStats = null;
+if (semanticPatchPath) {
+  const patchAbs = path.resolve(semanticPatchPath);
+  if (!fs.existsSync(patchAbs)) {
+    console.error('找不到语义归一化 Patch 文件:', patchAbs);
+    process.exit(1);
+  }
+  const patchObj = JSON.parse(fs.readFileSync(patchAbs, 'utf8'));
+  const patchRes = applySemanticNormalizationPatch(result.items, patchObj, { saveAliases: false });
+  result.items = patchRes.items;
+  mainDoc.items = patchRes.items;
+  semanticPatchStats = {
+    updatedCount: patchRes.updatedCount,
+    droppedCount: patchRes.droppedCount,
+    aliasRulesCount: Array.isArray(patchObj.aliasRules) ? patchObj.aliasRules.length : 0,
+    profile: patchRes.profile
+  };
+  console.log(`已应用 Layer 2 纯文本大模型语义归一化 Patch: 规范 ${patchRes.updatedCount} 项 | 清理噪声 ${patchRes.droppedCount} 项 | 沉淀厂标别名规则 ${semanticPatchStats.aliasRulesCount} 条`);
+  if (patchRes.profile?.summary) console.log(`大模型图纸画像  : [${patchRes.profile.standardSystem || '-'}] ${patchRes.profile.company || '未知厂商'} · ${patchRes.profile.summary}`);
+}
+
 runIntrinsicAudit(result.items);
 if (gtPath) {
   if (!fs.existsSync(gtPath)) console.error('找不到标准答案 JSON:', gtPath);
@@ -514,6 +539,30 @@ const makeOverrides = doc => {
   return ov;
 };
 const edm = buildEDM({ name: path.basename(inputPath), items: result.items }, result.preflight, makeOverrides(mainDoc));
+const semanticHealth = assessSemanticMatchHealth(result.items, edm);
+console.log('\n================ 1.5 跨厂标语义匹配度评估 (Solution A) ================');
+console.log(`综合匹配度得分  : ${semanticHealth.matchScorePct}% | 需 AI 归类触发: ${semanticHealth.needsNormalization ? '是' : '否'}`);
+console.log(`核心标题栏命中  : ${semanticHealth.coreTitleHit}/${semanticHealth.coreTitleTotal} | 其他标注占比: ${semanticHealth.otherRatioPct}% (${semanticHealth.otherCount}/${semanticHealth.totalItems}) | 泛化标签占比: ${semanticHealth.genericRatioPct}%`);
+const tagCounts = new Map();
+for (const it of result.items) {
+  if (it.customTag) tagCounts.set(it.customTag, (tagCounts.get(it.customTag) || 0) + 1);
+}
+if (tagCounts.size) {
+  console.log('扩展语义分组Tag : ' + [...tagCounts.entries()].map(([k, v]) => `${k}(${v})`).join(' | '));
+}
+if (semanticHealth.reasons.length) {
+  console.log('低匹配原因诊断  : ' + semanticHealth.reasons.join('；'));
+}
+if (dumpSemanticPromptPath) {
+  const promptObj = buildSemanticNormalizationPrompt(result.items, {
+    name: path.basename(inputPath),
+    matchScorePct: semanticHealth.matchScorePct
+  });
+  const dumpAbs = path.resolve(dumpSemanticPromptPath);
+  fs.writeFileSync(dumpAbs, `=== SYSTEM PROMPT ===\n${promptObj.systemPrompt}\n\n=== USER PROMPT ===\n${promptObj.userPrompt}\n`, 'utf8');
+  console.log(`已导出 Layer 2 纯文本大模型语义归类 Prompt (${promptObj.sentCount} 条) 至: ${dumpAbs}`);
+}
+
 const review = runDesignReview(edm);
 const ont = edm.L6_Ontology;
 
@@ -604,6 +653,8 @@ if (outPath) {
     图纸: path.basename(inputPath),
     页数: pages,
     预检信息: result.preflight,
+    语义匹配度: semanticHealth,
+    语义归一化统计: semanticPatchStats,
     本体图谱增强_V2: ont ? {
       identity: {
         ontologyClass: ont.identity.ontologyClass?.id,

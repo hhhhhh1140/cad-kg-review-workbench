@@ -1,15 +1,17 @@
-import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261201d';
+import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261202a';
 import {
   STANDARDS_INDEX, REVIEW_STATES, FUNCTIONAL_ROLES,
   buildEDM, runDesignReview, evaluateShaftHoleFit, runVersionDiffReview, exportReviewMarkdown,
   formatDimLimitDesc, computeCompletenessReport, fmtMm, fmtSignedMm
-} from './review-engine.js?v=20261201d';
-import { createKGExplorer } from './kg-explorer.js?v=20261201d';
+} from './review-engine.js?v=20261202a';
+import { createKGExplorer } from './kg-explorer.js?v=20261202a';
 import {
   LLM_PROVIDER_PRESETS, loadLLMConfig, saveLLMConfig, clearLLMConfig, isLLMConfigured,
   buildDrawingSystemPrompt, captureDrawingImagesForVLM, callLLMChat,
-  runVlmFallbackExtraction, recognizeRegionWithVLM, renderChatMarkdown
-} from './llm-assistant.js?v=20261201d';
+  runVlmFallbackExtraction, recognizeRegionWithVLM, renderChatMarkdown,
+  assessSemanticMatchHealth, loadLearnedAliasProfiles, saveLearnedAliasRule,
+  clearLearnedAliasProfiles, applyLearnedAliases, runSemanticNormalizationWithLLM
+} from './llm-assistant.js?v=20261202a';
 
 const $=id=>document.getElementById(id);
 const patterns={
@@ -53,7 +55,7 @@ const sampleCache=new Map();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let data={name:'',pages:[],items:[]},sample,key='',pdf=null,img=null,fileBlob=null,removed=new Set(),fileURLs=[],busy=false;
-let preflight=null,currentEDM=null,currentReview=null,currentCompleteness=null;
+let preflight=null,currentEDM=null,currentReview=null,currentCompleteness=null,currentMatchHealth=null,semBarDismissed=false;
 let roleOverrides={},ruleExceptions={},relationConfirmations={},manualDecisions={};
 let rightMode='review',reviewFilter='issues',selectedReviewId=null,showCoverage=true;
 let mateDoc=null,diffOtherDoc=null,fitPool={shafts:[],holes:[]};
@@ -311,7 +313,10 @@ function recomputeReviewAndEDM(){
   }
 
   paintCoverageOverlay();
+  currentMatchHealth=assessSemanticMatchHealth(data.items,currentEDM);
+  if($('aiNormalizeBtn'))$('aiNormalizeBtn').disabled=busy||!data.items.length;
   renderQualityRescueBar();
+  renderSemanticMatchBar();
   renderReviewPane();
   renderPulseBar();
   renderDetailedReport();
@@ -333,6 +338,20 @@ function renderQualityRescueBar(){
   const issues=qd?.issues?.length?qd.issues.join('；'):(zeroItems?'未检出有效文字流（疑似纯图像扫描件或严重模糊）':`仅提取到 ${data.items.length} 条记录，可能存在转曲或扫描模糊漏检`);
   $('rescueBarTitle').textContent=`图纸质量/图层诊断预警（清晰度 ${qd?.sharpnessScore??'—'}/100）：${issues}`;
   $('rescueBarDesc').textContent='备用方案已就绪：① 本地 CV 超采样锐化+去底灰切片重解析；② 调用多模态大模型 (VLM) 视觉兜底提取；③ 开启画布增强并直接框选关键公差 3× 精识。';
+}
+
+function renderSemanticMatchBar(){
+  const bar=$('semanticMatchBar');if(!bar)return;
+  const h=currentMatchHealth;
+  if(!h||!data.items.length||!h.needsNormalization||semBarDismissed){bar.hidden=true;return;}
+  bar.hidden=false;
+  const badge=$('semMatchBadge');
+  if(badge)badge.textContent=`🧩 语义匹配度 ${h.matchScorePct}%`;
+  const title=$('semBarTitle');
+  if(title)title.textContent=`检测到跨厂标/异构画法导致匹配度偏低（${h.reasons.join('；')}）`;
+  const desc=$('semBarDesc');
+  const aliasCnt=loadLearnedAliasProfiles().length;
+  if(desc)desc.textContent=`点击「✨ 一键 AI 语义归类」，仅发送纯文本条目（约 1~2k tokens）完成跨厂商槽位映射与参数分组，100% 保留原图精准坐标框；本地已累计沉淀 ${aliasCnt} 条厂标别名记忆。`;
 }
 
 function renderPulseBar(){
@@ -1321,19 +1340,47 @@ function renderMiniViz(){
   const chips=byCat.map((n,i)=>n?'<button class="mchip" data-jumpcat="'+cats[i]+'"><span class="dot" style="background:'+catColors[i]+'"></span>'+cats[i]+' <b>'+n+'</b></button>':'').join('');
   mv.innerHTML='<div class="segbar">'+segs+'</div><div class="minichips">'+chips+'</div>';
 }
+function renderRowHtml(row,items){
+  const idx=String(items.indexOf(row)+1).padStart(2,'0');
+  const mapBadge=row.mappedBy==='llm'
+    ?'<span class="map-badge map-llm" title="'+esc(row.mapReason||'纯文本大模型跨厂标语义归类')+'">AI语义</span>'
+    :(row.mappedBy==='alias'
+      ?'<span class="map-badge map-alias" title="命中本地沉淀的厂商别名记忆">厂标缓存</span>'
+      :(row.mappedBy==='dict'?'<span class="map-badge map-dict" title="命中跨国标/企标同义词词典">跨标词典</span>':''));
+  const rawHtml=(row.rawLabel&&row.rawLabel!==row.label&&row.rawLabel!=='图纸文字')
+    ?'<span class="raw-arrow">'+esc(row.rawLabel)+' →</span>'
+    :'';
+  const tagHtml=row.customTag?'<span class="tag-chip">'+esc(row.customTag)+'</span>':'';
+  return '<button class="row '+(selected===row.id?'selected':'')+'" data-id="'+esc(row.id)+'"><span class="idx">'+idx+'</span><span class="rowmain"><small class="rowmeta">'+rawHtml+'<span>'+esc(row.label)+'</span>'+mapBadge+tagHtml+'</small><b>'+esc(row.value||'尚未填写')+'</b></span><span class="target">'+icon(row.review?'target':'check')+'</span></button>';
+}
 function renderList(){
   const q=$('search').value.trim().toLowerCase(),items=data.items;
   const done=items.filter(f=>!f.review).length;$('count').textContent=items.length;$('pending').textContent=items.length-done;$('done').textContent=done;
   document.querySelectorAll('[data-filter]').forEach(b=>{b.classList.toggle('active',b.dataset.filter===filter);b.setAttribute('aria-pressed',String(b.dataset.filter===filter));});
-  const result=items.filter(f=>(filter==='all'||(filter==='pending'&&f.review)||(filter==='done'&&!f.review))&&(!q||[f.category,f.label,f.value].some(s=>s.toLowerCase().includes(q))));
+  const result=items.filter(f=>(filter==='all'||(filter==='pending'&&f.review)||(filter==='done'&&!f.review))&&(!q||[f.category,f.label,f.rawLabel||'',f.customTag||'',f.value].some(s=>s.toLowerCase().includes(q))));
   const html=[];for(const [i,category] of cats.entries()){
     const rows=result.filter(r=>r.category===category);if(!rows.length)continue;
-    const open=q.length>0||opened.has(category),limit=limits[category]||6;
+    const open=q.length>0||opened.has(category),limit=limits[category]||12;
     html.push('<section class="group '+(open?'open':'')+'"><button class="grouphead" data-group="'+category+'" aria-expanded="'+open+'">'+icon(catIcons[i])+category+'<span class="groupcount">'+rows.length+'</span><span class="caret">'+icon('chevron')+'</span></button>');
-    if(open){for(const row of rows.slice(0,limit)){
-      const idx=String(items.indexOf(row)+1).padStart(2,'0');
-      html.push('<button class="row '+(selected===row.id?'selected':'')+'" data-id="'+esc(row.id)+'"><span class="idx">'+idx+'</span><span class="rowmain"><small>'+esc(row.label)+'</small><b>'+esc(row.value||'尚未填写')+'</b></span><span class="target">'+icon(row.review?'target':'check')+'</span></button>');
-    }if(rows.length>limit)html.push('<button class="morebtn" data-more="'+category+'">显示更多（剩余 '+(rows.length-limit)+' 项）</button>');}
+    if(open){
+      const visible=rows.slice(0,limit);
+      const hasTags=visible.some(r=>r.customTag);
+      if(hasTags){
+        const buckets=new Map();
+        for(const row of visible){
+          const k=row.customTag||'';
+          if(!buckets.has(k))buckets.set(k,[]);
+          buckets.get(k).push(row);
+        }
+        for(const [tag,subRows] of buckets.entries()){
+          if(tag)html.push('<div class="subtag-head">'+esc(tag)+'<span>'+subRows.length+' 项</span></div>');
+          for(const row of subRows)html.push(renderRowHtml(row,items));
+        }
+      }else{
+        for(const row of visible)html.push(renderRowHtml(row,items));
+      }
+      if(rows.length>limit)html.push('<button class="morebtn" data-more="'+category+'">显示更多（剩余 '+(rows.length-limit)+' 项）</button>');
+    }
     html.push('</section>');
   }
   $('list').innerHTML=html.join('')||'<div class="blank">'+(items.length?'没有符合条件的提取项':'上传 PDF 后将自动提取全部标注信息。')+'</div>';
@@ -1412,13 +1459,22 @@ function renderEditor(item){
     :'';
   e.innerHTML='<div class="edtop"><b>校核提取项</b><small>'+esc(item.review?'待复核':'已确认')+' · 第 '+item.page+' 页</small><button id="edclose" title="关闭校核" aria-label="关闭校核">'+icon('close')+'</button></div><div class="edfields"><label>字段名称<input id="edlabel" value="'+esc(item.label)+'"></label><label>分类<select id="edcat">'+cats.map(c=>'<option '+(c===item.category?'selected':'')+'>'+c+'</option>').join('')+'</select></label><label class="wide">提取内容<textarea id="edvalue" rows="2">'+esc(item.value)+'</textarea></label></div><div class="edactions"><button id="boxpick">'+(item.box?'重框位置':'框选位置')+'</button>'+roiBtns+'<button id="discard">删除</button><button id="edconfirm" class="confirm">'+icon('check')+'确认</button></div>';
   $('edclose').onclick=closeEditor;
-  function change(){item.originalCategory??=item.category;item.originalBox??=item.box;item.label=$('edlabel').value;item.category=$('edcat').value;item.value=$('edvalue').value;item.review=true;item.edited=true;item.modified=true;opened.add(item.category);e.querySelector('small').textContent='待复核 · 第 '+item.page+' 页';renderList();paintMarks();persist();}
+  function change(){item.originalCategory??=item.category;item.rawLabel??=item.label;item.originalBox??=item.box;item.label=$('edlabel').value;item.category=$('edcat').value;item.value=$('edvalue').value;item.review=true;item.edited=true;item.modified=true;opened.add(item.category);e.querySelector('small').textContent='待复核 · 第 '+item.page+' 页';renderList();paintMarks();persist();}
   $('edlabel').oninput=$('edvalue').oninput=$('edcat').onchange=change;
   $('boxpick').onclick=()=>{boxing=true;$('viewport').classList.add('drawing');$('drawhint').hidden=false;paintMarks();};
   if($('edRoiOcr'))$('edRoiOcr').onclick=()=>runRoiRecognitionOnItem(item,false);
   if($('edRoiVlm'))$('edRoiVlm').onclick=()=>runRoiRecognitionOnItem(item,true);
   $('discard').onclick=()=>{if(!confirm('删除这条提取项？'))return;removed.add(item.id);data.items=data.items.filter(i=>i.id!==item.id);closeEditor();persist();};
-  $('edconfirm').onclick=()=>{if(!item.label.trim()||!item.value.trim()||!item.box){toast('请填写字段名称、提取内容，并框选原图位置。');return;}item.review=false;item.edited=true;closeEditor();persist();toast('已确认并保存');};
+  $('edconfirm').onclick=()=>{
+    if(!item.label.trim()||!item.value.trim()||!item.box){toast('请填写字段名称、提取内容，并框选原图位置。');return;}
+    let learned=false;
+    if(item.rawLabel&&item.rawLabel!=='图纸文字'&&item.rawLabel!=='手工补录'&&(item.rawLabel!==item.label||item.originalCategory!==item.category)){
+      saveLearnedAliasRule({company:currentMatchHealth?.companyName||'*',rawKey:item.rawLabel,category:item.category,label:item.label,customTag:item.customTag||null});
+      learned=true;
+    }
+    item.review=false;item.edited=true;closeEditor();persist();
+    toast(learned?'已确认保存，并沉淀该字段映射至本地厂标别名库':'已确认并保存');
+  };
 }
 
 $('overlay').onclick=e=>{
@@ -1525,15 +1581,50 @@ async function runExtractAndAudit(scrollToReport=false,extractOpts={}){
       ?result.items.filter(i=>!removed.has(i.id))
       :result.items.filter(i=>!removed.has(i.id)).map(i=>previous.get(i.id)?.edited?previous.get(i.id):i);
     const ids=new Set(fresh.map(i=>i.id));fresh.push(...data.items.filter(i=>i.edited&&!ids.has(i.id)));
-    data.items=fresh;filter='all';$('search').value='';opened=new Set([cats[0],cats[1]]);limits={};fit();await persist();
+    const aliasRes=applyLearnedAliases(fresh);
+    semBarDismissed=false;
+    data.items=fresh;filter='all';$('search').value='';opened=new Set([cats[0],cats[1],cats[3]]);limits={};fit();await persist();
     switchRightMode('review');
     renderList();
     const rc=currentReview?.counts||{};
-    toast(result.warning||(fresh.length?`${extractOpts.forceEnhancedOCR?'CV 增强重解析完成':'解析审核完成'}：提取 ${fresh.length} 项，检出 ${rc.FAIL||0} 项必改问题 / ${rc.WARNING||0} 项风险 / ${rc.UNKNOWN||0} 项待确认`:'未找到可读文字，可启用 VLM 多模态兜底或框选局部精识。'));
+    const aliasNote=aliasRes.applied?`（已自动命中 ${aliasRes.applied} 条厂标别名）`:'';
+    toast(result.warning||(fresh.length?`${extractOpts.forceEnhancedOCR?'CV 增强重解析完成':'解析审核完成'}：提取 ${fresh.length} 项${aliasNote}，检出 ${rc.FAIL||0} 项必改问题 / ${rc.WARNING||0} 项风险 / ${rc.UNKNOWN||0} 项待确认`:'未找到可读文字，可启用 VLM 多模态兜底或框选局部精识。'));
     // Stay in place on the current workspace view without auto-scrolling down to the report section
   }
   catch(e){toast('解析审核未完成：'+(e.message||e));}
   finally{setBusy(false);renderList();}
+}
+
+// Layer 2: Pure-Text LLM Cross-Company Semantic Normalizer (100% preserves PDF vector box coordinates)
+async function runSemanticNormalizeFlow(){
+  if(!key||busy||!data.items.length)return;
+  if(!isLLMConfigured(llmConfig)){
+    openApiModal();
+    toast('请先配置任意纯文本大模型 API（如 DeepSeek / Qwen-Plus / GPT-4o-mini）即可执行跨厂标语义归类');
+    return;
+  }
+  closeEditor();
+  setBusy(true,`正在调用大模型 (${llmConfig.model}) 执行跨厂标语义归类与参数结构化…`);
+  try{
+    const res=await runSemanticNormalizationWithLLM({
+      config:llmConfig,
+      items:data.items,
+      docMeta:{name:data.name,matchScorePct:currentMatchHealth?.matchScorePct}
+    });
+    data.items=res.items;
+    semBarDismissed=true;
+    opened=new Set([cats[0],cats[2],cats[3]]);
+    await persist();
+    renderList();
+    paintMarks();
+    const scoreNow=currentMatchHealth?.matchScorePct??'—';
+    toast(`AI 语义归类完成：规范 ${res.updatedCount} 项、清理 ${res.droppedCount} 项噪声、沉淀 ${res.aliasesSaved} 条厂标别名（匹配度提升至 ${scoreNow}%）`);
+  }catch(err){
+    toast('AI 语义归类未完成：'+(err.message||err));
+  }finally{
+    setBusy(false);
+    renderList();
+  }
 }
 
 // Tier-2 Multimodal VLM Full-Drawing Structured Fallback Extraction
@@ -1950,6 +2041,9 @@ function initIntegratedWorkbenchModules(){
     }
   });
 
+  $('aiNormalizeBtn')?.addEventListener('click',()=>runSemanticNormalizeFlow());
+  $('quickSemanticNormBtn')?.addEventListener('click',()=>runSemanticNormalizeFlow());
+  $('dismissSemBarBtn')?.addEventListener('click',()=>{semBarDismissed=true;renderSemanticMatchBar();});
   syncApiStatusUI();
 }
 

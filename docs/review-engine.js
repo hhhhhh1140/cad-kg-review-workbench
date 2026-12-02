@@ -733,13 +733,17 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
 
   const metadata = {
     docName: doc?.name || '',
-    partName: findBasic(/零件名称|品名|PART\s*NAME/i),
-    partNameItem: findBasicItem(/零件名称|品名|PART\s*NAME/i),
-    drawingNo: findBasic(/图纸编号|图号|DWG|DRAWING/i),
-    drawingNoItem: findBasicItem(/图纸编号|图号|DWG|DRAWING/i),
+    partName: findBasic(/零件名称|物料名称|产品名称|品名|PART\s*NAME/i),
+    partNameItem: findBasicItem(/零件名称|物料名称|产品名称|品名|PART\s*NAME/i),
+    drawingNo: findBasic(/图纸编号|图号|图样代号|DWG|DRAWING/i),
+    drawingNoItem: findBasicItem(/图纸编号|图号|图样代号|DWG|DRAWING/i),
     partCode: resolvedPartCode,
+    modelSpec: findBasic(/规格型号|物料规格|产品型号|型号|MODEL|SPEC/i),
+    modelSpecItem: findBasicItem(/规格型号|物料规格|产品型号|型号|MODEL|SPEC/i),
     material: findBasic(/材料|材质|MATERIAL/i),
     materialItem: findBasicItem(/材料|材质|MATERIAL/i),
+    surfaceFinish: findBasic(/表面处理|表面防护|FINISH/i),
+    heatTreatment: findBasic(/热处理|HEAT\s*TREATMENT/i),
     scale: findBasic(/比例|SCALE/i),
     scaleItem: findBasicItem(/比例|SCALE/i),
     revision: findBasic(/二维图版本|2D\s*版本|^版本$|REVISION|2D\s*REV/i) || findBasic(/版本|REV/i),
@@ -789,7 +793,7 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
     if (g) { gdts.push(g); continue; }
     const r = parseRoughnessSpec(it);
     if (r) { roughness.push(r); continue; }
-    if (it.category === '尺寸与公差') {
+    if (it.category === '尺寸与公差' && !/特性曲线|电机参数|风机参数|抱闸参数|接线定义/.test(it.customTag || '')) {
       const d = parseDimensionSpec(it);
       if (d) dimensions.push(d);
     }
@@ -817,12 +821,14 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   const hasBurrClause = /毛刺|毛口|飞边|锐边|DEBURR|SHARP\s*EDGES/i.test(allNotesText);
 
   // L5 Part Family Inference (Ontology-aware domain classification — fine-grained by part × material × process)
-  const nameAndMat = `${metadata.docName} ${metadata.partName} ${metadata.material}`;
-  const partText = `${metadata.partName || ''} ${metadata.docName || ''}`;
+  const nameAndMat = `${metadata.docName} ${metadata.partName} ${metadata.material} ${metadata.modelSpec || ''}`;
+  const partText = `${metadata.partName || ''} ${metadata.docName || ''} ${metadata.modelSpec || ''}`;
+  const hasMotorElectricalTable = /额定功率|额定转矩|峰值转矩|线反电势|转子惯量|冷却方式|抱闸参数|Motor\s*parameter/i.test(allNotesText);
   const isPlasticMat = /PA66|PA6|PBT|POM|ABS|PC\b|PP\b|PEEK|GF\d|注塑|塑料|模塑/i.test(`${metadata.material} ${allNotesText}`);
   const isCopperTerminalMat = /C2680|H65|H62|C5191|C5210|C1100|T2|黄铜|磷铜|紫铜|铜带|镀锡/i.test(`${metadata.material} ${allNotesText}`);
   let partFamily = 'general_machined';
-  if (/组件|总成|装配|ASSY|ASSEMBLY/i.test(partText)) partFamily = 'assembly_sub';
+  if (/伺服电机|步进电机|驱动电机|永磁同步电机|交流电机|直流电机|马达总成|SERVO\s*MOTOR/i.test(partText) || hasMotorElectricalTable) partFamily = 'motor_assembly';
+  else if (/组件|总成|装配|ASSY|ASSEMBLY/i.test(partText)) partFamily = 'assembly_sub';
   else if (/O\s*环|O形圈|密封圈|防水圈|油封|NBR|EPDM|FKM|硅橡胶/i.test(nameAndMat)) partFamily = 'elastomer_seal';
   else if (/端子|插片|弹片|触片|TERMINAL|CONTACT/i.test(partText) || (isCopperTerminalMat && !/壳|盒|轴|齿轮/.test(partText))) partFamily = 'terminal_contact';
   else if (/齿轮盒|减速盒|GEARBOX/i.test(partText) || (/壳体|端盖|外罩|HOUSING|COVER/i.test(partText) && isPlasticMat)) partFamily = 'plastic_housing';
@@ -942,6 +948,7 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
     L5_Context: {
       partFamily,
       partFamilyLabel: {
+        motor_assembly: '电机整机/外形与技术参数图 (MotorAssembly)',
         assembly_sub: '组件/子总成装配图 (Assembly)',
         elastomer_seal: '弹性体橡胶密封件 (SealingRing)',
         terminal_contact: '铜合金冲压/折弯导电端子 (Terminal)',
@@ -1131,28 +1138,38 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
   };
 
   // --- Dimension 1: 完整性及版本治理 ---
-  // R-DOC-01: Title block mandatory 5 fields
-  const reqFields = [
-    ['零件名称', meta.partName],
-    ['图号/编码', meta.drawingNo || meta.partCode],
-    ['材料牌号', meta.material],
-    ['比例/页次', meta.scale || (edm.rawDoc?.items?.some(i => /页次/.test(i.label)) ? '1/1' : '')],
-    ['版本号', meta.revision]
-  ];
+  // R-DOC-01: Title block mandatory fields (adapts to complete Motor/Equipment Outline Drawings!)
+  const isMotorDatasheet = ctx.partFamily === 'motor_assembly';
+  const reqFields = isMotorDatasheet
+    ? [
+        ['产品/物料名称', meta.partName],
+        ['规格型号/编码', meta.modelSpec || meta.drawingNo || meta.partCode],
+        ['制造厂商/抬头', (edm.rawDoc?.items?.find(i => i.category === '基本信息' && /公司|厂商|抬头/.test(i.label))?.value) || meta.drawnBy],
+        ['版本/日期标识', meta.revision || meta.date]
+      ]
+    : [
+        ['零件名称', meta.partName],
+        ['图号/编码', meta.drawingNo || meta.partCode],
+        ['材料牌号', meta.material],
+        ['比例/页次', meta.scale || (edm.rawDoc?.items?.some(i => /页次/.test(i.label)) ? '1/1' : '')],
+        ['版本号', meta.revision]
+      ];
   const missingFields = reqFields.filter(([, v]) => !v).map(([k]) => k);
   pushIssue({
     ruleId: 'R-DOC-01',
-    title: '标题栏核心五项完整性校验',
+    title: isMotorDatasheet ? '整机外形图标题栏核心四项完整性校验' : '标题栏核心五项完整性校验',
     dimension: '完整性及版本',
     priority: 'P0',
     standardCode: stdProfile.titleStd,
-    status: missingFields.length === 0 ? 'PASS' : (obs.coverageComplete ? 'FAIL' : 'UNKNOWN'),
+    status: missingFields.length === 0 ? 'PASS' : (isMotorDatasheet && missingFields.length <= 1 ? 'WARNING' : (obs.coverageComplete ? 'FAIL' : 'UNKNOWN')),
     actualValue: missingFields.length === 0
-      ? `5/5 齐全（${meta.partName} · ${meta.drawingNo || meta.partCode} · ${meta.material} · Rev ${meta.revision}）`
+      ? `${reqFields.length}/${reqFields.length} 齐全（${meta.partName} · ${meta.modelSpec || meta.drawingNo || meta.partCode}${meta.material ? ` · ${meta.material}` : ''}${meta.revision ? ` · Rev ${meta.revision}` : ''}）`
       : `缺失 ${missingFields.length} 项：${missingFields.join('、')}`,
-    requiredValue: `${stdProfile.hasAS1100 ? 'AS 1100.101（图面声明）' : 'GB/T 10609.1'}：标题栏须具备零件名称、图号、材料牌号、比例/页次及现行版本号`,
+    requiredValue: isMotorDatasheet
+      ? 'GB/T 10609.1：电机整机外形与参数图标题栏应具备物料/产品名称、型号规格或编码、制造厂商及受控版本/日期'
+      : `${stdProfile.hasAS1100 ? 'AS 1100.101（图面声明）' : 'GB/T 10609.1'}：标题栏须具备零件名称、图号、材料牌号、比例/页次及现行版本号`,
     risk: '元数据残缺会导致投产错版、ERP/BOM 建档失败或错用材料',
-    suggestion: missingFields.length === 0 ? '无需整改' : `请在标题栏补齐：${missingFields.join('、')}（若系转曲未识别可在工作台补录确认）`,
+    suggestion: missingFields.length === 0 ? '无需整改' : `请在标题栏补齐：${missingFields.join('、')}（若系异构厂标命名可使用「AI 智能归类」对齐）`,
     evidenceItem: meta.partNameItem || meta.drawingNoItem
   });
 
@@ -1673,6 +1690,24 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       suggestion: hasGateOrParting ? '无需整改' : '建议在《技术要求》或对应视图补充关键安装面禁分型线/禁注胶口、无缩痕毛刺及拔模斜度要求',
       evidenceItem: (edm.rawDoc?.items || []).find(i => /分型线|注胶口|毛刺/.test(i.value)) || spec.techNotes[0]
     });
+  } else if (ctx.partFamily === 'motor_assembly') {
+    const paramText = spec.techNotes.map(n => `${n.label} ${n.value}`).join('；');
+    const hasPowerOrTorque = /额定功率|额定转矩|Rated\s*power|Rated\s*torque/i.test(paramText);
+    const hasVoltageOrSpeed = /额定电压|额定转速|Rated\s*voltage|Rated\s*speed/i.test(paramText);
+    const hasWiring = /引出线|接线|防水接头|航插|端子排/i.test(paramText);
+    pushIssue({
+      ruleId: 'R-MAT-01',
+      title: '电机整机电气性能参数表与出线接口定义完整性核查',
+      dimension: '材料与工艺',
+      priority: 'P1',
+      standardCode: 'GB/T 30549-2014',
+      status: (hasPowerOrTorque && hasVoltageOrSpeed && hasWiring) ? 'PASS' : 'WARNING',
+      actualValue: `已提取参数/技术条目 ${spec.techNotes.length} 项 · 功率/转矩:${hasPowerOrTorque ? '有' : '未见'} · 电压/转速:${hasVoltageOrSpeed ? '有' : '未见'} · 接线/接头定义:${hasWiring ? '有' : '未见'}`,
+      requiredValue: '电机整机外形与参数图应完整明示额定功率、额定电压/电流、额定转速/转矩及动力/编码器接线引脚与防水接头规格',
+      risk: '缺少核心电气参数或出线引脚定义会导致驱动器选型失配、错线烧毁或现场接插件无法对接',
+      suggestion: (hasPowerOrTorque && hasVoltageOrSpeed && hasWiring) ? '无需整改' : '建议补齐缺失的额定电气参数或引出线位号/接头规格表',
+      evidenceItem: spec.techNotes[0] || meta.partNameItem
+    });
   } else if (ctx.partFamily === 'assembly_sub') {
     const hasAssySpec = /装配|组合|注塑|压接|导通|拉拔|插拔|外观|毛刺|尺寸/.test(allTextJoined);
     pushIssue({
@@ -1755,6 +1790,25 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       risk: '未限制再生料回用比例会导致玻纤断裂、壳体强度与耐蠕变性能骤降并诱发装配开裂',
       suggestion: hasRegrindOrColor ? '无需整改' : '建议明确指定原料牌号与再生料上限（0% max），并核对 RoHS / GB/T 30512 要求',
       evidenceItem: (edm.rawDoc?.items || []).find(i => /再生材料|PBT|PA66|指定材料/.test(i.value)) || meta.materialItem
+    });
+  } else if (ctx.partFamily === 'motor_assembly') {
+    const paramText = spec.techNotes.map(n => `${n.label} ${n.value}`).join('；');
+    const hasInsul = /绝缘等级|Insulation\s*(?:class|level)/i.test(paramText);
+    const hasDielectric = /绝缘耐压|Dielectric\s*strength|耐压/i.test(paramText);
+    const hasIP = /防护等级|Protection\s*class|\bIP\d{2}\b/i.test(paramText);
+    const hasCool = /冷却方式|Cooling\s*method/i.test(paramText);
+    pushIssue({
+      ruleId: 'R-MAT-02',
+      title: '电机整机绝缘等级、耐压安全、IP 防护与冷却方式核查',
+      dimension: '客户及风险',
+      priority: 'P0',
+      standardCode: 'GB/T 4208-2017',
+      status: (hasInsul && hasIP) ? 'PASS' : 'WARNING',
+      actualValue: `绝缘等级:${hasInsul ? '已标明' : '未见'} · 绝缘耐压:${hasDielectric ? '已标明' : '未见'} · IP 防护等级:${hasIP ? '已标明' : '未见'} · 冷却方式:${hasCool ? '已标明' : '未见'}`,
+      requiredValue: 'GB/T 4208 / 电机安规：整机图纸须明确绕组绝缘等级（如 F/H 级）、工频耐压试验值、外壳防护等级（如 IP54/IP65）及冷却方式',
+      risk: '缺少绝缘耐压或防护等级要求将导致电气安规风险与现场进尘进水失效',
+      suggestion: (hasInsul && hasIP) ? '无需整改（建议同步核查型式试验报告与实测耐压记录）' : '建议补充绕组绝缘等级、绝缘耐压及外壳防护等级 IP 代码',
+      evidenceItem: spec.techNotes.find(n => /绝缘|防护|IP|冷却/i.test(`${n.label} ${n.value}`)) || spec.techNotes[0]
     });
   } else if (ctx.partFamily === 'assembly_sub') {
     const hasElecOrPull = /导通|耐压|绝缘|插拔|拉拔|拉力|力值|气密|测试|实验|检验/i.test(allTextJoined);

@@ -116,24 +116,27 @@ function classifyField(text) {
   if (gdtInline) return ['尺寸与公差', gdtInline[0], gdtInline[1]];
   if (/更改|修订|更改为|变更为|变更|调整为/.test(compact) && /\d/.test(compact)) return ['版本记录', '修订标注', s];
   const kv = [
-    [/^(?:零件名称|品名|PART\s*NAME)(?:\s*[:：]\s*|\s+)(.+)$/i, '零件名称'],
-    [/^(?:图纸编号|图号|DRAWING\s*NO\.?|DWG\s*NO\.?)(?:\s*[:：]\s*|\s+)(.+)$/i, '图纸编号'],
-    [/^(?:零件编码|CODE)(?:\s*[:：]\s*|\s+)(.+)$/i, '零件编码'],
-    [/^(?:材料牌号|材料|材质|MATERIAL)(?:\s*[:：]\s*|\s+)(?!S\b)(.+)$/i, '材料牌号'],
-    [/^(?:比例|SCALE)(?:\s*[:：]\s*|\s+)(.+)$/i, '图纸比例'],
-    [/^(?:版本|REVISION|REV\.?)(?:\s*[:：]\s*|\s+)(.+)$/i, '版本'],
-    [/^(?:页次|页码|SHEET)(?:\s*[:：]\s*|\s+)(.+)$/i, '页次']
+    [/^(?:零件名称|物料名称|产品名称|图样名称|品名|名称|PART\s*NAME|DESCRIPTION|Benennung|品\s*名)(?:\s*[:：]\s*|\s+)(.+)$/i, '零件名称'],
+    [/^(?:图纸编号|图号|图样代号|図番|DRAWING\s*NO\.?|DWG\s*NO\.?|Zeichnungs-?Nr\.?)(?:\s*[:：]\s*|\s+)(.+)$/i, '图纸编号'],
+    [/^(?:零件编码|物料编码|物料号|料号|代号|CODE|P\/N|PART\s*NO\.?)(?:\s*[:：]\s*|\s+)(.+)$/i, '零件编码'],
+    [/^(?:物料规格|产品型号|规格型号|型号|MODEL|SPEC\.?)(?:\s*[:：]\s*|\s+)(.+)$/i, '规格型号'],
+    [/^(?:材料牌号|材料|材质|MATERIAL|Werkstoff|材質)(?:\s*[:：]\s*|\s+)(?!S\b)(.+)$/i, '材料牌号'],
+    [/^(?:表面处理|表面防护|FINISH|TREATMENT|表面処理)(?:\s*[:：]\s*|\s+)(.+)$/i, '表面处理'],
+    [/^(?:热处理|HEAT\s*TREATMENT|熱処理)(?:\s*[:：]\s*|\s+)(.+)$/i, '热处理'],
+    [/^(?:比例|尺度|SCALE|Maßstab)(?:\s*[:：]\s*|\s+)(.+)$/i, '图纸比例'],
+    [/^(?:版本|版次|改訂|REVISION|REV\.?|Änderung)(?:\s*[:：]\s*|\s+)(.+)$/i, '版本'],
+    [/^(?:页次|页码|张数|SHEET)(?:\s*[:：]\s*|\s+)(.+)$/i, '页次']
   ];
   for (const [pattern, label] of kv) {
     const m = s.match(pattern);
     if (m && m[1].trim()) return ['基本信息', label, m[1].trim()];
   }
   if ((/^\d+\s*[、.．]\s*[\u4e00-\u9fffA-Za-z“"▲]/.test(s) ||
-      /要求|表面|毛刺|毛口|翘曲|热处理|粗糙度|不得|不可有|不能有|检验|抽样检查|镀层|盐雾|漏气|环保|未注|未标注公差|无指示|允许差|拉伸|切断|成品硬度|IRHD|永久变形|恒定压缩|关键尺寸|焊接|调质|淬火|渗碳|DEBURR|SHARP\s*EDGES|DIMENSIONS\s*IN|TOLERANCE|FINISH|CHAMFER/i.test(s)) &&
+      /要求|表面|毛刺|毛口|翘曲|热处理|粗糙度|不得|不可有|不能有|检验|抽样检查|镀层|盐雾|漏气|环保|未注|未标注公差|无指示|允许差|拉伸|切断|成品硬度|IRHD|永久变形|恒定压缩|关键尺寸|焊接|调质|淬火|渗碳|防水接头|航插|绝缘等级|防护等级|冷却方式|耐压|DEBURR|SHARP\s*EDGES|DIMENSIONS\s*IN|TOLERANCE|FINISH|CHAMFER|UNLESS\s+OTHERWISE/i.test(s)) &&
       !/^(?:Ra|Rz|Ry|Rq)\s*\d/i.test(s)) {
     return ['技术要求', '要求原文', s];
   }
-  if (/^(?:Ra|Rz|Ry|Rq|▽+)\s*\d+(?:\.\d+)?(?:\s*(?:μm|um|max|min))?$/i.test(s)) {
+  if (/^(?:Ra|Rz|Ry|Rq|▽+)\s*\d+(?:\.\d+)?(?:\s*(?:μm|um|max|min))?$/i.test(s) || /^▽{1,4}$/.test(s)) {
     return ['尺寸与公差', '表面粗糙度', s];
   }
   if (/^(?:HRC|HBW|HBS|HV|HRA|HRB)\s*\d+(?:\.\d+)?(?:\s*[~～\-−]\s*\d+(?:\.\d+)?)?$/i.test(s)) {
@@ -636,6 +639,223 @@ function parseVariantTable(tokens, vec, W, H, pageNo, outItems) {
   return { box: normBox(vx0, hdrTop, vx1, lastVy, W, H), variants };
 }
 
+// Generic Engineering Parameter Table & Wiring Pinout Table Parser (works across different OEMs / motor / equipment datasheets!)
+function parseParameterTables(tokens, vec, W, H, pageNo, outItems) {
+  const paramBoxes = [];
+
+  // A) Key / Data / Unit (or Key / Unit / Data) structured parameter tables
+  const nameHdrs = tokens.filter(t => !t.used && /^(?:名称|参数名称?|项目|指标|Parameter|Item|Name)$/i.test(t.text.trim()));
+  for (const nh of nameHdrs) {
+    if (nh.used) continue;
+    const sameRow = tokens.filter(t => !t.used && t !== nh && Math.abs(t.cy - nh.cy) <= 5.5 && t.cx > nh.cx && t.cx - nh.cx <= 0.25 * W);
+    const valHdr = sameRow.find(t => /^(?:数据|数值|参数值|规格|Value|Data|Spec\.?)$/i.test(t.text.trim()));
+    if (!valHdr) continue;
+    const unitHdr = sameRow.find(t => /^(?:单位|Unit)$/i.test(t.text.trim())) || null;
+
+    // Infer table horizontal bounds from header columns
+    const colCenters = [nh.cx, valHdr.cx, ...(unitHdr ? [unitHdr.cx] : [])];
+    const minColX = Math.min(...colCenters), maxColX = Math.max(...colCenters);
+    const colStep = Math.max(24, (maxColX - minColX) / Math.max(1, colCenters.length - 1));
+    const tx0 = Math.max(0, Math.min(nh.vpBox[0] - 42, minColX - colStep * 0.95));
+    const tx1 = Math.min(W, Math.max(valHdr.vpBox[2] + 24, maxColX + colStep * 0.72));
+
+    // Look for table title directly above header row (within 26pt)
+    const titleTok = tokens.find(t => !t.used && t.cy < nh.cy - 3 && nh.cy - t.cy <= 28 && t.cx >= tx0 && t.cx <= tx1 && /[\u4e00-\u9fffA-Za-z]{2,}/.test(t.text));
+    let currentSection = titleTok ? titleTok.text.replace(/\s+[A-Za-z].*$/, '').trim() : '技术参数';
+    if (titleTok) titleTok.used = true;
+    nh.used = true; valHdr.used = true; if (unitHdr) unitHdr.used = true;
+
+    // Gather all tokens directly below header row inside [tx0..tx1] until large vertical gap or title block
+    const below = tokens
+      .filter(t => !t.used && t.cy > nh.cy + 3 && t.cx >= tx0 && t.cx <= tx1)
+      .sort((a, b) => (Math.abs(a.cy - b.cy) > 4.5 ? a.cy - b.cy : a.cx - b.cx));
+
+    // Group into rows by cy
+    const rows = [];
+    let lastY = nh.cy;
+    for (const t of below) {
+      if (t.cy - lastY > 28) break;
+      if (/^(?:物料名称|零件名称|PART\s*NAME|DRAWING\s*NO|设计|版本|视图)[:：]?$/i.test(t.text) || /股份有限公司|有限公司|CO\.,?\s*LTD/i.test(t.text)) break;
+      let row = rows[rows.length - 1];
+      if (!row || Math.abs(t.cy - row.cy) > 4.5) {
+        row = { cy: t.cy, toks: [t] };
+        rows.push(row);
+      } else {
+        row.toks.push(t);
+      }
+      lastY = t.cy;
+    }
+    if (rows.length < 2) continue;
+
+    const naBySection = new Map();
+    let tableBox = unionBox(nh.vpBox, valHdr.vpBox);
+    if (titleTok) tableBox = unionBox(tableBox, titleTok.vpBox);
+
+    for (const row of rows) {
+      row.toks.sort((a, b) => a.cx - b.cx);
+      const joined = row.toks.map(t => t.text).join(' ').trim();
+      const rowBox = row.toks.map(t => t.vpBox).reduce(unionBox);
+      tableBox = unionBox(tableBox, rowBox);
+
+      // Sub-section banner row (e.g. "抱闸参数 Holding brake parameter")
+      if (row.toks.length === 1 && /参数|Parameter|规格|特性|指标/i.test(joined) && !/\d/.test(joined)) {
+        row.toks[0].used = true;
+        currentSection = joined.replace(/\s+[A-Za-z].*$/, '').trim();
+        continue;
+      }
+
+      // Assign each token to Name / Unit / Value column by closest header center
+      const cols = { name: [], unit: [], val: [] };
+      const uMid = unitHdr ? (nh.cx + unitHdr.cx) / 2 : (nh.cx + valHdr.cx) / 2;
+      for (const t of row.toks) {
+        t.used = true;
+        if (!unitHdr) {
+          if (Math.abs(t.cx - nh.cx) <= Math.abs(t.cx - valHdr.cx)) cols.name.push(t);
+          else cols.val.push(t);
+        } else {
+          // Handle merged value spanning unit+val cells (e.g. "Forced air cooling" or "1200V/5mA/1S" or "F" centered between unit & val)
+          const dN = Math.abs(t.cx - nh.cx);
+          const dU = Math.abs(t.cx - unitHdr.cx);
+          const dV = Math.abs(t.cx - valHdr.cx);
+          if (t.cx < uMid || (dN <= dU && dN <= dV)) cols.name.push(t);
+          else if (row.toks.length === 2) cols.val.push(t);
+          else if (dU <= dV) cols.unit.push(t);
+          else cols.val.push(t);
+        }
+      }
+      const nameStr = cols.name.map(t => t.text).join(' ').trim();
+      const unitStr = cols.unit.map(t => t.text).join(' ').trim();
+      const valStr = cols.val.map(t => t.text).join(' ').trim();
+      if (!nameStr || !valStr) continue;
+
+      if (/^[/／—\-]+$/.test(valStr)) {
+        if (!naBySection.has(currentSection)) naBySection.set(currentSection, { names: [], box: rowBox });
+        const rec = naBySection.get(currentSection);
+        rec.names.push(nameStr.replace(/\s+[A-Za-z].*$/, '').trim());
+        rec.box = unionBox(rec.box, rowBox);
+        continue;
+      }
+      const combinedVal = unitStr && !valStr.toLowerCase().includes(unitStr.toLowerCase()) ? `${valStr} ${unitStr}` : valStr;
+      const it = makeItem(combinedVal, rowBox, W, H, pageNo, 'PDF', outItems.length + 1, '技术要求', nameStr);
+      it.customTag = currentSection;
+      it.rawLabel = nameStr;
+      outItems.push(it);
+    }
+
+    // Emit compact N/A summary for unequipped optional sections (e.g. optional brake rows marked "/")
+    for (const [sec, rec] of naBySection.entries()) {
+      if (!rec.names.length) continue;
+      const summary = `${sec}未配置项（共 ${rec.names.length} 项标 "/"）：${rec.names.slice(0, 6).join('、')}${rec.names.length > 6 ? ' 等' : ''}`;
+      const it = makeItem(summary, rec.box, W, H, pageNo, 'PDF', outItems.length + 1, '技术要求', `${sec}选配说明`);
+      it.customTag = sec;
+      outItems.push(it);
+    }
+    paramBoxes.push(normBox(tableBox[0], tableBox[1], tableBox[2], tableBox[3], W, H));
+  }
+
+  // B) Wiring / Pinout Tables (row headers: 位号 / 颜色 / 定义)
+  const posLbl = tokens.find(t => !t.used && /^(?:位号|脚位|PIN)$/i.test(t.text.trim()));
+  const colLbl = posLbl && tokens.find(t => !t.used && /^(?:颜色|线色|COLOR)$/i.test(t.text.trim()) && Math.abs(t.cx - posLbl.cx) <= 15 && t.cy > posLbl.cy + 4 && t.cy - posLbl.cy <= 26);
+  const defLbl = colLbl && tokens.find(t => !t.used && /^(?:定义|功能|信号|DEF\.?)$/i.test(t.text.trim()) && Math.abs(t.cx - colLbl.cx) <= 15 && t.cy > colLbl.cy + 4 && t.cy - colLbl.cy <= 26);
+  if (posLbl && colLbl && defLbl) {
+    const viewLbl = tokens.find(t => !t.used && /^视图$/i.test(t.text.trim()) && Math.abs(t.cx - defLbl.cx) <= 15 && t.cy > defLbl.cy + 8 && t.cy - defLbl.cy <= 65);
+    const wireHdrs = tokens
+      .filter(t => !t.used && t.cy < posLbl.cy - 4 && posLbl.cy - t.cy <= 26 && t.cx > posLbl.cx && /引出线|接线|端子排|电缆|WIRING/i.test(t.text))
+      .sort((a, b) => a.cx - b.cx);
+    if (wireHdrs.length) {
+      posLbl.used = true; colLbl.used = true; defLbl.used = true;
+      if (viewLbl) viewLbl.used = true;
+      const maxX = Math.min(W, wireHdrs[wireHdrs.length - 1].vpBox[2] + 90);
+      const yTop = Math.min(...wireHdrs.map(h => h.vpBox[1])) - 4;
+      const yDefBot = defLbl.vpBox[3] + 12;
+      const yBot = viewLbl ? Math.min(H, viewLbl.vpBox[3] + 45) : Math.min(H, yDefBot + 85);
+
+      const vSeps = (vec?.vLines || [])
+        .filter(l => l.y1 >= yTop - 4 && l.y0 <= yDefBot + 4 && (l.y1 - l.y0) >= (yDefBot - yTop) * 0.55)
+        .map(l => l.x)
+        .sort((a, b) => a - b);
+      const splitBetween = (leftHdr, rightHdr) => {
+        const mid = (leftHdr.cx + rightHdr.cx) / 2;
+        const cand = vSeps.filter(x => x > leftHdr.vpBox[2] - 2 && x < rightHdr.vpBox[0] + 2);
+        if (!cand.length) return mid;
+        return cand.reduce((best, x) => (Math.abs(x - mid) < Math.abs(best - mid) ? x : best), cand[0]);
+      };
+      const bounds = wireHdrs.map((h, i) => ({
+        hdr: h,
+        x0: i === 0 ? posLbl.vpBox[2] + 2 : splitBetween(wireHdrs[i - 1], h),
+        x1: i + 1 < wireHdrs.length ? splitBetween(h, wireHdrs[i + 1]) : maxX
+      }));
+      // Refine split boundaries using wide gaps between pin columns if available
+      for (const b of bounds) {
+        b.hdr.used = true;
+        const pToks = tokens.filter(t => !t.used && t.cx >= b.x0 && t.cx < b.x1 && Math.abs(t.cy - posLbl.cy) <= 6).sort((a, b2) => a.cx - b2.cx);
+        const cToks = tokens.filter(t => !t.used && t.cx >= b.x0 && t.cx < b.x1 && Math.abs(t.cy - colLbl.cy) <= 6).sort((a, b2) => a.cx - b2.cx);
+        const dToks = tokens.filter(t => !t.used && t.cx >= b.x0 && t.cx < b.x1 && t.cy >= defLbl.cy - 8 && t.cy <= yDefBot).sort((a, b2) => a.cx - b2.cx);
+        const pairs = [];
+        for (const pt of pToks) {
+          pt.used = true;
+          const ct = cToks.find(x => !x.used && Math.abs(x.cx - pt.cx) <= 14);
+          const dts = dToks.filter(x => !x.used && Math.abs(x.cx - pt.cx) <= 14).sort((a, b2) => a.cy - b2.cy);
+          if (ct) ct.used = true;
+          dts.forEach(x => { x.used = true; });
+          const cStr = ct ? ct.text : '';
+          const dStr = dts.map(x => x.text).join('');
+          if (cStr || dStr) pairs.push(`${pt.text}:${[cStr, dStr].filter(Boolean).join('-')}`);
+        }
+        [...cToks, ...dToks].forEach(t => { t.used = true; });
+        const secBox = [b.x0, yTop, b.x1, yDefBot];
+        if (pairs.length) {
+          const it = makeItem(pairs.join(' / '), secBox, W, H, pageNo, 'PDF', outItems.length + 1, '技术要求', b.hdr.text);
+          it.customTag = '接线定义';
+          outItems.push(it);
+        }
+      }
+      // Also collect connector / gland specs directly beneath the wiring diagram (e.g. 防水接头:PG29, 航插YD28K15芯)
+      const connToks = tokens
+        .filter(t => !t.used && t.cx >= posLbl.vpBox[0] && t.cx <= maxX && t.cy > yDefBot && t.cy <= yBot)
+        .sort((a, b) => (Math.abs(a.cy - b.cy) > 5 ? a.cy - b.cy : a.cx - b.cx));
+      for (const ct of connToks) {
+        if (ct.used) continue;
+        if (/防水接头|航插|接插件|航空插头|PG\d|M\d+[*×x]/i.test(ct.text)) {
+          ct.used = true;
+          let txt = ct.text, cBox = [...ct.vpBox];
+          const suf = connToks.find(o => !o.used && Math.abs(o.cy - ct.cy) <= 4 && o.vpBox[0] >= ct.vpBox[2] - 2 && o.vpBox[0] <= ct.vpBox[2] + 10);
+          if (suf) { suf.used = true; txt += suf.text; cBox = unionBox(cBox, suf.vpBox); }
+          const it = makeItem(txt, cBox, W, H, pageNo, 'PDF', outItems.length + 1, '技术要求', '出线接口/接头');
+          it.customTag = '接线定义';
+          outItems.push(it);
+        } else if (/电机侧|延长线侧|^[/()黄红蓝白黑棕绿]+$/.test(ct.text)) {
+          ct.used = true;
+        }
+      }
+    }
+  }
+
+  // C) Curve / Chart plot region (e.g. "T-n特性曲线") — mark axis tick numbers so they never pollute mechanical dimensions!
+  const chartTitle = tokens.find(t => !t.used && /特性曲线|T-n|性能曲线|曲线图/i.test(t.text));
+  if (chartTitle) {
+    const cx0 = Math.max(0, chartTitle.vpBox[0] - 115), cx1 = Math.min(W, chartTitle.vpBox[2] + 105);
+    const cy0 = Math.max(0, chartTitle.vpBox[1] - 8), cy1 = Math.min(H, chartTitle.vpBox[3] + 155);
+    const chartToks = tokens.filter(t => !t.used && t.cx >= cx0 && t.cx <= cx1 && t.cy >= cy0 && t.cy <= cy1);
+    const legends = [];
+    for (const ct of chartToks) {
+      if (/特性曲线|T\s*\(|n\s*\(/i.test(ct.text)) {
+        ct.used = true;
+        legends.push(ct.text);
+      } else if (/^\d+(?:\.\d+)?$/.test(ct.text.trim())) {
+        ct.used = true;
+      }
+    }
+    if (legends.length) {
+      const it = makeItem([...new Set(legends)].join(' · '), [cx0, cy0, cx1, cy1], W, H, pageNo, 'PDF', outItems.length + 1, '其他标注', '特性曲线图');
+      it.customTag = '特性曲线';
+      outItems.push(it);
+    }
+  }
+
+  return paramBoxes;
+}
+
 async function parseRevisionTable(tokens, vec, canvas, W, H, pageNo, ocrRunner, outItems) {
   const hMerged = mergeSegments(vec.hLines, true);
   const vMerged = mergeSegments(vec.vLines, false);
@@ -841,23 +1061,27 @@ async function parseTitleBlock(tokens, vec, canvas, W, H, pageNo, ocrLinesRunner
   const cells = [...cellMap.values()].sort((a, b) => (Math.abs(a[1] - b[1]) > 4 ? a[1] - b[1] : a[0] - b[0]));
 
   const HEADER_MAP = [
-    [/^PART\s*NAME|零件名称|品名$/i, '零件名称'],
-    [/^(?:DRAWING\s*NO\.?|DWG\s*NO\.?|图号)$/i, '图纸编号'],
-    [/^(?:CODE|零件编码|代号)$/i, '零件编码'],
-    [/^(?:MATERIAL|材料|材质)$/i, '材料牌号'],
-    [/^(?:WEIGHT\.?\/?g?|重量)$/i, '重量'],
-    [/^(?:SCALE|比例)$/i, '图纸比例'],
+    [/^PART\s*NAME\b|^(?:零件名称|物料名称|产品名称|图样名称|品名|DESCRIPTION|Benennung)$/i, '零件名称'],
+    [/^(?:DRAWING\s*NO\.?|DWG\s*NO\.?|图号|图样代号|図番|Zeichnungs-?Nr\.?)$/i, '图纸编号'],
+    [/^(?:CODE|零件编码|物料编码|物料号|料号|代号|P\/N|PART\s*NO\.?)$/i, '零件编码'],
+    [/^(?:物料规格|产品型号|规格型号|型号|MODEL|SPEC\.?)$/i, '规格型号'],
+    [/^(?:MATERIAL|材料|材质|Werkstoff|材質)$/i, '材料牌号'],
+    [/^(?:表面处理|表面防护|FINISH|TREATMENT|表面処理)$/i, '表面处理'],
+    [/^(?:热处理|HEAT\s*TREATMENT|熱処理)$/i, '热处理'],
+    [/^(?:WEIGHT\.?\/?g?|重量|质量|Mass\.?\/?g?|Gewicht)$/i, '重量'],
+    [/^(?:SCALE|比例|尺度|Maßstab)$/i, '图纸比例'],
     [/^(?:SIZE|图幅)$/i, '图幅'],
-    [/^(?:SHEET|页次|页码)$/i, '页次'],
-    [/^(?:2D\s*Rev\.?|REVISION|REV\.?|版本)$/i, '二维图版本'],
+    [/^(?:SHEET|页次|页码|张数)$/i, '页次'],
+    [/^(?:2D\s*Rev\.?|REVISION|REV\.?|版本|版次|改訂|Änderung)$/i, '二维图版本'],
     [/^3D\s*Rev\.?$/i, '三维模型版本'],
     [/^3D\s*Sta\.?$/i, '三维模型状态'],
     [/^2D\s*Sta\.?$/i, '二维图状态'],
-    [/^(?:DRAWN|制图|设计)$/i, '制图人'],
-    [/^(?:CHECKED|审核)$/i, '审核栏'],
-    [/^(?:MATERIALS?\s*ENG)$/i, '材料工程师'],
-    [/^(?:APPROVED|批准)$/i, '批准栏'],
-    [/^(?:DATE|日期)$/i, '日期']
+    [/^(?:DRAWN|制图|设计|製図|Gezeichnet)$/i, '制图人'],
+    [/^(?:CHECKED|审核|校对|検図|Geprüft)$/i, '审核栏'],
+    [/^(?:MATERIALS?\s*ENG|工艺|标准化)$/i, '材料工程师'],
+    [/^(?:APPROVED|批准|审定|承認)$/i, '批准栏'],
+    [/^(?:DATE|日期|日付|Datum)$/i, '日期'],
+    [/^(?:视图|投影|PROJECTION)$/i, '投影方式']
   ];
   const matchHeader = str => {
     const s = tidyText(str).replace(/^[:：.\s]+|[:：\s]+$/g, '');
@@ -872,11 +1096,11 @@ async function parseTitleBlock(tokens, vec, canvas, W, H, pageNo, ocrLinesRunner
     return { box, pToks, oToks, headerLabel: null, handled: false };
   });
 
-  // Pass 1: Identify header-only thin cells (e.g. SIZE, 3D Rev., 2D Rev.) and propagate label to cell directly below
+  // Pass 1: Identify header-only thin cells (e.g. SIZE, 3D Rev., 物料名称:) and propagate label to cell BELOW or to the RIGHT (GB/T & enterprise horizontal KV rows!)
   for (const cell of cellObjs) {
     if (cell.pToks.length <= 1 && (cell.box[3] - cell.box[1]) < 32) {
       const texts = [...cell.pToks.map(t => t.text), ...cell.oToks.map(o => o.text)];
-      let hLab = null;
+      let hLab = null, rawHdrText = '';
       for (const tx of texts) {
         hLab = matchHeader(tx) ||
           (/\bSIZE\b/i.test(tx) ? '图幅' : null) ||
@@ -884,13 +1108,26 @@ async function parseTitleBlock(tokens, vec, canvas, W, H, pageNo, ocrLinesRunner
           (/3D\s*Sta/i.test(tx) ? '三维模型状态' : null) ||
           (/2D\s*Rev/i.test(tx) ? '二维图版本' : null) ||
           (/2D\s*Sta/i.test(tx) ? '二维图状态' : null);
-        if (hLab) break;
+        if (hLab) { rawHdrText = tidyText(tx).replace(/[:：\s]+$/g, ''); break; }
       }
       if (hLab && !cell.pToks.some(t => !matchHeader(t.text))) {
         cell.headerLabel = hLab;
         cell.handled = true;
-        const below = cellObjs.find(other => !other.handled && Math.abs(other.box[0] - cell.box[0]) < 10 && Math.abs(other.box[2] - cell.box[2]) < 14 && Math.abs(other.box[1] - cell.box[3]) < 6);
-        if (below && !below.inheritedLabel) below.inheritedLabel = hLab;
+        // Prefer RIGHT neighbor when header ends with colon (e.g. "物料名称：" | "伺服电机") or is a pure horizontal KV row
+        const rightCell = cellObjs.find(other => !other.handled && !other.oToks.length &&
+          Math.abs(other.box[1] - cell.box[1]) < 6 && Math.abs(other.box[3] - cell.box[3]) < 6 &&
+          Math.abs(other.box[0] - cell.box[2]) < 8 && other.pToks.length > 0 && !other.pToks.every(t => matchHeader(t.text)));
+        const belowCell = cellObjs.find(other => !other.handled &&
+          Math.abs(other.box[0] - cell.box[0]) < 10 && Math.abs(other.box[2] - cell.box[2]) < 14 &&
+          Math.abs(other.box[1] - cell.box[3]) < 6);
+        const hasColon = cell.pToks.some(t => /[:：]\s*$/.test(t.text));
+        const rightText = rightCell ? rightCell.pToks.map(t => t.text).join(' ') : '';
+        const rightSemOk = rightCell && (hLab !== '重量' || /\d/.test(rightText)) && (hLab !== '图纸比例' || /[:：]/.test(rightText));
+        const target = (hasColon && rightSemOk) ? rightCell : (belowCell || (hasColon && rightSemOk ? rightCell : null));
+        if (target && !target.inheritedLabel) {
+          target.inheritedLabel = hLab;
+          if (rawHdrText && rawHdrText !== hLab) target.inheritedRawLabel = rawHdrText;
+        }
       }
     }
   }
@@ -1083,7 +1320,12 @@ async function parseTitleBlock(tokens, vec, canvas, W, H, pageNo, ocrLinesRunner
         if (label === '图幅') vStr = vStr.replace(/^A\s*([0-4])$/i, 'A$1');
         const finalLabel = (label === '二维图版本' && !/2D/i.test(combinedAll) && !cell.inheritedLabel) ? '版本' : label;
         const vBox = valPdf.map(t => t.vpBox).reduce(unionBox);
-        outItems.push(makeItem(vStr, vBox, W, H, pageNo, 'PDF', outItems.length + 1, '基本信息', finalLabel));
+        const it = makeItem(vStr, vBox, W, H, pageNo, 'PDF', outItems.length + 1, '基本信息', finalLabel);
+        if (cell.inheritedRawLabel) {
+          it.rawLabel = cell.inheritedRawLabel;
+          it.mappedBy = 'dict';
+        }
+        outItems.push(it);
       }
       continue;
     }
@@ -2818,6 +3060,7 @@ export async function extract({ pdf, img, pages, progress, options = {} }) {
 
           const pageItems = [];
           const varTableInfo = parseVariantTable(tokens, vec, W, H, n, pageItems);
+          parseParameterTables(tokens, vec, W, H, n, pageItems);
           const revRegionBox = await parseRevisionTable(tokens, vec, canvas, W, H, n, ocrTextCrop, pageItems);
           progress('第 ' + n + ' / ' + pages + ' 页 · 识别图栏与形位公差', (n - 0.45) / pages);
           const tbRegionBox = await parseTitleBlock(tokens, vec, canvas, W, H, n, (box, masks) => ocrLinesCrop(box, masks, 11), pageItems);

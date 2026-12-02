@@ -1,6 +1,6 @@
 // Pure-Browser API LLM Engineering Review Assistant & Multimodal VLM Fallback Parser
 // Supports OpenAI-Compatible (DeepSeek / Qwen / SiliconFlow / GLM / OpenRouter / OpenAI / Ollama), Gemini & Claude.
-import { renderPage, enhanceBlueprintCanvas, tidyText } from './recognition.js?v=20261201d';
+import { renderPage, enhanceBlueprintCanvas, tidyText } from './recognition.js?v=20261202a';
 
 const STORAGE_KEY = 'drawing_workbench_llm_config_v1';
 
@@ -669,4 +669,291 @@ export function renderChatMarkdown(mdText) {
   flushTable();
   if (inCode && codeBuf.length) blocks.push(`<pre class="ai-code"><code>${escHtml(codeBuf.join('\n'))}</code></pre>`);
   return blocks.join('');
+}
+
+// ============================================================================
+// Layer 2 & Layer 3: Cross-Company Semantic Normalizer + Learned Alias Cache
+// Solves heterogeneous title blocks / non-standard symbols / OEM parameter tables
+// WITHOUT discarding exact PDF vector box coordinates!
+// ============================================================================
+const ALIAS_STORAGE_KEY = 'drawing_workbench_company_aliases_v1';
+const VALID_CANON_CATS = new Set(['基本信息', '料号变体', '尺寸与公差', '技术要求', '版本记录', '其他标注']);
+
+function zoneHintOfBox(box) {
+  if (!Array.isArray(box) || box.length < 4) return '未知区域';
+  const cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2;
+  if (cx >= 0.62 && cy >= 0.72) return '右下标题栏区';
+  if (cx >= 0.62 && cy <= 0.30) return '右上表格/修订区';
+  if (cx >= 0.68) return '右侧参数表区';
+  if (cx <= 0.32 && cy <= 0.32) return '左上表格区';
+  if (cx <= 0.58 && cy >= 0.68) return '左下接线/注记区';
+  if (cy >= 0.68) return '底部注记区';
+  return '主视图区';
+}
+
+export function assessSemanticMatchHealth(items = [], edm = null) {
+  const list = Array.isArray(items) ? items : [];
+  const total = list.length;
+  if (!total) {
+    return {
+      totalItems: 0, otherCount: 0, otherRatioPct: 0, genericLabelCount: 0,
+      coreTitleHit: 0, coreTitleTotal: 5, matchScorePct: 0, needsNormalization: false,
+      companyName: '', reasons: []
+    };
+  }
+  const otherCount = list.filter(i => i.category === '其他标注').length;
+  const genericLabelCount = list.filter(i => i.label === '图纸文字' || i.label === '图栏文字').length;
+  const otherRatioPct = Math.round((otherCount / total) * 100);
+  const genericRatioPct = Math.round((genericLabelCount / total) * 100);
+
+  const meta = edm?.L2_Specifications?.metadata || {};
+  const isMotorAssy = edm?.L5_Context?.partFamily === 'motor_assembly';
+  const companyItem = list.find(i => i.category === '基本信息' && /公司|厂商|抬头/.test(i.label));
+  const companyName = companyItem?.value || '';
+
+  const coreSlots = isMotorAssy
+    ? [meta.partName, meta.modelSpec || meta.drawingNo || meta.partCode, companyName || meta.drawnBy, meta.revision || meta.date]
+    : [meta.partName, meta.drawingNo || meta.partCode, meta.material, meta.scale, meta.revision];
+  const coreTitleHit = coreSlots.filter(Boolean).length;
+  const coreTitleTotal = coreSlots.length;
+
+  const coreScore = (coreTitleHit / Math.max(1, coreTitleTotal)) * 45;
+  const catScore = (1 - Math.min(1, otherCount / total)) * 35;
+  const labelScore = (1 - Math.min(1, genericLabelCount / total)) * 20;
+  const matchScorePct = Math.max(0, Math.min(100, Math.round(coreScore + catScore + labelScore)));
+
+  const reasons = [];
+  if (otherRatioPct >= 28) reasons.push(`未归类「其他标注」占比偏高 (${otherRatioPct}%，共 ${otherCount}/${total} 项)`);
+  if (genericRatioPct >= 25) reasons.push(`泛化标签「图纸文字」占比 ${genericRatioPct}%`);
+  if (coreTitleHit <= coreTitleTotal - 2) reasons.push(`标题栏核心字段仅命中 ${coreTitleHit}/${coreTitleTotal} 项`);
+
+  const needsNormalization = reasons.length > 0 && matchScorePct < 82;
+  return {
+    totalItems: total,
+    otherCount,
+    otherRatioPct,
+    genericLabelCount,
+    genericRatioPct,
+    coreTitleHit,
+    coreTitleTotal,
+    matchScorePct,
+    needsNormalization,
+    companyName,
+    reasons
+  };
+}
+
+// --- Layer 3: Learned Company Alias Memory (offline instant replay for recurring OEM templates) ---
+export function loadLearnedAliasProfiles() {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(ALIAS_STORAGE_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveLearnedAliasRule(rule) {
+  if (!rule || !rule.rawKey || !rule.category || !rule.label) return [];
+  if (!VALID_CANON_CATS.has(rule.category)) return loadLearnedAliasProfiles();
+  const list = loadLearnedAliasProfiles();
+  const normCompany = String(rule.company || '*').trim() || '*';
+  const normKey = String(rule.rawKey).trim().replace(/[:：\s]+$/g, '');
+  if (!normKey || normKey.length > 48) return list;
+  const idx = list.findIndex(r => r.company === normCompany && r.rawKey.toLowerCase() === normKey.toLowerCase());
+  const entry = {
+    company: normCompany,
+    rawKey: normKey,
+    category: rule.category,
+    label: rule.label,
+    customTag: rule.customTag || null,
+    updatedAt: new Date().toISOString()
+  };
+  if (idx >= 0) list[idx] = entry;
+  else list.push(entry);
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.setItem(ALIAS_STORAGE_KEY, JSON.stringify(list.slice(-200))); } catch {}
+  }
+  return list;
+}
+
+export function clearLearnedAliasProfiles() {
+  if (typeof localStorage !== 'undefined') {
+    try { localStorage.removeItem(ALIAS_STORAGE_KEY); } catch {}
+  }
+  return [];
+}
+
+export function applyLearnedAliases(items = [], companyHint = '') {
+  const rules = loadLearnedAliasProfiles();
+  if (!rules.length || !Array.isArray(items) || !items.length) return { applied: 0 };
+  const detectedCompany = companyHint || (items.find(i => i.category === '基本信息' && /公司|厂商/.test(i.label))?.value || '');
+  let applied = 0;
+
+  // Match either item's rawLabel/label OR left-right key-value token pairs inside unmapped items
+  for (const it of items) {
+    if (it.mappedBy === 'llm' || it.edited) continue;
+    const rawKey = String(it.rawLabel || it.label || '').trim().replace(/[:：\s]+$/g, '');
+    const hit = rules.find(r =>
+      (r.company === '*' || (detectedCompany && detectedCompany.includes(r.company))) &&
+      r.rawKey.toLowerCase() === rawKey.toLowerCase() &&
+      (it.category !== r.category || it.label !== r.label || (r.customTag && !it.customTag))
+    );
+    if (hit) {
+      it.rawCategory ??= it.category;
+      it.rawLabel ??= it.label;
+      it.category = hit.category;
+      it.label = hit.label;
+      if (hit.customTag && !it.customTag) it.customTag = hit.customTag;
+      it.mappedBy = 'alias';
+      applied++;
+    }
+  }
+  return { applied, company: detectedCompany };
+}
+
+// --- Layer 2: Compact Pure-Text LLM Semantic Normalization Prompt Builder ---
+export function buildSemanticNormalizationPrompt(items = [], docMeta = {}) {
+  const compactItems = items.slice(0, 180).map(it => ({
+    id: it.id,
+    cat: it.category,
+    lbl: it.label,
+    val: String(it.value || '').slice(0, 140),
+    tag: it.customTag || undefined,
+    zone: zoneHintOfBox(it.box),
+    box: Array.isArray(it.box) ? it.box.map(n => +Number(n).toFixed(3)) : undefined
+  }));
+
+  const systemPrompt = [
+    '你是 CAD 工程图「跨厂标语义归一化专家引擎」。你的任务是把已从不同公司/不同制图体系（GB/T、ISO、ASME、JIS、DIN、整机参数图等）提取出的原始文本条目，精准映射到项目标准分类体系，同时保留异构企业扩展语义。',
+    '',
+    '【核心铁律】',
+    '1. 严禁编造或凭空捏造图纸中不存在的新数值或新 id，只允许引用输入列表里真实存在的 id。',
+    '2. 绝对保留空间溯源：每个映射条目必须绑定原 id；如遇到明显被拆分在相邻两个格子的“键名+键值”（如 `物料名称:` 与 `伺服电机`），可将键值条目的 `label` 改为标准槽位（如 `零件名称`），并把纯标签键名 id 放入 `dropIds`（同时把映射写入 `aliasRules` 以便后续同厂图纸离线复用）。',
+    '3. 标准 5 大分类 `category` 只能取以下之一：`基本信息`、`尺寸与公差`、`技术要求`、`版本记录`、`其他标注`。',
+    '4. 常见标准槽位 `label`：`零件名称`、`图纸编号`、`零件编码`、`规格型号`、`材料牌号`、`表面处理`、`热处理`、`图纸比例`、`图幅`、`页次`、`二维图版本`、`三维模型版本`、`投影方式`、`公司名称`、`制图人`、`审核栏`、`批准栏`、`制图日期`、`表面粗糙度`、`未注公差`、`出线接口/接头`、`特性曲线图` 等。',
+    '5. 异构符号与表达标准化：将非标表达规范到 `normalizedValue`（如 `▽▽▽` -> `Ra 1.6`、`DIN 7168-m` -> `ISO 2768-m`、`<CC> 25±0.05` -> `25±0.05` 且 `label` 加前缀 `▲关键特性·`），同时勿改写原始数值精度。',
+    '6. 客户特有参数/扩展属性不要硬塞进泛化的“图纸文字”：请归入 `技术要求` 或 `基本信息`，并用 `customTag` 给出清晰的工程分组名（如 `电机参数`、`风机参数`、`抱闸参数`、`接线定义`、`特性曲线`、`热处理工艺`、`安装接口`）。',
+    '7. 若发现被误分为 `尺寸与公差` 的非几何数字（如参数表数值、引脚位号、曲线坐标轴刻度、页码），请重分类到正确的 `技术要求` / `其他标注` 或放入 `dropIds`（纯坐标刻度噪声）。',
+    '8. 仅返回严格合法的单个 JSON 对象，不要附加任何解释文字或 Markdown 围栏以外的内容。'
+  ].join('\n');
+
+  const userPrompt = [
+    `图纸文件名: ${docMeta.name || '未知图纸'}`,
+    `当前匹配度预检: ${docMeta.matchScorePct != null ? docMeta.matchScorePct + '%' : '未计算'}（共 ${items.length} 条，送审 ${compactItems.length} 条）`,
+    '',
+    '请分析以下原始提取条目，输出 JSON：',
+    '{',
+    '  "drawingProfile": { "company": "厂商名称或空", "standardSystem": "GB/T|ISO|ASME|JIS|DIN|AS1100|企业整机参数图", "partFamilyHint": "motor_assembly|assembly_sub|motor_shaft|housing_cover|plastic_housing|elastomer_seal|terminal_contact|general_machined", "summary": "一句话概括图纸类型与画法特点" },',
+    '  "mappings": [',
+    '    { "id": "原条目id", "category": "标准5大类之一", "label": "标准槽位名或具体参数名", "normalizedValue": "可选，仅需标准化表达时填写", "customTag": "可选，如 电机参数/风机参数/接线定义/特性曲线", "confidence": 0.95, "reason": "简短映射理由" }',
+    '  ],',
+    '  "dropIds": ["可选，需去重或已合并的纯键名/纯刻度噪声id"],',
+    '  "aliasRules": [',
+    '    { "company": "厂商名或*", "rawKey": "原图异构字段名(如 物料名称/Werkstoff/図番)", "category": "目标分类", "label": "目标标准槽位", "customTag": "可选" }',
+    '  ]',
+    '}',
+    '',
+    '仅输出需要修正分类/标签/标准化或加 customTag 的条目即可（已经完全正确的条目无需重复输出）。',
+    '',
+    '=== 原始提取条目 JSON ===',
+    JSON.stringify(compactItems)
+  ].join('\n');
+
+  return { systemPrompt, userPrompt, sentCount: compactItems.length };
+}
+
+export function applySemanticNormalizationPatch(items = [], patch = {}, { saveAliases = true } = {}) {
+  if (!Array.isArray(items) || !patch || typeof patch !== 'object') {
+    return { items, updatedCount: 0, droppedCount: 0, aliasesSaved: 0, profile: null };
+  }
+  const byId = new Map(items.map(it => [it.id, it]));
+  const dropSet = new Set(Array.isArray(patch.dropIds) ? patch.dropIds : []);
+  let updatedCount = 0;
+
+  for (const m of (Array.isArray(patch.mappings) ? patch.mappings : [])) {
+    if (!m || !m.id || dropSet.has(m.id)) continue;
+    const it = byId.get(m.id);
+    if (!it) continue;
+    const nextCat = VALID_CANON_CATS.has(m.category) ? m.category : it.category;
+    const nextLbl = m.label ? tidyText(m.label) : it.label;
+    const nextVal = m.normalizedValue ? tidyText(m.normalizedValue) : it.value;
+    const nextTag = m.customTag ? tidyText(m.customTag) : (it.customTag || null);
+
+    const changed = nextCat !== it.category || nextLbl !== it.label || nextVal !== it.value || nextTag !== (it.customTag || null);
+    if (!changed) continue;
+
+    it.rawCategory ??= it.category;
+    it.rawLabel ??= it.label;
+    it.rawValue ??= it.value;
+    it.category = nextCat;
+    it.label = nextLbl;
+    it.value = nextVal;
+    if (nextTag) it.customTag = nextTag;
+    it.mappedBy = 'llm';
+    if (Number.isFinite(+m.confidence)) it.mapConfidence = +m.confidence;
+    if (m.reason) it.mapReason = String(m.reason).slice(0, 120);
+    updatedCount++;
+  }
+
+  let droppedCount = 0;
+  const nextItems = [];
+  for (const it of items) {
+    if (dropSet.has(it.id) && !it.edited) {
+      droppedCount++;
+      continue;
+    }
+    nextItems.push(it);
+  }
+
+  let aliasesSaved = 0;
+  if (saveAliases && Array.isArray(patch.aliasRules)) {
+    const comp = patch.drawingProfile?.company || '';
+    for (const ar of patch.aliasRules) {
+      if (!ar?.rawKey || !ar?.category || !ar?.label) continue;
+      saveLearnedAliasRule({
+        company: ar.company || comp || '*',
+        rawKey: ar.rawKey,
+        category: ar.category,
+        label: ar.label,
+        customTag: ar.customTag || null
+      });
+      aliasesSaved++;
+    }
+  }
+
+  return {
+    items: nextItems,
+    updatedCount,
+    droppedCount,
+    aliasesSaved,
+    profile: patch.drawingProfile || null
+  };
+}
+
+export async function runSemanticNormalizationWithLLM({ config, items, docMeta = {}, signal = null }) {
+  const cfg = config || loadLLMConfig();
+  if (!isLLMConfigured(cfg)) {
+    throw new Error('尚未配置大模型 API，请先点击「⚙️ API 设置」填入任意纯文本或视觉模型（如 DeepSeek / Qwen-Plus / GPT-4o-mini）。');
+  }
+  const { systemPrompt, userPrompt, sentCount } = buildSemanticNormalizationPrompt(items, docMeta);
+  const reply = await callLLMChat({
+    config: { ...cfg, temperature: 0.05 },
+    systemPrompt,
+    messages: [{ role: 'user', content: userPrompt }],
+    images: [],
+    signal
+  });
+  const m = reply.match(/\{[\s\S]*\}/);
+  if (!m) throw new Error('大模型未返回有效的语义映射 JSON，请重试或更换模型。');
+  let patch;
+  try {
+    patch = JSON.parse(m[0]);
+  } catch {
+    throw new Error('大模型返回的语义映射 JSON 格式解析失败，请重试。');
+  }
+  const res = applySemanticNormalizationPatch(items, patch, { saveAliases: true });
+  return { ...res, sentCount, rawPatch: patch };
 }

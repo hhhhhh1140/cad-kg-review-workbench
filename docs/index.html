@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261201d"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261202a"></head>
 <body>
 <header class="top">
   <div class="brand"><img src="mark.svg" width="32" height="32" alt=""><strong>图析</strong></div>
@@ -23,6 +23,7 @@
       <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp" hidden>
       <button id="upload" class="btn uploadbtn"><i data-icon="upload"></i>上传 PDF / 图纸</button>
       <button id="recognize" class="btn primary"><i data-icon="scan"></i>AI 解析与审核</button>
+      <button id="aiNormalizeBtn" class="btn" title="调用纯文本大模型对异构厂商图纸字段、非标符号与客户参数表进行语义归类（100%保留原图坐标）">✨ AI 智能归类</button>
       <button id="jumpGraphTopBtn" class="btn">🕸️ 知识图谱可视化</button>
       <button id="jumpChatTopBtn" class="btn">💬 大模型审图问答</button>
       <select id="samplePicker" class="samplepick" aria-label="加载内置示例图纸">
@@ -50,6 +51,21 @@
       <button type="button" class="rbtn vlm" id="quickVlmExtractBtn">👁️ VLM 多模态大模型兜底</button>
       <button type="button" class="rbtn" id="quickRoiBoxBtn">🔍 框选局部 3× 精识</button>
       <button type="button" class="rbtn ghost" id="openRescueDetailBtn">全部备用方案 ▾</button>
+    </div>
+  </section>
+
+  <!-- Cross-Company Low-Match Semantic Normalization Banner -->
+  <section id="semanticMatchBar" class="sembar" hidden aria-live="polite">
+    <div class="sembar-left">
+      <span class="sem-badge" id="semMatchBadge">🧩 跨厂标语义匹配偏低</span>
+      <div>
+        <b id="semBarTitle">检测到当前图纸采用了异构标题栏或企业自定义参数格式</b>
+        <small id="semBarDesc">可使用纯文本大模型（如 DeepSeek / Qwen-Plus / GPT-4o-mini）一键执行跨厂标语义归类，100% 保留原图精准定位框并自动沉淀厂商别名库。</small>
+      </div>
+    </div>
+    <div class="sembar-actions">
+      <button type="button" class="rbtn pri" id="quickSemanticNormBtn">✨ 一键 AI 语义归类</button>
+      <button type="button" class="rbtn ghost" id="dismissSemBarBtn">暂不处理</button>
     </div>
   </section>
 
@@ -349,5 +365,5 @@
 </aside>
 
 <div id="toast" role="status"></div>
-<script type="module" src="app.js?v=20261201d"></script>
+<script type="module" src="app.js?v=20261202a"></script>
 </body></html>
