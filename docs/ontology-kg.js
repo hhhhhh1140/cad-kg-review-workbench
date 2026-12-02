@@ -655,8 +655,10 @@ export function evaluateOntologyRulesOnEDM(edm, ontContext = null) {
   const meta = spec.metadata || {};
   const issues = [];
 
-  // Only fire Jingcheng-specific product rules when the drawing matches a known series/part or elastomer/housing domain
-  const isJCDomain = !!(identity.kgDrawing || identity.familyEntity || identity.masterPart);
+  // Only fire Jingcheng-specific product rules when the drawing matches a known series/part or Jingcheng company title block
+  const allDocText = (edm?.rawDoc?.items || []).map(i => `${i.label || ''} ${i.value || ''}`).join(' ');
+  const isJCCompany = /JINGCHENG|精成/i.test(allDocText);
+  const isJCDomain = !!(identity.kgDrawing || identity.familyEntity || identity.masterPart || isJCCompany);
   if (!isJCDomain) return issues;
 
   // Rule 1: JC-R-SEAL-NBR — SealingRing in V28/578 must use NBR per DRB §5.7.2.2
@@ -708,8 +710,8 @@ export function evaluateOntologyRulesOnEDM(edm, ontContext = null) {
   }
 
   // Rule 3: JC-R-GEARBOX-MATERIAL — Ontology Entity Identity Disambiguation (Metal Housing vs Plastic Gearbox Housing!)
-  if (isSubclassOf(identity.ontologyClass?.id, 'Housing') && identity.familyEntity?.id === 'JC-FAMILY-V28') {
-    if (identity.masterPart?.id === 'JC-PART-HOUSING') {
+  if (isSubclassOf(identity.ontologyClass?.id, 'Housing')) {
+    if (identity.masterPart?.id === 'JC-PART-HOUSING' && identity.familyEntity?.id === 'JC-FAMILY-V28') {
       issues.push({
         ruleId: 'JC-R-GEARBOX-MATERIAL',
         title: '本体身份消歧：V28 塑料齿轮盒材料规则适用性判定',
@@ -725,7 +727,7 @@ export function evaluateOntologyRulesOnEDM(edm, ontContext = null) {
         evidenceItem: meta.partNameItem || meta.materialItem
       });
     } else if (identity.masterPart?.id === 'JC-PART-GEARBOX-HOUSING') {
-      const ok = identity.materialMatch?.entity?.id === 'JC-MAT-PBT-GF30';
+      const ok = identity.materialMatch?.entity?.id === 'JC-MAT-PBT-GF30' || /PBT\s*\+\s*GF\s*30/i.test(meta.material || '');
       issues.push({
         ruleId: 'JC-R-GEARBOX-MATERIAL',
         title: '本体图模式规则：齿轮盒材料规范核验 (PBT+GF30%)',
@@ -736,26 +738,28 @@ export function evaluateOntologyRulesOnEDM(edm, ontContext = null) {
         status: !meta.material ? 'UNKNOWN' : (ok ? 'PASS' : 'FAIL'),
         actualValue: `图栏材料 "${meta.material || '未提取'}"`,
         requiredValue: '578 / V28 / V30 塑料齿轮盒材料须为 PBT+GF30%',
-        risk: '材料刚度或热稳定性不足会导致 33.6±0.05 mm 蜗轮蜗杆中心距变形失控',
+        risk: '材料刚度或热稳定性不足会导致蜗轮蜗杆中心距变形失控',
         suggestion: ok ? '无需整改' : '请核对 DRB §5.1.3.1 将齿轮盒材料更改为 PBT+GF30%',
         evidenceItem: meta.materialItem
       });
-      const centerDim = spec.dimensions.find(d => Math.abs(d.nominal - 33.6) < 0.2);
-      const centerOk = centerDim && centerDim.tolType === 'symmetric' && Math.abs((centerDim.upperDev ?? 0) - 0.05) <= 0.015;
-      issues.push({
-        ruleId: 'JC-R-GEARBOX-CENTER',
-        title: '本体特殊特性规则：齿轮盒蜗轮蜗杆 ▲轴间中心距 33.6±0.05 核验',
-        dimension: '特殊特性与啮合',
-        priority: 'P0',
-        standardCode: 'QMS-MI164-01 (DRB §5.1.5.3)',
-        standardTitle: '摇窗电机设计手册 DRB-减速箱 §5.1.5.3',
-        status: !centerDim ? 'UNKNOWN' : (centerOk ? 'PASS' : 'WARNING'),
-        actualValue: centerDim ? `检出中心距标注 ${centerDim.raw}` : '未检出 33.6 mm 轴间中心距标注',
-        requiredValue: '齿轮盒 ▲轴间中心距须满足 33.6±0.05 mm 并标识关键特殊特性 ▲',
-        risk: '中心距超差将导致蜗轮蜗杆啮合侧隙异常、运转异音或早期磨损',
-        suggestion: centerOk ? '无需整改' : '请核对 DRB §5.1.5.3 补充或修正 33.6±0.05 中心距及 ▲ 标记',
-        evidenceItem: centerDim?.item || meta.partNameItem
-      });
+      if (identity.familyEntity?.id === 'JC-FAMILY-V28' && identity.familyStatus === 'CONFIRMED') {
+        const centerDim = spec.dimensions.find(d => Math.abs(d.nominal - 33.6) < 0.2);
+        const centerOk = centerDim && centerDim.tolType === 'symmetric' && Math.abs((centerDim.upperDev ?? 0) - 0.05) <= 0.015;
+        issues.push({
+          ruleId: 'JC-R-GEARBOX-CENTER',
+          title: '本体特殊特性规则：V28 齿轮盒蜗轮蜗杆 ▲轴间中心距 33.6±0.05 核验',
+          dimension: '特殊特性与啮合',
+          priority: 'P0',
+          standardCode: 'QMS-MI164-01 (DRB §5.1.5.3)',
+          standardTitle: '摇窗电机设计手册 DRB-减速箱 §5.1.5.3',
+          status: !centerDim ? 'UNKNOWN' : (centerOk ? 'PASS' : 'WARNING'),
+          actualValue: centerDim ? `检出中心距标注 ${centerDim.raw}` : '未检出 33.6 mm 轴间中心距标注',
+          requiredValue: 'V28 齿轮盒 ▲轴间中心距须满足 33.6±0.05 mm 并标识关键特殊特性 ▲',
+          risk: '中心距超差将导致蜗轮蜗杆啮合侧隙异常、运转异音或早期磨损',
+          suggestion: centerOk ? '无需整改' : '请核对 DRB §5.1.5.3 补充或修正 33.6±0.05 中心距及 ▲ 标记',
+          evidenceItem: centerDim?.item || meta.partNameItem
+        });
+      }
     }
   }
 
@@ -871,6 +875,30 @@ export function evaluateOntologyRulesOnEDM(edm, ontContext = null) {
       risk: '仅凭钢板牌号而缺少表面镀层六价铬 Cr(VI) 等均质层检测报告，存在主机厂 IMDS/CAMDS 审核退回风险',
       suggestion: '请关联 BDJ3+ZM 基材及表面镀层的第三方 RoHS / GB/T 30512 均质材料检测报告',
       evidenceItem: coatNote || meta.materialItem
+    });
+  } else {
+    // Rule 7: Customer Safety List Row 4 (GB/T 30512 §4.2) applies to ALL motor parts & assemblies!
+    const notesJoined = (spec.techNotes || []).map(n => n.value).join('；');
+    const layers = [];
+    if (meta.material) layers.push(`主体材料 ${meta.material}`);
+    if (/表面镀锡|锡层/i.test(notesJoined)) layers.push('表面镀锡层');
+    else if (/镀银|镀镍|镀金|镀锌|镀层/i.test(notesJoined)) layers.push('表面金属镀层');
+    if (/铝合金|插入衬套|312201A/i.test(allDocText)) layers.push('嵌入式铝合金衬套');
+    if (!layers.length) layers.push('图面未明示牌号（待按 BOM 拆分均质材料）');
+    const hasEnvClause = /RoHS|REACH|POPs|TSCA|ELV|禁用物质|30512/i.test(notesJoined);
+    issues.push({
+      ruleId: 'JC-R-SUBSTANCES',
+      title: '均质材料禁用物质合规证据核查 (GB/T 30512 §4.2)',
+      dimension: '环保与禁用物质',
+      priority: 'P1',
+      standardCode: 'GB/T 30512-2014',
+      standardTitle: '汽车禁用物质要求 §4.2（客户安全清单第4行）',
+      status: 'UNKNOWN',
+      actualValue: `已识别 ${layers.length} 项均质材料线索：${layers.map((l, idx) => `${idx + 1}) ${l}`).join('；')} · 图面环保条款:${hasEnvClause ? '已声明(仍缺第三方实测/IMDS附件)' : '未见'}`,
+      requiredValue: '客户《产品安全标准规则要求清单》第4行：电机及全部零部件须按 GB/T 30512 §4.2 逐层均质材料核查 Pb/Hg/Cr(VI)/PBB/PBDE ≤0.1%、Cd ≤0.01%（含适用豁免条款）',
+      risk: '单凭图纸材料牌号或文字声明无法替代第三方检测报告或 IMDS/CAMDS 申报，存在主机厂 PPAP 环保审核退回风险',
+      suggestion: `请按受控 BOM 关联 ${layers.join('、')} 的第三方 GB/T 30512 / RoHS 检测报告或 IMDS 材料声明后放行`,
+      evidenceItem: (spec.techNotes || []).find(n => /RoHS|REACH|镀锡|镀层|材料/i.test(n.value)) || meta.materialItem
     });
   }
 

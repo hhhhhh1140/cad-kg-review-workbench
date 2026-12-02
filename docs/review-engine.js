@@ -604,8 +604,8 @@ export function parseDimensionSpec(item) {
     };
   }
 
-  // Case D: Single limit MAX / min (e.g. "R3.5 MAX", "6.0 min")
-  const lim = tail.match(/^(MAX|min|MIN)(?:\s*mm)?$/);
+  // Case D: Single limit MAX / min (e.g. "R3.5 MAX", "0.08 max", "0.20max", "6.0 min")
+  const lim = tail.match(/^(MAX|min|MIN)(?:\s*mm)?$/i);
   if (lim || /^(?:min|MAX)\s+/i.test(cleaned)) {
     const isMax = /max/i.test(lim ? lim[1] : cleaned);
     return {
@@ -629,14 +629,16 @@ export function parseDimensionSpec(item) {
 
 export function parseGDTSpec(item) {
   const raw = String(item.value || '').trim();
-  const m = raw.match(/^([⊥▱∥≡○◎⌖↗⇗])\s*(.*)$/);
+  const m = raw.match(/^([⊥▱∥≡○⌭◎⌖↗⇗∠])\s*(.*)$/);
   if (!m) return null;
   const symbol = m[1];
   const gdtMap = {
     '▱': { name: '平面度', cls: 'form' },
     '○': { name: '圆度', cls: 'form' },
+    '⌭': { name: '圆柱度', cls: 'form' },
     '⊥': { name: '垂直度', cls: 'orientation' },
     '∥': { name: '平行度', cls: 'orientation' },
+    '∠': { name: '倾斜度', cls: 'orientation' },
     '⌖': { name: '位置度', cls: 'location' },
     '◎': { name: '同轴度', cls: 'location' },
     '≡': { name: '对称度', cls: 'location' },
@@ -659,10 +661,11 @@ export function parseGDTSpec(item) {
     if (commonMatch) {
       datumEntries.push({ type: 'common', raw: `${commonMatch[1]}-${commonMatch[2]}`, letters: [commonMatch[1], commonMatch[2]] });
     }
-    for (const dm of cleanSeg.matchAll(/\b([A-Z])\b|([A-Z])(?=-)|(?<=-)([A-Z])/g)) {
-      const ch = dm[1] || dm[2] || dm[3];
+    // Support indexed datum targets like M1 / P1 as well as standard single-letter datums A / B / P
+    for (const dm of cleanSeg.matchAll(/\b([A-Z]\d)\b|\b([A-Z])\b|([A-Z])(?=-)|(?<=-)([A-Z])/g)) {
+      const ch = dm[1] || dm[2] || dm[3] || dm[4];
       if (ch && !datums.includes(ch)) datums.push(ch);
-      if (ch && !commonMatch) datumEntries.push({ type: 'single', raw: ch, letters: [ch] });
+      if (ch && !commonMatch) datumEntries.push({ type: dm[1] ? 'target' : 'single', raw: ch, letters: [ch] });
     }
   }
   return {
@@ -685,17 +688,19 @@ export function parseGDTSpec(item) {
 
 export function parseRoughnessSpec(item) {
   const raw = String(item.value || '').trim();
-  const m = raw.match(/^(Ra|Rz|Ry|Rq|▽+)\s*(\d+(?:\.\d+)?)\s*(?:μm|um)?/i);
+  const m = raw.match(/^(Ra|Rz|Ry|Rq|▽+)\s*(\d+(?:\.\d+)?)\s*(max|min)?\s*(?:μm|um)?$/i);
   if (!m && !/粗糙度/.test(item.label)) return null;
   const vm = m || raw.match(/()(^\d+(?:\.\d+)?)/);
   if (!vm) return null;
   const param = (!vm[1] || /^▽/.test(vm[1])) ? 'Ra' : vm[1][0].toUpperCase() + vm[1].slice(1).toLowerCase();
+  const limitType = vm[3] ? vm[3].toLowerCase() : null;
   return {
     id: item.id,
     item,
     raw,
     param,
     value: +vm[2],
+    limitType,
     unit: 'μm',
     page: item.page,
     box: item.box,
@@ -765,10 +770,20 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   const datumsDefined = [];
 
   for (const it of items) {
-    if (/^基准\s*[A-Z]$/.test(it.label) || (/^[A-Z]$/.test(it.value) && /基准/.test(it.label))) {
-      const dm = (it.value || it.label).match(/([A-Z])$/);
+    if (/^基准\s*[A-Z]\d?$/.test(it.label) || (/^[A-Z]\d?$/.test(it.value) && /基准/.test(it.label))) {
+      const dm = (it.value || it.label).match(/([A-Z]\d?)$/);
       if (dm) datumsDefined.push({ letter: dm[1], id: it.id, item: it });
       continue;
+    }
+    // Also recognize explicit datum target labels on drawing (e.g. M1 / M 1 / P1; exclude title-block sheet sizes A0~A4)
+    if (it.category !== '基本信息' && String(it.value || '').trim().length <= 16) {
+      const mTargets = String(it.value || '').match(/\b([A-Z])\s*(\d)\b/g);
+      if (mTargets) {
+        for (const mt of mTargets) {
+          const compactMt = mt.replace(/\s+/g, '');
+          if (!/^A[0-4]$/.test(compactMt)) datumsDefined.push({ letter: compactMt, id: it.id, item: it });
+        }
+      }
     }
     const g = parseGDTSpec(it);
     if (g) { gdts.push(g); continue; }
@@ -791,7 +806,9 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   if (gbt1804) {
     generalTolerance = { type: 'standard', standard: gbt1804[0].toUpperCase().includes('ISO') ? 'ISO 2768' : 'GB/T 1804', grade: gbt1804[1].toLowerCase(), geomGrade: gbt1804[2] || null };
   } else if (segmentedGenTable) {
-    const pmMatches = [...allNotesText.matchAll(/±\s*(\d+(?:\.\d+)?)/g)].map(m => +m[1]).filter(n => n > 0 && n <= 1.0);
+    const tolTableItem = noteItems.find(n => /未注公差表|普通尺寸允许差/.test(`${n.label} ${n.value}`));
+    const tolScopeText = tolTableItem ? tolTableItem.value : '';
+    const pmMatches = [...tolScopeText.matchAll(/±\s*(\d+(?:\.\d+)?)/g)].map(m => +m[1]).filter(n => n > 0 && n <= 1.0);
     generalTolerance = { type: 'standard', standard: '图面普通尺寸允许差表', grade: pmMatches.length ? `分段±${Math.min(...pmMatches)}~±${Math.max(...pmMatches)}mm` : '分段表', geomGrade: null };
   } else if (explicitGenPm) {
     generalTolerance = { type: 'explicit_pm', standard: metadata.titleGenTol ? '标题栏无指示尺寸公差' : '技术要求明示未注公差', explicitMm: +explicitGenPm[1] };
@@ -1522,13 +1539,13 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     const nonStdRa = spec.roughness.find(r => r.param === 'Ra' && !preferredRa.some(p => Math.abs(p - r.value) < 0.005));
     pushIssue({
       ruleId: 'R-SURF-01',
-      title: '表面结构表示法与 Ra 优先值序列检查',
+      title: '表面结构表示法与粗糙度参数检查',
       dimension: '材料与工艺',
       priority: 'P0',
       standardCode: 'GB/T 131-2006',
       status: nonStdRa ? 'WARNING' : 'PASS',
-      actualValue: `已识别 ${spec.roughness.length} 处粗糙度标注：${spec.roughness.map(r => `${r.param} ${r.value} μm`).join('、')}`,
-      requiredValue: 'Ra 参数值宜选用 GB/T 131 优先数列（0.2, 0.4, 0.8, 1.6, 3.2, 6.3, 12.5 μm）',
+      actualValue: `已识别 ${spec.roughness.length} 处粗糙度标注：${spec.roughness.map(r => `${r.param} ${r.value}${r.limitType ? ' ' + r.limitType : ''} μm`).join('、')}`,
+      requiredValue: 'Ra/Rz 表面粗糙度参数与上限标识须清晰可追溯，Ra 宜选用 GB/T 131 优先数列（0.2, 0.4, 0.8, 1.6, 3.2, 6.3, 12.5 μm）',
       risk: nonStdRa ? '非优先系列粗糙度数值不利于工艺标准化与粗糙度样块比对' : '无异常',
       suggestion: nonStdRa ? `建议将 ${nonStdRa.raw} 调整为标准优先值序列` : '无需整改',
       evidenceItem: (nonStdRa || spec.roughness[0]).item
@@ -1691,18 +1708,20 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
   // R-MAT-02: Domain-specific mechanical/surface/coating/environmental specification check
   if (ctx.partFamily === 'elastomer_seal') {
     const hasRubberHardness = /IRHD|JIS\s*A|邵氏|Shore|硬度/i.test(allNotesJoined);
-    const hasMechOrCompSet = /拉伸|切断|永久变形|压缩率/i.test(allNotesJoined);
+    const hasTensileOrTear = /拉伸|切断|抗拉|扯断/i.test(allNotesJoined);
+    const hasCompSet = /永久变形|压缩率/i.test(allNotesJoined);
+    const hasMechOrCompSet = hasTensileOrTear || hasCompSet;
     pushIssue({
       ruleId: 'R-MAT-02',
-      title: '橡胶密封件硬度标尺与力学/压缩永久变形性能要求检查',
+      title: '橡胶密封件硬度标尺、力学性能与压缩永久变形条款核查',
       dimension: '材料与工艺',
       priority: 'P1',
       standardCode: stdProfile.hasJisHardness ? 'JIS K 6253' : 'GB/T 531.1-2008',
       status: (hasRubberHardness && hasMechOrCompSet) ? 'PASS' : 'WARNING',
-      actualValue: `橡胶硬度标尺:${hasRubberHardness ? '已标明' : '未见'} · 拉伸/切断/压缩永久变形要求:${hasMechOrCompSet ? '已标明' : '未见'}`,
-      requiredValue: `${stdProfile.hasJisHardness ? 'JIS K 6253（图面声明）' : 'GB/T 531.1'}：弹性体密封件应明确成品硬度标尺及允许范围（如 IRHD M / JIS A / Shore A）以及拉伸强度或高温压缩永久变形指标`,
-      risk: '缺少硬度与压缩永久变形约束会导致长期高低温循环后密封回弹力衰减失效',
-      suggestion: (hasRubberHardness && hasMechOrCompSet) ? '无需整改' : '建议补充成品硬度标尺（如 IRHD M / JIS A）及恒定压缩永久变形技术要求',
+      actualValue: `橡胶硬度标尺:${hasRubberHardness ? '已标明' : '未见'} · 拉伸/切断力学要求:${hasTensileOrTear ? '已标明' : '未见'} · 压缩永久变形要求:${hasCompSet ? '已标明' : '未见（若项目要求高温回弹考核请核对材料规范）'}`,
+      requiredValue: `${stdProfile.hasJisHardness ? 'JIS K 6253（图面声明）' : 'GB/T 531.1'}：弹性体密封件应明确成品硬度标尺及允许范围（如 IRHD M / JIS A / Shore A），并分别核对拉伸/切断力学指标与压缩永久变形要求`,
+      risk: hasCompSet ? '无异常' : '图面已标明硬度与拉伸/切断力学要求，但未单独声明压缩永久变形，高温长期受压工况需核对材料规范',
+      suggestion: (hasRubberHardness && hasMechOrCompSet) ? (hasCompSet ? '无需整改' : '已满足基础力学与硬度条款；若项目要求压缩永久变形考核，请补充对应材料规范或试验记录') : '建议补充成品硬度标尺（如 IRHD M / JIS A）及拉伸/压缩永久变形技术要求',
       evidenceItem: spec.techNotes.find(n => /IRHD|JIS\s*A|硬度|永久变形|拉伸/i.test(n.value)) || meta.materialItem
     });
   } else if (ctx.partFamily === 'terminal_contact') {
@@ -1771,22 +1790,20 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     });
   } else if (ctx.partFamily === 'housing_cover') {
     const hasSaltOrCoat = /盐雾|镀层|镀锌|电泳|阳极氧化|钝化|防腐/i.test(allNotesJoined);
-    const hasEnv = /RoHS|REACH|ELV|禁用物质|30512/i.test(allNotesJoined);
-    const hasEnvOrSurface = hasSaltOrCoat || hasEnv;
     pushIssue({
       ruleId: 'R-MAT-02',
-      title: '金属壳体表面防护/盐雾与环保法规（RoHS/禁用物质）承接',
-      dimension: '客户及风险',
+      title: '金属壳体表面防护镀层与盐雾耐蚀规范核查',
+      dimension: '材料与工艺',
       priority: 'P1',
-      standardCode: hasSaltOrCoat ? 'GB/T 10125-2021' : 'GB/T 30512-2014',
-      status: hasEnvOrSurface ? 'PASS' : 'WARNING',
-      actualValue: hasEnvOrSurface
-        ? `已声明表面防腐/镀层:${hasSaltOrCoat ? '有' : '未见'} · RoHS/禁用物质:${hasEnv ? '有' : '未见'}`
-        : '技术要求未见表面防腐/盐雾或禁用物质环保条款',
-      requiredValue: 'GB/T 10125 / GB/T 30512：金属壳体宜明确表面防护镀层/盐雾耐蚀等级及汽车环保禁用物质要求',
-      risk: '缺少防腐与禁用物质条款可能导致车载/工业环境早期锈蚀或主机厂 PPAP 环保合规拒收',
-      suggestion: hasEnvOrSurface ? '无需整改' : '建议根据下游客户协议补充表面防腐镀层/盐雾等级与环保禁用物质条款',
-      evidenceItem: spec.techNotes[spec.techNotes.length - 1] || meta.materialItem
+      standardCode: 'GB/T 10125-2021',
+      status: hasSaltOrCoat ? 'PASS' : 'WARNING',
+      actualValue: hasSaltOrCoat
+        ? '已声明表面防腐镀层/盐雾耐蚀条款（环保禁用物质/RoHS 均质材料合规由 JC-R-SUBSTANCES 独立核查）'
+        : '技术要求未见表面防腐镀层或盐雾试验条款',
+      requiredValue: 'GB/T 10125：金属冲压壳体应明确表面防护镀层膜厚与中性盐雾耐蚀等级（禁用物质合规单独执行 GB/T 30512 均质材料核查）',
+      risk: '缺少防腐镀层或盐雾耐蚀条款会导致车载潮湿环境下早期生锈',
+      suggestion: hasSaltOrCoat ? '无需整改（禁用物质证据请见 JC-R-SUBSTANCES）' : '建议补充表面防腐镀层膜厚及 GB/T 10125 盐雾耐蚀要求',
+      evidenceItem: spec.techNotes.find(n => /盐雾|镀层|10125/i.test(n.value)) || meta.materialItem
     });
   }
 
@@ -1796,7 +1813,9 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     { key: 'env', re: /RoHS|REACH|ELV|禁用物质|GB\/?T\s*30512|无铅/i, tag: '环保禁用物质 (GB/T 30512 / RoHS)', stdCode: 'GB/T 30512-2014' },
     { key: 'coat', re: /镀层厚度|镀锡|镀银|镀镍|镀锌|盐雾/i, tag: '表面镀层/耐蚀要求', stdCode: 'GB/T 10125-2021' },
     { key: 'parting', re: /分型线|注胶口|不允许有.*浇口|综合面/i, tag: '关键安装面分型线/浇口禁区', stdCode: 'GB/T 14486-2008' },
-    { key: 'leak', re: /漏气实验|气密|不能冒泡/i, tag: '浸水气密/漏气试验规范', stdCode: 'GB/T 4208-2017' }
+    { key: 'leak', re: /漏气实验|气密|不能冒泡/i, tag: '浸水气密/漏气试验规范', stdCode: 'GB/T 4208-2017' },
+    { key: 'torque', re: /拧紧扭矩|\d+(?:\.\d+)?\s*N\s*[·.]?\s*m\b/i, tag: '紧固装配扭矩防开裂要求', stdCode: 'GB/T 14486-2008' },
+    { key: 'cpk', re: /CPK\s*[≥>=]\s*\d|抽样检查/i, tag: '特殊特性 CPK / 抽检管控条款', stdCode: 'GB/T 1958-2017' }
   ];
   for (const cp of clausePatterns) {
     const hitItem = (edm.rawDoc?.items || []).find(i => (i.category === '技术要求' || i.category === '其他标注') && cp.re.test(String(i.value || '')));
