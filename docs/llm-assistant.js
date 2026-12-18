@@ -121,8 +121,8 @@ function resolveOpenAIEndpoint(baseUrl) {
   return `${u}/v1/chat/completions`;
 }
 
-// Build Rich Grounded System Prompt from Active Parsed CAD Drawing + EDM + V2 Ontology + Audit Report
-export function buildDrawingSystemPrompt({ data, edm, review, completeness, mateDoc }) {
+// Build Rich Grounded System Prompt from Active Parsed CAD Drawing + EDM + V2 Ontology + Audit Report + 3D STEP/DFM
+export function buildDrawingSystemPrompt({ data, edm, review, completeness, mateDoc, stepData, dfmData, threeSourceReport, recalledPrecedents = [] }) {
   if (!data?.items?.length || !edm || !review) {
     return [
       '你是「图析」CAD 工程图智能审图与 V2 工程本体专家助手。',
@@ -231,6 +231,50 @@ export function buildDrawingSystemPrompt({ data, edm, review, completeness, mate
   }
   if (data.items.length > maxItems) {
     lines.push(`...（其余 ${data.items.length - maxItems} 项已省略）`);
+  }
+
+  if (stepData || dfmData) {
+    lines.push('', '=== 3D STEP 数模与 2D/3D/DFM 三源交叉核查 ===');
+    if (stepData) {
+      const f3 = stepData.features3D || {};
+      const wt = f3.wallThickness;
+      const pullAx = threeSourceReport?.activePullAxis || f3.draft?.defaultPullAxis || 'Z';
+      const dr = f3.draft?.axes?.[pullAx];
+      lines.push(`3D文件: ${stepData.fileName} | 内部PRODUCT: ${stepData.primaryProduct?.id || '空'} | 源CAD: ${stepData.header.originatingSystem || '未知'} | 日期: ${stepData.header.isoDate || '未知'}`);
+      lines.push(`3D包络(L×W×H): ${stepData.bbox.sorted.join(' × ')} ${stepData.lengthUnit} | 实体:${stepData.topology.solidBodies} | 封闭壳:${stepData.topology.closedShells} | 破面:${stepData.topology.openShells} | 总面:${stepData.topology.advancedFaces} | 容差:${stepData.uncertaintyMm ?? '默认'}mm | 3D PMI:${stepData.hasPMI ? '有' : '无'}`);
+      if (f3.internalHoles?.length || f3.externalBosses?.length) {
+        lines.push(`B-Rep 法向分类特征: 内孔 ${f3.internalHoles?.length || 0} 处 (如 ${(f3.internalHoles || []).slice(0, 5).map(h => `⌀${h.diameter}×深${h.lengthMm}mm`).join('、')}) | 外凸台/柱 ${f3.externalBosses?.length || 0} 处 (深孔:${f3.deepHoles?.length || 0} / 细长柱:${f3.slenderBosses?.length || 0})`);
+      } else if (stepData.majorCylinders?.length) {
+        lines.push(`Top 圆柱特征: ${stepData.majorCylinders.slice(0, 8).map(c => `⌀${c.diameter}(${c.count}面)`).join('、')}`);
+      }
+      if (wt?.sampleCount) {
+        lines.push(`3D壁厚估计(${wt.sampleCount}组对置平行面): 最小 ${wt.minMm}mm | 中位 ${wt.nominalMm}mm | P90 ${wt.p90Mm}mm | 最大 ${wt.maxMm}mm | 均匀比 ${wt.uniformityRatio ?? '—'} | 薄壁(<1mm):${wt.thinCount} | 厚壁(>4.5mm):${wt.thickCount}`);
+      }
+      if (dr) {
+        lines.push(`3D拔模与侧向抽芯(${pullAx}轴脱模): 零拔模(<0.5°):${dr.zeroDraftTotal}处 | 偏小拔模(0.5°~1.5°):${dr.lowDraftTotal}处 | 合规斜/锥面:${dr.goodDraftPlanes + dr.draftedCones}处 | 侧孔/滑块:${dr.sideActionHoles.length}处`);
+      }
+      if (stepData.bodyOverlaps?.length) {
+        lines.push(`多实体空间重叠: ${stepData.bodyOverlaps.map(o => `${o.bodyA}∩${o.bodyB}(${o.overlapBoxMm.join('×')}mm)`).join('；')}`);
+      }
+    }
+    if (dfmData) {
+      lines.push(`配套DFM: ${dfmData.fileName} | 模号:${dfmData.moldNo || '未标'} | 材料:${dfmData.materialRaw || '未标'} | 收缩率:${dfmData.shrinkage || '未标'} | 钢材:${dfmData.steelSpec || '未标'} | 标称尺寸:${dfmData.nominalDimsRaw || '未标'} | 日期:${dfmData.date || '未标'} ${dfmData.rev || ''}`);
+      if (dfmData.changeProposals?.length) {
+        lines.push(`DFM结构/公差变更建议(${dfmData.changeProposals.length}项): ${dfmData.changeProposals.slice(0, 6).join('；')}`);
+      }
+    }
+    if (threeSourceReport?.checks?.length) {
+      for (const c of threeSourceReport.checks) {
+        lines.push(`  [${c.status}] ${c.ruleId} ${c.title}: ${c.detail}`);
+      }
+    }
+  }
+
+  if (recalledPrecedents?.length) {
+    lines.push('', '=== 情景记忆 · 相似历史审图判例召回（仅供参考，不覆盖当前确定性规则） ===');
+    for (const p of recalledPrecedents.slice(0, 4)) {
+      lines.push(`- [${p.case_id} · 匹配度${p.matchScore}% · ${p.reuse_level}] ${p.title}｜历史裁定:${p.decision}｜处置:${p.resolution}${p.ecn_ref ? ` (ECN:${p.ecn_ref})` : ''}`);
+    }
   }
 
   return lines.filter(Boolean).join('\n');

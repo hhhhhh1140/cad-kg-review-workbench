@@ -1,0 +1,60 @@
+{
+  "proposal_id": "OCP-20261218-002",
+  "title": "新增受控材料别名「PBT-GF30」→ JC-MAT-PBT-GF30",
+  "status": "SANDBOX_PASSED",
+  "target_level": "L3",
+  "target_module": "memory/semantic_aliases.json",
+  "change_type": "add_material_alias",
+  "created_at": "2026-12-18T11:11:27+08:00",
+  "source_event_ids": [
+    "FB-SEED-002"
+  ],
+  "evidence_refs": [
+    "MJ082677_DFM-V01.pptx"
+  ],
+  "iof_alignment": {
+    "class_id": "MaterialGrade",
+    "iof_uri": "iof-core:RawMaterial",
+    "bfo_uri": "bfo:BFO_0000030"
+  },
+  "rationale": "图纸/DFM 中出现变体写法「PBT-GF30」，建议映射至受控材料节点 JC-MAT-PBT-GF30 以消除异构厂标失配。",
+  "changes": {
+    "raw": "PBT-GF30",
+    "canonical_id": "JC-MAT-PBT-GF30",
+    "canonical_label": "PBT+GF30% (玻纤增强PBT)",
+    "reuse_level": "L3"
+  },
+  "sandbox_report": {
+    "tested_at": "2026-12-18T11:14:55+08:00",
+    "passed": true,
+    "gates": [
+      {
+        "gate": "Gate 0 · 沙箱补丁应用",
+        "status": "PASS",
+        "detail": "写入 semantic_aliases.json (PBT-GF30 -> JC-MAT-PBT-GF30)"
+      },
+      {
+        "gate": "Gate 1 · L1–L4 / IOF / QUDT / TTL 严格校验",
+        "status": "PASS",
+        "detail": "PASS VALIDATION V2.1 (L1-L4 + IOF + QUDT) | 40 classes | 46 rels | 265 entities (8 QUDT-bound) | 382 edges | 0 orphans | TTL OK"
+      },
+      {
+        "gate": "Gate 2 · Track B 规则与工程计算盲测",
+        "status": "PASS",
+        "detail": "Track B 汇总: 18/18 通过 (100.0%)"
+      },
+      {
+        "gate": "Gate 3 · 图谱规模与零回归影响分析",
+        "status": "PASS",
+        "detail": "类 +0 | 关系 +0 | 实体 +0 | 三元组 +0（0 孤立节点，0 回归）"
+      }
+    ],
+    "impact_diff": {
+      "classes_delta": 0,
+      "relations_delta": 0,
+      "entities_delta": 0,
+      "edges_delta": 0
+    }
+  },
+  "approval_record": null
+}

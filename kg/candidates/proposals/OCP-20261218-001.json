@@ -1,0 +1,93 @@
+{
+  "proposal_id": "OCP-20261218-001",
+  "title": "新增受控材料牌号 AL 6061-T6 (铝合金)",
+  "status": "SANDBOX_PASSED",
+  "target_level": "L3",
+  "target_module": "l3_industry_motor_mold.json",
+  "change_type": "add_material_grade",
+  "created_at": "2026-12-18T11:11:27+08:00",
+  "source_event_ids": [
+    "FB-SEED-001"
+  ],
+  "evidence_refs": [
+    "flange-housing.pdf#titleblock"
+  ],
+  "iof_alignment": {
+    "class_id": "MaterialGrade",
+    "iof_uri": "iof-core:RawMaterial",
+    "bfo_uri": "bfo:BFO_0000030"
+  },
+  "rationale": "法兰轴承座实图材料 AL 6061-T6 尚未录入受控 MaterialGrade 本体库",
+  "changes": {
+    "entity": {
+      "id": "HZ-MAT-AL-6061-T6",
+      "class_id": "MaterialGrade",
+      "reuse_level": "L3",
+      "label": "AL 6061-T6 (铝合金)",
+      "aliases": [
+        "AL 6061-T6",
+        "AL 6061T6",
+        "AL6061-T6"
+      ],
+      "origin": "confirmed",
+      "attributes": {
+        "family": "铝合金",
+        "source_drawing": "flange-housing.pdf"
+      },
+      "evidence_refs": []
+    },
+    "spec_entity": {
+      "id": "HZ-SPEC-AL-6061-T6",
+      "class_id": "MaterialSpecification",
+      "reuse_level": "L3",
+      "label": "通用材料规范 · AL 6061-T6",
+      "aliases": [],
+      "origin": "confirmed",
+      "attributes": {
+        "material_family": "铝合金"
+      },
+      "evidence_refs": []
+    },
+    "edge": {
+      "subject_id": "HZ-SPEC-AL-6061-T6",
+      "predicate_id": "specifiesGrade",
+      "object_id": "HZ-MAT-AL-6061-T6",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "note": "本体自迭代审批纳管材料牌号 AL 6061-T6"
+    }
+  },
+  "sandbox_report": {
+    "tested_at": "2026-12-18T11:11:27+08:00",
+    "passed": true,
+    "gates": [
+      {
+        "gate": "Gate 0 · 沙箱补丁应用",
+        "status": "PASS",
+        "detail": "写入 l3_industry_motor_mold.json seed_entities (HZ-MAT-AL-6061-T6)"
+      },
+      {
+        "gate": "Gate 1 · L1–L4 / IOF / QUDT / TTL 严格校验",
+        "status": "PASS",
+        "detail": "PASS VALIDATION V2.1 (L1-L4 + IOF + QUDT) | 40 classes | 46 rels | 267 entities (8 QUDT-bound) | 383 edges | 0 orphans | TTL OK"
+      },
+      {
+        "gate": "Gate 2 · Track B 规则与工程计算盲测",
+        "status": "PASS",
+        "detail": "Track B 汇总: 16/16 通过 (100.0%)"
+      },
+      {
+        "gate": "Gate 3 · 图谱规模与零回归影响分析",
+        "status": "PASS",
+        "detail": "类 +0 | 关系 +0 | 实体 +2 | 三元组 +1（0 孤立节点，0 回归）"
+      }
+    ],
+    "impact_diff": {
+      "classes_delta": 0,
+      "relations_delta": 0,
+      "entities_delta": 2,
+      "edges_delta": 1
+    }
+  },
+  "approval_record": null
+}

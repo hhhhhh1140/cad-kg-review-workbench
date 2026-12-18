@@ -1,0 +1,71 @@
+{
+  "schema_version": "memory_episodic_v1.0",
+  "iof_alignment": "iof-maint:FailureEvent",
+  "updated_at": "2026-12-18T10:55:00+08:00",
+  "cases": [
+    {
+      "case_id": "EP-2026-001",
+      "title": "驱动电机轴轴承安装面 Ra 3.2 → Ra 0.8 整改闭环（同时引发跨图轴径失配）",
+      "part_family": "motor_shaft",
+      "material": "40Cr",
+      "rule_ids": ["R-FUNC-01", "R-FIT-01"],
+      "keywords": ["轴承安装面", "BearingSeat", "Ra 3.2", "Ra 0.8", "h6", "H7", "电机轴"],
+      "decision": "CONFIRMED_DEFECT",
+      "resolution": "将轴承位表面粗糙度由 Ra 3.2 磨削加严至 Ra 0.8；复审时同步检出轴径改 ⌀13 h6 但配合孔仍为 ⌀12 H7，已联动修订端盖配合孔",
+      "ecn_ref": "DEMO-ECN-2026-01",
+      "reuse_level": "L3",
+      "status": "ACTIVE",
+      "valid_until": null,
+      "created_at": "2026-11-28T14:20:00+08:00",
+      "source_drawing": "motor-shaft-v1.pdf"
+    },
+    {
+      "case_id": "EP-2026-002",
+      "title": "摇窗电机 O 形密封圈材料禁忌与预拉伸率核验（严禁 EPDM）",
+      "part_family": "elastomer_seal",
+      "material": "NBR",
+      "rule_ids": ["JC-R-SEAL-NBR", "JC-R-GREASE-RUBBER", "JC-R-SEAL-FIT"],
+      "keywords": ["O形圈", "密封圈", "NBR", "EPDM", "油脂", "预拉伸", "斜齿轮"],
+      "decision": "CONFIRMED_DEFECT",
+      "resolution": "油脂接触橡胶件严禁替换 EPDM（遇油溶胀卡死），V28/578 系列强制采用 NBR 且预拉伸率受控于 0%~6%/8% 窗口",
+      "ecn_ref": "ECN-260702002",
+      "reuse_level": "L4",
+      "status": "ACTIVE",
+      "valid_until": null,
+      "created_at": "2026-11-30T10:15:00+08:00",
+      "source_drawing": "DW206105"
+    },
+    {
+      "case_id": "EP-2026-003",
+      "title": "PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核",
+      "part_family": "plastic_housing",
+      "material": "PBT+GF30%",
+      "rule_ids": ["R-3D-04", "R-3D-08", "R-3D-09", "R-3D-10"],
+      "keywords": ["齿轮盒", "PBT+GF30", "中心柱", "拔模", "侧孔", "滑块", "壁厚", "缩痕"],
+      "decision": "CONFIRMED_DEFECT",
+      "resolution": "多实体中心柱（H/D≈5.05）须确认嵌件注塑工艺或一体式布尔合并；玻纤料立壁拔模角建议 ≥1.5°，Z 轴侧孔配置滑块抽芯并掏胶控制厚壁缩痕",
+      "ecn_ref": "DFM-MJ082677-V01",
+      "reuse_level": "L3",
+      "status": "ACTIVE",
+      "valid_until": null,
+      "created_at": "2026-12-16T11:30:00+08:00",
+      "source_drawing": "7991258AA-KUSTER霍尔齿轮盒.stp"
+    },
+    {
+      "case_id": "EP-2026-004",
+      "title": "金属冲压大壳单件水检 ≠ 整机 IP 型式试验（避免混淆放行）",
+      "part_family": "housing_cover",
+      "material": "BDJ3+ZM",
+      "rule_ids": ["JC-R-GEARBOX-MATERIAL", "JC-R-HOUSING-LEAK", "JC-R-IP"],
+      "keywords": ["大壳", "BDJ3+ZM", "浸水", "漏气", "IP", "镀锌铝镁", "法兰轴承座"],
+      "decision": "APPROVED_BOUNDARY",
+      "resolution": "金属大壳不适用塑料齿轮盒 PBT+GF30% 规则（NOT_APPLICABLE）；单件治具浸水冒泡检验不可直接替代 GB/T 4208 整机装配态 IP 报告",
+      "ecn_ref": "DW303101-Rev1.7",
+      "reuse_level": "L4",
+      "status": "ACTIVE",
+      "valid_until": null,
+      "created_at": "2026-11-30T15:00:00+08:00",
+      "source_drawing": "DW303101"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": "memory_semantic_aliases_v1.0",
+  "updated_at": "2026-12-18T10:55:00+08:00",
+  "material_aliases": [
+    { "raw": "PBT GF30", "canonical_id": "JC-MAT-PBT-GF30", "canonical_label": "PBT+GF30% (玻纤增强PBT)", "reuse_level": "L3", "confidence": "CONFIRMED" },
+    { "raw": "PBT+30%GF", "canonical_id": "JC-MAT-PBT-GF30", "canonical_label": "PBT+GF30% (玻纤增强PBT)", "reuse_level": "L3", "confidence": "CONFIRMED" },
+    { "raw": "丁晴橡胶", "canonical_id": "JC-MAT-NBR", "canonical_label": "NBR (丁腈橡胶)", "reuse_level": "L3", "confidence": "CONFIRMED" }
+  ],
+  "qudt_unit_aliases": [
+    { "raw": "um", "qudt_curie": "unit:MicroM", "reuse_level": "L1", "confidence": "CONFIRMED" },
+    { "raw": "MM", "qudt_curie": "unit:MilliM", "reuse_level": "L1", "confidence": "CONFIRMED" }
+  ],
+  "title_field_aliases": [
+    { "raw": "品名", "canonical_label": "零件名称", "reuse_level": "L2", "confidence": "CONFIRMED" },
+    { "raw": "图样代号", "canonical_label": "图纸编号", "reuse_level": "L2", "confidence": "CONFIRMED" }
+  ],
+  "functional_role_bindings": [
+    { "drawing_no": "MS108-V1", "feature_hint": "⌀12 h6", "role": "BearingSeat", "actor": "默认演示基线", "reuse_level": "L4" }
+  ]
+}
