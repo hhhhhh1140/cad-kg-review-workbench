@@ -1,0 +1,25 @@
+{
+  "schema_version": "demo_config_v1.0",
+  "active_preset": "client_showcase",
+  "brand_title": "图析 · Engineering Agent",
+  "brand_subtitle": "2D / 3D 智能审图 · IOF/QUDT 工程本体 · 研发设计评审工作台",
+  "hero_title": "2D / 3D CAD 智能评审 · 工业本体图谱与 AI 工程助手",
+  "hero_desc": "上传 2D 工程图或 3D STEP 数模，自动完成国标/企标规范审核、3D B-Rep 拔模壁厚 DFM 分析、IOF/QUDT 工程知识图谱多跳推理与历史判例召回。",
+  "visible_tabs": {
+    "report": true,
+    "kggraph": true,
+    "ontology": true,
+    "step3d": true,
+    "memory": false,
+    "tools": false,
+    "completeness": false,
+    "edm": false,
+    "rules": false
+  },
+  "hide_demo_hint_banner": true,
+  "clean_topbar": true,
+  "hide_raw_memory_logs": true,
+  "hide_ambiguous_unknowns_in_client_mode": false,
+  "hide_settings_button_in_kiosk": false,
+  "updated_at": "2026-12-18T12:00:00+08:00"
+}

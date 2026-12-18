@@ -1,17 +1,27 @@
-import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261202a';
+import {openPDF,renderPage,imageOf,extract,recognizeRegionCrop} from './recognition.js?v=20261216a';
 import {
   STANDARDS_INDEX, REVIEW_STATES, FUNCTIONAL_ROLES,
-  buildEDM, runDesignReview, evaluateShaftHoleFit, runVersionDiffReview, exportReviewMarkdown,
+  buildEDM, runDesignReview, evaluateShaftHoleFit, evaluateToleranceStackup, runVersionDiffReview, exportReviewMarkdown,
   formatDimLimitDesc, computeCompletenessReport, fmtMm, fmtSignedMm
-} from './review-engine.js?v=20261202a';
-import { createKGExplorer } from './kg-explorer.js?v=20261202a';
+} from './review-engine.js?v=20261216a';
+import { exportSubgraphAsJsonLd, exportSubgraphAsTurtle } from './ontology-kg.js?v=20261216a';
+import { createKGExplorer } from './kg-explorer.js?v=20261216a';
 import {
   LLM_PROVIDER_PRESETS, loadLLMConfig, saveLLMConfig, clearLLMConfig, isLLMConfigured,
   buildDrawingSystemPrompt, captureDrawingImagesForVLM, callLLMChat,
   runVlmFallbackExtraction, recognizeRegionWithVLM, renderChatMarkdown,
   assessSemanticMatchHealth, loadLearnedAliasProfiles, saveLearnedAliasRule,
   clearLearnedAliasProfiles, applyLearnedAliases, runSemanticNormalizationWithLLM
-} from './llm-assistant.js?v=20261202a';
+} from './llm-assistant.js?v=20261216a';
+import {
+  parseStepModel, stepDataToWorkbenchItems, parseDfmPresentation,
+  runThreeSourceCrossCheck, compareStepModels, createStepWireframeViewer
+} from './step-analyzer.js?v=20261218a';
+import {
+  detectOntologyGaps, recallEpisodicPrecedents, fetchMemoryStatus,
+  submitFeedbackEvent, requestMemoryDecay, requestPropose,
+  requestSandbox, requestApprove, requestReject, buildFeedbackJsonlText
+} from './memory-engine.js?v=20261218a';
 
 const $=id=>document.getElementById(id);
 const patterns={
@@ -59,6 +69,45 @@ let preflight=null,currentEDM=null,currentReview=null,currentCompleteness=null,c
 let roleOverrides={},ruleExceptions={},relationConfirmations={},manualDecisions={};
 let rightMode='review',reviewFilter='issues',selectedReviewId=null,showCoverage=true;
 let mateDoc=null,diffOtherDoc=null,fitPool={shafts:[],holes:[]};
+let activeStepData=null,activeStepCompareData=null,activeDfmData=null,currentThreeSource=null,stepViewerInstance=null;
+let activeStepPullAxis=null,activeStepColorMode='cad';
+let memoryState=null,currentDetectedGaps=[],currentRecalledPrecedents=[];
+const DEMO_CFG_KEY='tuxi_demo_config_v1';
+const DEMO_PRESETS={
+  client_showcase:{
+    active_preset:'client_showcase',
+    brand_title:'图析 · Engineering Agent',
+    brand_subtitle:'2D / 3D 智能审图 · IOF/QUDT 工程本体 · 研发设计评审工作台',
+    hero_title:'2D / 3D CAD 智能评审 · 工业本体图谱与 AI 工程助手',
+    hero_desc:'上传 2D 工程图或 3D STEP 数模，自动完成国标/企标规范审核、3D B-Rep 拔模壁厚 DFM 分析、IOF/QUDT 工程知识图谱多跳推理与历史判例召回。',
+    visible_tabs:{report:true,kggraph:true,ontology:true,step3d:true,memory:false,tools:false,completeness:false,edm:false,rules:false},
+    hide_demo_hint_banner:true,clean_topbar:true,hide_raw_memory_logs:true,hide_ambiguous_unknowns_in_client_mode:false,hide_settings_button_in_kiosk:false
+  },
+  memory_showcase:{
+    active_preset:'memory_showcase',
+    brand_title:'图析 · Engineering Agent',
+    brand_subtitle:'2D / 3D 智能审图 · IOF/QUDT 工程本体 · 记忆与自迭代闭环',
+    hero_title:'2D / 3D CAD 智能评审 · 工业本体图谱与受控自迭代平台',
+    hero_desc:'融合 2D/3D 智能审图、IOF/QUDT 模块化本体、情景记忆判例召回与三道沙箱门禁受控演进，实现越用越准且 100% 可审计的工业工程智能体。',
+    visible_tabs:{report:true,kggraph:true,ontology:true,step3d:true,memory:true,tools:false,completeness:false,edm:false,rules:false},
+    hide_demo_hint_banner:true,clean_topbar:true,hide_raw_memory_logs:true,hide_ambiguous_unknowns_in_client_mode:false,hide_settings_button_in_kiosk:false
+  },
+  engineer_full:{
+    active_preset:'engineer_full',
+    brand_title:'图析',
+    brand_subtitle:'CAD 工程图智能解析 · V2.1 知识图谱与大模型审图工作台（完整研发模式）',
+    hero_title:'上传 CAD 图纸 · 自动解析审核 · 知识图谱联动与 AI 问答',
+    hero_desc:'支持拖入 2D 工程图 PDF / 扫描件 / 3D STEP / 模具 DFM，完整展示提取完整度、EDM 明细、1D 尺寸链、规则全集、记忆反馈日志与四级模糊兜底救援。',
+    visible_tabs:{report:true,kggraph:true,ontology:true,step3d:true,memory:true,tools:true,completeness:true,edm:true,rules:true},
+    hide_demo_hint_banner:false,clean_topbar:false,hide_raw_memory_logs:false,hide_ambiguous_unknowns_in_client_mode:false,hide_settings_button_in_kiosk:false
+  }
+};
+let demoConfig=structuredClone(DEMO_PRESETS.client_showcase);
+let stackupLinks=[
+  {label:'壳体内腔总宽 (增环)',sign:1,nominalMm:30.0,upperDevMm:0.15,lowerDevMm:-0.15,tolSource:'GB/T 1804-m'},
+  {label:'转子叠片厚度 (减环)',sign:-1,nominalMm:24.0,upperDevMm:0.10,lowerDevMm:-0.10,tolSource:'显式公差'},
+  {label:'波形垫圈压缩厚 (减环)',sign:-1,nominalMm:5.75,upperDevMm:0.08,lowerDevMm:-0.05,tolSource:'显式公差'}
+];
 let kgExplorer=null,llmConfig=loadLLMConfig(),chatHistories=new Map(),chatAbortCtrl=null;
 let enhancedPaperView=false,autoRoiOcrPending=false;
 
@@ -93,7 +142,7 @@ function isPresetKey(k){return Object.values(SAMPLES).some(s=>s.key===k);}
 function syncPresetState(docKey){
   const entry=Object.entries(SAMPLES).find(([,v])=>v.key===docKey);
   const dl=$('samplePdfLink');if(dl){if(entry){dl.href=entry[1].pdf;dl.hidden=false;}else dl.hidden=true;}
-  const hint=$('demoHintBar');if(hint)hint.hidden=!entry;
+  const hint=$('demoHintBar');if(hint)hint.hidden=!entry||Boolean(demoConfig?.hide_demo_hint_banner);
   if($('samplePicker'))$('samplePicker').value=entry?entry[0]:'';
 }
 
@@ -138,10 +187,12 @@ function activateReportTab(tab,scroll=false){
     x.classList.toggle('active',on);
     x.setAttribute('aria-selected',String(on));
   });
-  for(const t of ['report','kggraph','ontology','completeness','edm','tools','rules']){
+  for(const t of ['report','kggraph','ontology','completeness','edm','step3d','memory','tools','rules']){
     const el=$('tab-'+t);if(el)el.hidden=t!==tab;
   }
   if(tab==='kggraph')setTimeout(()=>kgExplorer?.resizeAndFit(),80);
+  if(tab==='step3d')setTimeout(()=>mountStep3dViewerIfNeeded(),40);
+  if(tab==='memory')refreshMemoryStatus();
   if(scroll)$('reportSection')?.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -323,6 +374,8 @@ function recomputeReviewAndEDM(){
   renderOntologyPanel();
   renderCompletenessPanel();
   renderEDMPanel();
+  renderStep3dPanel();
+  renderMemoryPanel();
   populateFitSelectors();
   renderDiffPanel();
   kgExplorer?.updateFromEDM(data.items.length?currentEDM:null);
@@ -616,11 +669,14 @@ function renderReviewPane(){
     `<div class="rsumcell unk"><small>待确认</small><b>${c.UNKNOWN||0}</b></div>`+
     `<div class="rsumcell cov"><small>覆盖率</small><b>${currentReview.autoCoveragePct}%</b></div>`;
 
-  const all=currentReview.results;
+  const hideUnk=Boolean(demoConfig?.hide_ambiguous_unknowns_in_client_mode);
+  const all=hideUnk?currentReview.results.filter(r=>r.status!=='UNKNOWN'):currentReview.results;
   const issuesCnt=all.filter(r=>r.status==='FAIL'||r.status==='WARNING').length;
   const unkCnt=all.filter(r=>r.status==='UNKNOWN').length;
   const passCnt=all.filter(r=>r.status==='PASS'||r.status==='APPROVED_EXCEPTION').length;
   $('rfAll').textContent=all.length;$('rfIssues').textContent=issuesCnt;$('rfUnknown').textContent=unkCnt;$('rfPass').textContent=passCnt;
+  const unkTabBtn=document.querySelector('[data-rfilter="unknown"]');if(unkTabBtn)unkTabBtn.hidden=hideUnk;
+  if(hideUnk&&reviewFilter==='unknown')reviewFilter='issues';
   document.querySelectorAll('[data-rfilter]').forEach(b=>b.classList.toggle('active',b.dataset.rfilter===reviewFilter));
 
   if(!data.items.length){
@@ -831,7 +887,7 @@ function renderDetailedReport(){
   if(warns.length){
     chunks.push(`<div class="repsec"><h3 class="repsec-title"><span class="secnum warn">WARNING · ${warns.length} 项</span>二、风险预警与制图/工艺提示</h3>${warns.map(renderIssueBox).join('')}</div>`);
   }
-  if(unks.length){
+  if(unks.length&&!demoConfig?.hide_ambiguous_unknowns_in_client_mode){
     chunks.push(`<div class="repsec"><h3 class="repsec-title"><span class="secnum unk">UNKNOWN · ${unks.length} 项</span>三、信息不足与待工程师确认项（UNKNOWN 不等同于通过）</h3>${unks.map(renderIssueBox).join('')}</div>`);
   }
   if(excs.length){
@@ -883,7 +939,13 @@ function handleAuditActions(e){
     if(ik&&(st==='PASS'||st==='FAIL')){
       manualDecisions[ik]={status:st,decidedAt:new Date().toISOString()};
       recomputeReviewAndEDM();persist();
-      toast(st==='PASS'?'已人工判定该项为「通过 (PASS)」':'已人工判定该项为「不通过 (FAIL)」');
+      const [rid]=ik.split('::');
+      captureFeedbackEvent({
+        event_type:'manual_decision',
+        category:'B_REGRESSION',
+        payload:{rule_id:rid,issue_key:ik,decision:st,material:currentEDM?.L2_Specifications?.metadata?.material||'',note:`工作台人工判定 ${st}`}
+      });
+      toast(st==='PASS'?'已人工判定该项为「通过 (PASS)」并沉淀至本地记忆':'已人工判定该项为「不通过 (FAIL)」并沉淀至本地记忆');
     }
     return;
   }
@@ -902,7 +964,16 @@ function handleAuditActions(e){
   if(excBtn){
     const rid=excBtn.dataset.approveExc;
     const note=prompt(`请输入规则 ${rid} 的偏离批准单号或专家签审说明：`,'ECN-2026-偏离放行');
-    if(note&&note.trim()){ruleExceptions[rid]=note.trim();recomputeReviewAndEDM();persist();toast(`已登记 ${rid} 偏离放行`);}
+    if(note&&note.trim()){
+      ruleExceptions[rid]=note.trim();recomputeReviewAndEDM();persist();
+      captureFeedbackEvent({
+        event_type:'rule_exception',
+        category:'D_PROJECT_EXCEPTION',
+        valid_until:new Date(Date.now()+90*86400000).toISOString().slice(0,10),
+        payload:{rule_id:rid,reason:note.trim(),material:currentEDM?.L2_Specifications?.metadata?.material||'',ecn_ref:note.trim()}
+      });
+      toast(`已登记 ${rid} 偏离放行（含 90 天衰减有效期）并写入本地记忆`);
+    }
     return;
   }
   const askBtn=e.target.closest('[data-ask-rev]');
@@ -925,7 +996,12 @@ $('reportDetailBody').onchange=e=>{
   const sel=e.target.closest('[data-role-item]');if(!sel)return;
   roleOverrides[sel.dataset.roleItem]=sel.value;
   recomputeReviewAndEDM();persist();
-  toast('已更新表面功能角色并自动重新判定审核结论');
+  captureFeedbackEvent({
+    event_type:'role_override',
+    category:'A_ALIAS',
+    payload:{drawing_no:currentEDM?.L2_Specifications?.metadata?.drawingNo||data.name,feature_hint:sel.dataset.roleItem,role:sel.value}
+  });
+  toast('已更新表面功能角色并缓存至 L4 语义映射记忆');
 };
 
 // --- Tab 1.5: V2 Engineering Ontology Multi-Hop Intelligence & Subgraph ---
@@ -1069,7 +1145,24 @@ function renderOntologyPanel(){
     </tr>`;
   }).join('');
 
+  const clsDef=id.ontologyClass||{id:'Part',reuse_level:'L1',iof_uri:'iof-core:MaterialArtifact',bfo_uri:'bfo:BFO_0000030'};
+  const rc=sg.reuseCounts||{L1:0,L2:0,L3:0,L4:0};
+  const iofStrip=`<div class="stdstrip" style="margin:0 0 12px">
+    <div class="stdstrip-head">
+      <strong>🏛️ 工业本体标准对齐（L1–L4 模块化 · BFO 2020 + IOF Core + QUDT v2.1 + PROV-O）</strong>
+      <span>当前类：<code>${esc(clsDef.id)}</code> → <code>${esc(clsDef.iof_uri||'iof-core:MaterialArtifact')}</code> (${esc(clsDef.bfo_uri||'bfo:BFO_0000030')})</span>
+    </div>
+    <div class="stdstrip-chips">
+      <span class="stdchip st-drawing_standard"><b>L1 工业基础</b><small>${rc.L1||0} 节点 (IOF/BFO/QUDT)</small></span>
+      <span class="stdchip st-drawing_clause"><b>L2 专业工程</b><small>${rc.L2||0} 节点 (机械/公差/FMEA)</small></span>
+      <span class="stdchip"><b>L3 行业本体</b><small>${rc.L3||0} 节点 (电机/注塑)</small></span>
+      <span class="stdchip st-enterprise_standard"><b>L4 企业应用</b><small>${rc.L4||0} 节点 (租户规则)</small></span>
+      <span class="stdchip st-drawing_clause"><b>QUDT 规范物理量</b><small>${sg.qudtBoundCount||0} 项已绑定 SI 换算与量纲</small></span>
+    </div>
+  </div>`;
+
   el.innerHTML=`
+    ${iofStrip}
     <article class="ontcard">
       <h3>
         <span>1. 本体身份对齐与多跳总成装配关系链 (<code>Project → Family → BOM → Part → Grade</code>)</span>
@@ -1110,8 +1203,11 @@ function renderOntologyPanel(){
 
     <article class="ontcard">
       <h3>
-        <span>6. 当前图纸动态实例化的 V2 本体增量图谱三元组 (<code>${sg.nodeCount} 实体 · ${sg.edgeCount} 语义关系</code>)</span>
-        <button type="button" class="ontjump" data-open-kggraph="1">🕸️ 打开交互式知识图谱画布 →</button>
+        <span>6. 当前图纸动态实例化的 V2.1 本体增量图谱三元组 (<code>${sg.nodeCount} 实体 · ${sg.edgeCount} 语义关系 · ${sg.qudtBoundCount||0} QUDT量值</code>)</span>
+        <span style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="ontjump" data-export-ttl="1">📄 导出 OWL/RDF (.ttl)</button>
+          <button type="button" class="ontjump" data-open-kggraph="1">🕸️ 打开交互式知识图谱画布 →</button>
+        </span>
       </h3>
       <div class="featlist" style="max-height:360px"><table class="feattable">
         <thead><tr><th>头实体 (Subject)</th><th>本体关系谓词 (Predicate)</th><th>尾实体 (Object)</th><th>验证状态</th><th>推导/溯源说明</th></tr></thead>
@@ -1120,6 +1216,15 @@ function renderOntologyPanel(){
     </article>`;
 }
 $('ontologyPanel')?.addEventListener('click',e=>{
+  if(e.target.closest('[data-export-ttl]')){
+    if(!currentEDM?.L6_Ontology)return;
+    const ttl=exportSubgraphAsTurtle(currentEDM.L6_Ontology,currentEDM);
+    const url=URL.createObjectURL(new Blob([ttl],{type:'text/turtle;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download=data.name.replace(/\.[^.]+$/,'')+'-IOF-QUDT本体子图.ttl';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast('已导出标准 W3C OWL 2 / RDF Turtle (.ttl) 本体子图（支持 Protégé / GraphDB 导入）');
+    return;
+  }
   if(e.target.closest('[data-open-kggraph]')){activateReportTab('kggraph',false);return;}
   const kgRow=e.target.closest('[data-kg-focus]');
   if(kgRow?.dataset.kgFocus){activateReportTab('kggraph',false);kgExplorer?.focusEntity(kgRow.dataset.kgFocus);return;}
@@ -1289,6 +1394,77 @@ $('diffDemoBtn').onclick=async()=>{
   renderDiffPanel([v1,v2,bore]);
 };
 
+// --- 1D Tolerance Stackup Calculator (Worst-Case + RSS 3σ) ---
+function recalcStackupUI(){
+  const box=$('stackResultBox');if(!box)return;
+  const minA=parseFloat($('stackMinInput')?.value)||0;
+  const maxA=parseFloat($('stackMaxInput')?.value)||0.5;
+  const res=evaluateToleranceStackup(stackupLinks,{minAllowedMm:minA,maxAllowedMm:maxA});
+  if(res.status==='UNKNOWN'){box.innerHTML=`<div class="blank" style="padding:12px">${esc(res.message)}</div>`;return;}
+  const contribs=res.links.map(l=>`<span class="stack-pill ${res.topDriver&&l.label===res.topDriver.label?'top':''}">${l.sign>0?'+':'−'} ${esc(l.label)} · RSS方差 ${l.rssContribPct}%</span>`).join('');
+  box.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span class="stpill ${res.status}">${res.status}</span><b>${res.linkCount} 环 1D 封闭尺寸链</b></div>
+    <div class="fitkpis">
+      <div><small>封闭环名义值</small><b>${fmtMm(res.nominalMm)} mm</b></div>
+      <div><small>极值法 [Min ~ Max]</small><b>${fmtMm(res.wcMinMm)} ~ ${fmtMm(res.wcMaxMm)} mm</b></div>
+      <div><small>统计法 RSS (3σ)</small><b>${fmtMm(res.rssMinMm)} ~ ${fmtMm(res.rssMaxMm)} mm</b></div>
+      <div><small>极值 / RSS 半带宽</small><b>±${fmtMm(res.wcHalfTolMm)} / ±${fmtMm(res.rssHalfTolMm)} mm</b></div>
+    </div>
+    <div style="font-size:12.5px;margin-top:6px">${esc(res.conclusion)}</div>
+    <div class="stack-contrib">${contribs}</div>`;
+}
+function renderStackupRows(){
+  const host=$('stackRows');if(!host)return;
+  host.innerHTML=stackupLinks.map((l,i)=>`<div class="stack-row" data-si="${i}">
+    <select data-sf="sign"><option value="1" ${l.sign>0?'selected':''}>+ 增</option><option value="-1" ${l.sign<0?'selected':''}>− 减</option></select>
+    <input type="text" data-sf="label" value="${esc(l.label)}">
+    <input type="number" step="0.01" data-sf="nominalMm" value="${l.nominalMm}">
+    <input type="number" step="0.001" data-sf="upperDevMm" value="${l.upperDevMm}">
+    <input type="number" step="0.001" data-sf="lowerDevMm" value="${l.lowerDevMm}">
+    <button type="button" class="stack-del" data-sdel="${i}" title="移除该环">×</button>
+  </div>`).join('');
+  host.querySelectorAll('[data-sf]').forEach(el=>el.addEventListener('input',e=>{
+    const idx=+e.target.closest('.stack-row').dataset.si,f=e.target.dataset.sf;
+    if(f==='label')stackupLinks[idx].label=e.target.value;
+    else stackupLinks[idx][f]=parseFloat(e.target.value)||0;
+    recalcStackupUI();
+  }));
+  host.querySelectorAll('[data-sdel]').forEach(btn=>btn.addEventListener('click',()=>{
+    stackupLinks.splice(+btn.dataset.sdel,1);renderStackupRows();recalcStackupUI();
+  }));
+  recalcStackupUI();
+}
+$('stackMinInput')?.addEventListener('input',recalcStackupUI);
+$('stackMaxInput')?.addEventListener('input',recalcStackupUI);
+$('stackAddRowBtn')?.addEventListener('click',()=>{
+  stackupLinks.push({label:`新增环 ${stackupLinks.length+1}`,sign:1,nominalMm:10,upperDevMm:0.05,lowerDevMm:-0.05,tolSource:'手工输入'});
+  renderStackupRows();
+});
+$('stackDemoBtn')?.addEventListener('click',()=>{
+  stackupLinks=[
+    {label:'壳体内腔总宽 (增环)',sign:1,nominalMm:30.0,upperDevMm:0.15,lowerDevMm:-0.15,tolSource:'GB/T 1804-m'},
+    {label:'转子叠片厚度 (减环)',sign:-1,nominalMm:24.0,upperDevMm:0.10,lowerDevMm:-0.10,tolSource:'显式公差'},
+    {label:'波形垫圈压缩厚 (减环)',sign:-1,nominalMm:5.75,upperDevMm:0.08,lowerDevMm:-0.05,tolSource:'显式公差'}
+  ];
+  if($('stackMinInput'))$('stackMinInput').value='0.05';
+  if($('stackMaxInput'))$('stackMaxInput').value='0.50';
+  renderStackupRows();
+});
+$('stackLoadCurrentBtn')?.addEventListener('click',()=>{
+  const dims=(currentEDM?.L2_Specifications?.dimensions||[]).filter(d=>!d.isAngular&&d.prefix!=='R'&&d.prefix!=='M'&&d.tolType!=='reference'&&d.effectiveMinLimit!=null);
+  if(dims.length<2){toast('当前图纸可叠加的带公差线性尺寸不足 2 项');return;}
+  stackupLinks=dims.slice(0,5).map((d,idx)=>({
+    label:`${d.label||d.raw} (${d.tolSource||'显式'})`,
+    sign:idx===0?1:-1,
+    nominalMm:d.nominal,
+    upperDevMm:d.effectiveUpperDev??0,
+    lowerDevMm:d.effectiveLowerDev??0,
+    tolSource:d.tolSource||'显式公差'
+  }));
+  renderStackupRows();
+  toast(`已从当前图纸载入 ${stackupLinks.length} 个带公差尺寸环（含自动继承未注公差）`);
+});
+renderStackupRows();
+
 // --- Tab 4: Rule Catalog ---
 function renderRuleCatalog(){
   const el=$('ruleCatalogPanel');if(!el)return;
@@ -1301,16 +1477,19 @@ function renderRuleCatalog(){
     ['R-DIM-01','尺寸与公差','GB/T 4458.5-2003','校验所有双行极限偏差数学合法性（上偏差 ES > 下偏差 EI，防止漏负号）'],
     ['R-DIM-02','制造与检验','GB/T 1800.1-2020','识别公差带宽 < 0.008 mm 的 IT5 级超精密加工与检测风险预警'],
     ['R-DIM-03','制图规范','GB/T 4458.4-2003','校验括弧参考尺寸 (X) 不得带公差、方框理论正确尺寸 [X] 须配公差框'],
-    ['R-TOL-01','尺寸与公差','GB/T 1800.2-2020','ISO 孔大写/轴小写代号核验与内置常用公差带微米级查表校验'],
-    ['R-TOL-02','尺寸与公差','GB/T 1804-2000','检查自由尺寸是否被《技术要求》或图栏未注公差（如 GB/T 1804-m / ±0.15）覆盖'],
+    ['R-DIM-04','尺寸与公差','GB/T 193-2003','公制螺纹螺距标准（粗/细牙）、公差带 (6H/6g) 及盲孔旋合深度比 (1.25D~3.5D) 核验'],
+    ['R-DIM-05','完整性及版本','GB/T 10609.1-2008','修订履历表“更改为/变更为 X”现行目标规格在图面正文的落地一致性交叉核验'],
+    ['R-TOL-01','尺寸与公差','ISO 286-1:2010','ISO 286 全量公差带 (0~500mm / IT01~IT18 / a~zc, A~ZC) 微米级计算与孔轴大小写核验'],
+    ['R-TOL-02','尺寸与公差','GB/T 1804-2000','检查自由尺寸是否被《技术要求》或图栏未注公差覆盖，并自动展开继承线性/角度极限偏差'],
     ['R-GDT-01','尺寸与公差','GB/T 1182-2018','几何公差有序基准引用完整性校验，自动检出图面漏标基准框的悬空引用 FAIL'],
     ['R-GDT-02','尺寸与公差','GB/T 1182-2018','形状公差（○/▱）不得引基准；方向/同轴度/跳动公差（⊥/∥/◎/↗/⇗）必须引基准'],
     ['R-GDT-03','尺寸与公差','GB/T 1182-2018','孔轴中心位置度/同轴度未标圆柱公差带直径符 ⌀ 的歧义提示'],
+    ['R-GDT-04','尺寸与公差','GB/T 1182-2018','GD&T 基准系合法性（禁用字母 I/O/Q、重复基准、超 3 级基准）与形状/跳动误用 Ⓜ/Ⓛ 核验'],
     ['R-SURF-01','材料与工艺','GB/T 131-2006','精密配合圆柱面粗糙度标注完整性与 Ra 优先数列校验'],
     ['R-FUNC-01','功能设计','DEMO-SPEC-001','功能角色驱动规则：未确认角色时输出 UNKNOWN；确认为轴承安装面后执行 Ra ≤ 0.8 μm'],
     ['R-MAT-01/02','材料与风险','GB/T 39568-2020','核查去毛刺/未注圆角、电机轴热处理硬度区间及壳体防腐/RoHS 环保条款'],
     ['R-INSP-01','制造与检验','GB/T 1958-2017','FAI 检验气泡号【1~N】连号完整性、断号跳号与孤立气泡检查'],
-    ['R-FIT-01','功能设计','DEMO-SPEC-001','跨图轴—孔极限间隙/过盈微米级工程计算与跨版本失配干涉检出'],
+    ['R-FIT-01','功能设计','DEMO-SPEC-001','跨图轴—孔极限间隙/过盈微米级工程计算、1D 尺寸链极值/RSS 叠加与跨版本失配干涉检出'],
     ['JC-R-SEAL-NBR','本体材料与企标','QMS-MI164-01 (DRB §5.7.2.2)','V2 本体图模式规则：(belongsToFamily ∈ {578, V28} ∧ isA SealingRing) → 受控牌号须为 NBR'],
     ['JC-R-GREASE-RUBBER','历史失效防呆','JC-CASE-11 / ECN-260702002','V2 本体禁忌边 prohibitsMaterial：油脂接触橡胶件严禁使用 EPDM，防止体积溶胀卡死'],
     ['JC-R-GEARBOX-MATERIAL','本体语义消歧','QMS-MI164-01 (DRB §5.1.3.1)','精准区分塑料齿轮盒 (PBT+GF30%) 与冲压金属大壳 (BDJ3+ZM)，消除传统关键词假阳性报错'],
@@ -1319,7 +1498,17 @@ function renderRuleCatalog(){
     ['JC-R-DYNAMIC-SEAL-RA','历史失效防呆','JC-CASE-07 / ECN231030004','跨图 matesWith 风险传导：中O环对偶斜齿轮 Ø27 动态密封面粗糙度 Ra 0.3~2.5 μm 闭环'],
     ['JC-R-HOUSING-LEAK','标准与试验闭环','DW303101 注记5','一图多料号变体 (303101A/303102A) 自动继承专用治具浸水气密检验要求并核查实测记录'],
     ['JC-R-IP','标准与试验闭环','GB/T 4208-2017','本体边界护栏：严格区分单件大壳水检工序要求与整机装配态 GB/T 4208 IP 型式试验'],
-    ['JC-R-SUBSTANCES','环保与禁用物质','GB/T 30512-2014','本体材料拆分：金属基材 + 表面锌铝镁镀层（≥7μm）逐层均质材料六类禁用物质合规核查']
+    ['JC-R-SUBSTANCES','环保与禁用物质','GB/T 30512-2014','本体材料拆分：金属基材 + 表面锌铝镁镀层（≥7μm）逐层均质材料六类禁用物质合规核查'],
+    ['R-3D-01','3D/三源一致性','ISO 10303-21 (STEP)','2D 图号 / 3D 文件名 / STEP 内部 PRODUCT 属性 / DFM 模号与料号三源一致性核查'],
+    ['R-3D-02','3D/三源一致性','PDM/DFM 闭环','3D STEP 导出时间戳与 DFM 评审报告及 2D 图纸版本时间线同步与修改闭环校验'],
+    ['R-3D-03','3D 几何包络','ISO 10303-21 (STEP)','纯前端 B-Rep 顶点/封闭圆环精确包围盒 (L×W×H) 与 DFM 标称外形尺寸三轴偏差对账'],
+    ['R-3D-04','3D 拓扑健康','ISO 10303-21 (STEP)','实体水密性 (CLOSED_SHELL/OPEN_SHELL)、多体结构 (MANIFOLD_SOLID_BREP) 与建模容差核查'],
+    ['R-3D-05','3D 特征与 PMI','ISO 10303-242','B-Rep 法向自动分离内孔/外凸台、关键孔径与深度核验及 3D PMI (MBD) 完备性核查'],
+    ['R-3D-06','注塑 DFM 闭环','GB/T 14486-2008','材料牌号变体(PBT+GF30%/PBT GF30)、收缩率窗口、淬硬模仁钢材与 DFM 结构变更待确认闭环'],
+    ['R-3D-07','2D↔3D 特征对账','ISO 10303-21 (STEP)','2D 工程图直径/主包络与 3D B-Rep 内孔/外凸台特征实例级一致性自动核对'],
+    ['R-3D-08','3D 拔模与滑块','注塑 DFM 规范','基于 B-Rep 面法向与圆锥半角识别零拔模面(<0.5°)、偏小拔模(0.5°~1.5°)及垂直侧孔/滑块倒扣'],
+    ['R-3D-09','3D 壁厚均匀性','注塑 DFM 规范','对置平行平面自动采样壁厚分布（最小/中位/P90/均匀比），识别薄壁短射与厚壁缩痕风险'],
+    ['R-3D-10','3D 深径比与多体','机加工/模具 DFM','识别深窄孔 (L/D>4)、细长凸柱 (H/D>4.5) 及多实体包围盒空间重叠干涉风险']
   ];
   el.innerHTML=`<table class="catatable">
     <thead><tr><th>规则ID</th><th>评审维度</th><th>规范 / 图谱溯源依据</th><th>审核逻辑说明</th></tr></thead>
@@ -1328,6 +1517,429 @@ function renderRuleCatalog(){
       return `<tr><td><span class="rulecode">${esc(id)}</span></td><td>${esc(dim)}</td><td>${formatStdBadge(s)}</td><td>${esc(desc)}</td></tr>`;
     }).join('')}</tbody>
   </table>`;
+}
+
+// --- 3D STEP B-Rep Geometry & DFM Analyzer + 2D/3D/DFM Three-Source Cross-Check Panel ---
+function mountStep3dViewerIfNeeded(){
+  const cvs=$('step3dCanvas');
+  if(!cvs||!activeStepData||$('tab-step3d')?.hidden)return;
+  if(stepViewerInstance){stepViewerInstance.destroy();stepViewerInstance=null;}
+  stepViewerInstance=createStepWireframeViewer(cvs,activeStepData);
+  if(stepViewerInstance&&activeStepColorMode!=='cad')stepViewerInstance.setColorMode(activeStepColorMode);
+}
+
+function renderStep3dPanel(){
+  const host=$('step3dPanel');if(!host)return;
+  const edm2D=isPresetKey(key)?null:(data.items.length?currentEDM:null);
+  currentThreeSource=runThreeSourceCrossCheck({stepData:activeStepData,edm2D,dfmData:activeDfmData,pullAxis:activeStepPullAxis});
+  const badge=$('step3dTabBadge');
+  if(badge){
+    if(activeStepData||activeDfmData){
+      const alerts=(currentThreeSource.counts.FAIL||0)+(currentThreeSource.counts.WARNING||0);
+      badge.textContent=alerts?`${alerts}预警`:'已就绪';
+    }else badge.textContent='—';
+  }
+
+  const s=activeStepData,d=activeDfmData,xc=currentThreeSource;
+  if(stepViewerInstance){stepViewerInstance.destroy();stepViewerInstance=null;}
+
+  const topHtml=`
+    <div class="step3d-top">
+      <div>
+        <h3>🧊 3D STEP (.stp/.step) B-Rep 几何与 DFM 深度审核 · 2D / 3D / DFM 三源对账</h3>
+        <p>纯浏览器零依赖解析 ISO-10303-21 B-Rep 拓扑：自动分离 <b>内孔 / 外凸台（含深径比 L/D）</b>、采样 <b>对置面壁厚分布</b>、计算 <b>拔模角与侧孔/滑块倒扣</b>、核查 <b>多实体空间重叠</b>，并支持 3D 跨版本对比与 2D/3D/DFM 三源对账。</p>
+      </div>
+      <div class="step3d-actions">
+        <input id="step3dFileInput" type="file" accept=".stp,.step" hidden>
+        <input id="step3dDiffInput" type="file" accept=".stp,.step" hidden>
+        <input id="dfmFileInput" type="file" accept=".pptx,.ppt" hidden>
+        <button type="button" class="btn primary" id="uploadStep3dBtn">🧊 ${s?'更换 3D STEP':'上传 3D STEP (.stp)'}</button>
+        ${s?'<button type="button" class="btn" id="uploadStepDiffBtn">🔀 对比另一版 STEP</button>':''}
+        <button type="button" class="btn" id="uploadDfmBtn">📊 ${d?'更换 DFM 报告':'挂载模具 DFM (.pptx/.ppt)'}</button>
+        ${(s||d||activeStepCompareData)?'<button type="button" class="btn" id="clearStep3dBtn">清空 3D/DFM</button>':''}
+      </div>
+    </div>`;
+
+  if(!s&&!d){
+    host.innerHTML=topHtml+`<div class="blank" style="padding:36px 20px">尚未挂载 3D STEP 数模或模具 DFM 报告。<br>点击上方按钮或直接将 <code>.stp / .step / .pptx / .ppt</code> 文件拖入页面任意位置，即可秒级执行 B-Rep 内孔/凸台分类、壁厚与拔模 DFM 分析及 2D/3D/DFM 三源一致性审计。</div>`;
+  }else{
+    const f3=s?.features3D||{};
+    const wt=f3.wallThickness;
+    const pullAx=xc.activePullAxis||f3.draft?.defaultPullAxis||'Z';
+    const dr=f3.draft?.axes?.[pullAx];
+    const kpiHtml=s?`<div class="step3d-kpis">
+      <div class="step3d-kpi"><small>3D 精确包络 (L×W×H)</small><b>${esc(s.bbox.sorted.join(' × '))} ${esc(s.lengthUnit)}</b></div>
+      <div class="step3d-kpi"><small>B-Rep 实体 / 内孔 / 外凸台</small><b>${s.topology.solidBodies} 体 · ${f3.internalHoles?.length||0} 孔 · ${f3.externalBosses?.length||0} 柱 (${s.topology.openShells}破面)</b></div>
+      <div class="step3d-kpi"><small>壁厚中位 / 最小 / 均匀比</small><b>${wt?.sampleCount?`${wt.nominalMm}mm (min ${wt.minMm} · 比${wt.uniformityRatio??'—'})`:'无对置平面'}</b></div>
+      <div class="step3d-kpi"><small>拔模(${pullAx}轴) 零拔模 / 侧孔滑块</small><b>${dr?`${dr.zeroDraftTotal} 零拔模 · ${dr.sideActionHoles.length} 侧孔`:'—'} · ${s.elapsedMs}ms</b></div>
+    </div>`:'';
+
+    const wtBarsHtml=(wt?.histogram?.length&&wt.sampleCount)?`<div style="margin-top:10px">
+      <small style="font-weight:700;color:#274441">3D 对置平行面壁厚分布 (${wt.sampleCount} 组采样 · 范围 ${wt.minMm}~${wt.maxMm} mm)</small>
+      <div class="wt-bars">${wt.histogram.map(b=>{
+        const pct=Math.round((b.count/Math.max(1,wt.sampleCount))*100);
+        const cls=/过薄/.test(b.label)?'danger':(/缩痕/.test(b.label)?'warn':'');
+        return `<div class="wt-row"><span>${esc(b.label)}</span><div class="wt-track"><div class="wt-fill ${cls}" style="width:${pct}%"></div></div><b>${b.count} (${pct}%)</b></div>`;
+      }).join('')}</div>
+    </div>`:'';
+
+    const solidsHtml=(s?.solidDetails?.length>1)?`<div style="margin-top:9px">
+      <small style="font-weight:700;color:#274441">多实体结构明细 (${s.solidDetails.length} 个 MANIFOLD_SOLID_BREP)</small>
+      <div class="cyl-chips">${s.solidDetails.map(sd=>`<span class="cyl-chip fillet">${esc(sd.name)} · ${sd.sortedSize.join('×')}mm · ${sd.faceCount}面</span>`).join('')}</div>
+    </div>`:'';
+
+    const viewerCol=s?`
+      <div class="step3d-card">
+        <h4><span>交互式 3D B-Rep &amp; DFM 视图 · ${esc(s.fileName)}</span><span class="tag-chip">${esc(s.header.apProtocol)}</span></h4>
+        <div class="step3d-canvaswrap"><canvas id="step3dCanvas"></canvas></div>
+        <div class="step3d-toolbar">
+          <button type="button" data-sview="iso">等轴测</button>
+          <button type="button" data-sview="front">正视</button>
+          <button type="button" data-sview="top">俯视</button>
+          <button type="button" data-sview="side">侧视</button>
+          <button type="button" id="toggleStepBoxBtn">包络框</button>
+          <button type="button" id="resetStepViewBtn">重置</button>
+        </div>
+        <div class="step3d-subbar">
+          <span><b>着色模式：</b></span>
+          <button type="button" class="tinybtn ${activeStepColorMode==='cad'?'active':''}" data-scolor="cad">标准线框</button>
+          <button type="button" class="tinybtn ${activeStepColorMode==='dfm'?'active':''}" data-scolor="dfm">🔥 DFM 拔模/侧孔热图</button>
+          <button type="button" class="tinybtn ${activeStepColorMode==='features'?'active':''}" data-scolor="features">🔵 内孔 vs 🟢 凸台</button>
+          <span style="margin-left:auto"><b>脱模轴：</b></span>
+          ${['X','Y','Z'].map(ax=>`<button type="button" class="tinybtn ${pullAx===ax?'active':''}" data-spull="${ax}">${ax}轴${f3.draft?.defaultPullAxis===ax?'(荐)':''}</button>`).join('')}
+        </div>
+        <div style="margin-top:10px">
+          <small style="font-weight:700;color:#1e40af">B-Rep 分类内孔 Top 10 (共 ${f3.internalHoles?.length||0} 处)</small>
+          <div class="cyl-chips">${(f3.internalHoles||[]).slice(0,10).map(h=>`<span class="cyl-chip ${h.ldRatio>4?'warn':''}">⌀${h.diameter} <small>深${h.lengthMm}mm·L/D=${h.ldRatio}·${esc(h.axisTag)}</small></span>`).join('')||'<small>无显著完整内孔</small>'}</div>
+          ${(f3.externalBosses?.length)?`<div style="margin-top:8px"><small style="font-weight:700;color:#15803d">B-Rep 分类外凸台/柱 Top 8 (共 ${f3.externalBosses.length} 处)</small><div class="cyl-chips">${f3.externalBosses.slice(0,8).map(b=>`<span class="cyl-chip ${b.ldRatio>4.5?'warn':'boss'}">⌀${b.diameter} <small>高${b.lengthMm}mm·H/D=${b.ldRatio}·${esc(b.axisTag)}</small></span>`).join('')}</div></div>`:''}
+          ${s.microFillets.length?`<div style="margin-top:8px"><small style="font-weight:700;color:#4b5563">微圆角分布 (R ≤ 1mm)</small><div class="cyl-chips">${s.microFillets.slice(0,8).map(f=>`<span class="cyl-chip fillet">R${f.radius} (${f.count}面)</span>`).join('')}</div></div>`:''}
+          ${wtBarsHtml}${solidsHtml}
+        </div>
+      </div>`:`<div class="step3d-card"><h4>尚未上传 3D STEP 数模</h4><p style="font-size:12.5px;color:#556b68">当前仅挂载了 DFM 报告（${esc(d.fileName)}）。上传配套 <code>.stp / .step</code> 文件后即可自动开启交互式 3D DFM 视图、壁厚/拔模/内孔分类分析与三源对账。</p></div>`;
+
+    const matrixRows=xc.matrix.map(r=>`<tr><td><b>${esc(r.field)}</b></td><td>${esc(r.v2d)}</td><td>${esc(r.v3d)}</td><td>${esc(r.vDfm)}</td></tr>`).join('');
+    const checkCards=xc.checks.map(c=>`
+      <div class="xc-card xc-${esc(c.status)}">
+        <div class="xc-head"><span class="xc-pill">${esc(c.status)}</span><span class="rulecode">${esc(c.ruleId)}</span><b>${esc(c.title)}</b></div>
+        <div class="xc-meta"><b>实测：</b>${esc(c.actualValue)}</div>
+        <div class="xc-detail">${esc(c.detail)}</div>
+        <div class="xc-sug"><b>建议：</b>${esc(c.suggestion)}</div>
+      </div>`).join('');
+
+    const stepDiffObj=(s&&activeStepCompareData)?compareStepModels(activeStepCompareData,s):null;
+    const stepDiffCard=stepDiffObj?`
+      <div class="step3d-card" style="margin-top:12px">
+        <h4><span>🔀 3D STEP 跨版本几何差异对比</span><span class="tag-chip">${esc(stepDiffObj.fileA)} → ${esc(stepDiffObj.fileB)}</span></h4>
+        <div style="font-size:12.5px;color:#1b3835;margin-bottom:6px"><b>变更摘要：</b>${esc(stepDiffObj.summary)}</div>
+        <div class="cyl-chips">
+          <span class="cyl-chip fillet">包络变化: ${stepDiffObj.envDelta.map(v=>(v>=0?'+':'')+v).join(' / ')} mm</span>
+          ${stepDiffObj.wallMedianDelta!=null?`<span class="cyl-chip fillet">中位壁厚变化: ${stepDiffObj.wallMedianDelta>=0?'+':''}${stepDiffObj.wallMedianDelta} mm</span>`:''}
+          ${stepDiffObj.zeroDraftDelta!=null?`<span class="cyl-chip ${stepDiffObj.zeroDraftDelta>0?'warn':'boss'}">零拔模面变化: ${stepDiffObj.zeroDraftDelta>=0?'+':''}${stepDiffObj.zeroDraftDelta} 处</span>`:''}
+        </div>
+        ${stepDiffObj.addedHoles.length?`<div style="margin-top:7px"><small style="font-weight:700;color:#15803d">新增内孔特征：</small>${stepDiffObj.addedHoles.slice(0,6).map(h=>`<span class="cyl-chip boss">⌀${h.diameter}×${h.lengthMm}mm(${esc(h.axisTag)})</span>`).join(' ')}</div>`:''}
+        ${stepDiffObj.removedHoles.length?`<div style="margin-top:6px"><small style="font-weight:700;color:#b91c1c">移除内孔特征：</small>${stepDiffObj.removedHoles.slice(0,6).map(h=>`<span class="cyl-chip warn">⌀${h.diameter}×${h.lengthMm}mm(${esc(h.axisTag)})</span>`).join(' ')}</div>`:''}
+      </div>`:'';
+
+    const dfmDigest=d?`
+      <div class="step3d-card" style="margin-top:12px">
+        <h4><span>DFM 评审摘录 · ${esc(d.moldNo||d.fileName)} (${esc(d.format.toUpperCase())})</span><span class="tag-chip">变更建议 ${d.changeProposals.length} 项 · 待确认 ${d.openConfirmCount} 处</span></h4>
+        ${d.changeProposals.length?`<small style="font-weight:700;color:#b45309">结构 / 拔模 / 公差修改建议摘录：</small><ul class="dfm-list">${d.changeProposals.slice(0,10).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<small>未检出显式修改建议</small>'}
+        ${d.openConfirmItems.length?`<div style="margin-top:8px"><small style="font-weight:700;color:#1d4ed8">待客户确认 / Open 项摘录：</small><ul class="dfm-list">${d.openConfirmItems.slice(0,8).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+      </div>`:'';
+
+    const auditCol=`
+      <div class="step3d-card">
+        <h4><span>2D / 3D / DFM 深度审核与三源对账 (${xc.checks.length}项)</span><span class="tag-chip">FAIL ${xc.counts.FAIL} · WARN ${xc.counts.WARNING} · PASS ${xc.counts.PASS}</span></h4>
+        <table class="xc-table">
+          <thead><tr><th>对账维度</th><th>2D 受控图</th><th>3D STEP 数模</th><th>模具 DFM 报告</th></tr></thead>
+          <tbody>${matrixRows}</tbody>
+        </table>
+        <div class="xc-cards">${checkCards}</div>
+      </div>`;
+
+    host.innerHTML=topHtml+kpiHtml+`<div class="step3d-grid">${viewerCol}${auditCol}</div>`+stepDiffCard+dfmDigest;
+  }
+
+  // Bind controls
+  $('uploadStep3dBtn')?.addEventListener('click',()=>$('step3dFileInput')?.click());
+  $('uploadStepDiffBtn')?.addEventListener('click',()=>$('step3dDiffInput')?.click());
+  $('uploadDfmBtn')?.addEventListener('click',()=>$('dfmFileInput')?.click());
+  $('step3dFileInput')?.addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)handleStepFile(f);});
+  $('step3dDiffInput')?.addEventListener('change',async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    setBusy(true,`正在解析对比版 3D STEP (${f.name})…`);
+    try{
+      activeStepCompareData=parseStepModel(await f.arrayBuffer(),f.name);
+      renderStep3dPanel();
+      toast(`已完成 3D 跨版本差异比对：${f.name} → ${activeStepData?.fileName||''}`);
+    }catch(err){toast('对比版 STEP 解析失败：'+(err.message||err));}
+    finally{setBusy(false);}
+  });
+  $('dfmFileInput')?.addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)handleDfmFile(f);});
+  $('clearStep3dBtn')?.addEventListener('click',()=>{activeStepData=null;activeStepCompareData=null;activeDfmData=null;activeStepPullAxis=null;activeStepColorMode='cad';renderStep3dPanel();toast('已清空已挂载的 3D STEP 与 DFM 报告');});
+  host.querySelectorAll('[data-sview]').forEach(btn=>btn.addEventListener('click',()=>stepViewerInstance?.setView(btn.dataset.sview)));
+  host.querySelectorAll('[data-scolor]').forEach(btn=>btn.addEventListener('click',()=>{
+    activeStepColorMode=btn.dataset.scolor;
+    stepViewerInstance?.setColorMode(activeStepColorMode);
+    host.querySelectorAll('[data-scolor]').forEach(b=>b.classList.toggle('active',b.dataset.scolor===activeStepColorMode));
+  }));
+  host.querySelectorAll('[data-spull]').forEach(btn=>btn.addEventListener('click',()=>{
+    activeStepPullAxis=btn.dataset.spull;
+    renderStep3dPanel();
+  }));
+  $('toggleStepBoxBtn')?.addEventListener('click',()=>stepViewerInstance?.toggleBox());
+  $('resetStepViewBtn')?.addEventListener('click',()=>{activeStepColorMode='cad';stepViewerInstance?.reset();host.querySelectorAll('[data-scolor]').forEach(b=>b.classList.toggle('active',b.dataset.scolor==='cad'));});
+
+  if(s&&!$('tab-step3d')?.hidden)setTimeout(()=>mountStep3dViewerIfNeeded(),30);
+}
+
+// --- Tab 3.8: Four-Layer Local Memory Engineering & Controlled Ontology Self-Iteration ---
+async function captureFeedbackEvent(partial){
+  try{
+    const ev={
+      doc_fingerprint:currentReview?.runMeta?.docFingerprint||'',
+      drawing_name:data?.name||activeStepData?.fileName||'',
+      part_family:currentEDM?.L5_Context?.partFamily||'general_machined',
+      evidence_ref:`${data?.name||''}#ui-feedback`,
+      ...partial
+    };
+    const res=await submitFeedbackEvent(ev);
+    if(res?.status)memoryState=res.status;
+    if(res?.conflict)toast('⚠️ 记忆冲突预警：检测到与历史同类裁定相反的结论，已标记为 CONFLICT 待专家仲裁！');
+    renderMemoryPanel();
+  }catch{}
+}
+
+async function refreshMemoryStatus(){
+  memoryState=await fetchMemoryStatus();
+  renderMemoryPanel();
+}
+
+function renderMemoryPanel(){
+  const host=$('memoryPanel');if(!host)return;
+  const ms=memoryState||{
+    mode:'loading',
+    ontology_meta:{version:'2.1.0',classes:40,relations:46,entities:265,edges:382},
+    counts:{feedback_open:0,feedback_conflict:0,feedback_expired:0,feedback_resolved:0,episodic_active:0,material_aliases:0,role_bindings:0,proposals_pending:0,proposals_approved:0},
+    feedback_events:[],episodic_cases:[],proposals:[],changelog:[]
+  };
+  currentDetectedGaps=detectOntologyGaps(currentEDM,currentReview,activeStepData);
+  currentRecalledPrecedents=recallEpisodicPrecedents(currentEDM,currentReview,activeStepData,ms.episodic_cases,currentThreeSource);
+
+  const badge=$('memoryTabBadge');
+  if(badge){
+    const pend=(ms.counts?.proposals_pending||0)+(ms.counts?.feedback_conflict||0);
+    badge.textContent=pend?`${pend}待审`:`${ms.counts?.episodic_active||0}判例`;
+  }
+
+  const isLocal=ms.mode==='local_server';
+  const c=ms.counts||{};
+  const om=ms.ontology_meta||{};
+
+  const topHtml=`
+    <div class="step3d-top">
+      <div>
+        <h3>🧠 四层本地记忆工程 &amp; 本体受控自迭代中心（V2.1 · L1–L4 + IOF/QUDT）</h3>
+        <p>遵循 <b>「记忆 ≠ 权威本体 · 严禁静默改写」</b> 工业红线：审图产生反馈与缺口 → 聚合 OCP 变更提案 → <b>三道隔离沙箱门禁（validate_v2 + Track B + 影响分析）</b> → 专家批准发版并自动同步 OWL/JS。</p>
+      </div>
+      <div class="step3d-actions">
+        <span class="stdchip ${isLocal?'st-drawing_clause':'st-historical_case'}"><b>${isLocal?'🟢 本地闭环服务已连':'🟡 纯静态离线模式'}</b><small>本体 v${esc(om.version||'2.1.0')} · ${om.entities||265}实体</small></span>
+        <button type="button" class="btn primary" id="memProposeBtn" ${!isLocal?'disabled title="请通过 python3 start_workbench.py 本地启动后使用"':''}>🔍 聚类生成 OCP 提案</button>
+        <button type="button" class="btn" id="memDecayBtn" ${!isLocal?'disabled':''}>🧹 过期特例衰减归档</button>
+        <button type="button" class="btn" id="memExportJsonlBtn">📥 导出反馈 JSONL</button>
+      </div>
+    </div>`;
+
+  const kpiHtml=`<div class="step3d-kpis">
+    <div class="step3d-kpi"><small>① 工作记忆 · 当前运行快照</small><b>${esc(currentReview?.runMeta?.runId||'待解析')} (${currentReview?.runMeta?.elapsedMs??'—'}ms)</b></div>
+    <div class="step3d-kpi"><small>② 情景记忆 · 活跃历史判例</small><b>${c.episodic_active||0} 案（当前图召回 ${currentRecalledPrecedents.length} 案）</b></div>
+    <div class="step3d-kpi"><small>③ 语义记忆 · 材料别名 / 角色绑定</small><b>${c.material_aliases||0} 材料别名 · ${c.role_bindings||0} 角色记忆</b></div>
+    <div class="step3d-kpi"><small>④ 程序记忆 · 待审反馈 / 冲突 / 提案</small><b>${c.feedback_open||0} 待处理 · ${c.feedback_conflict||0} 冲突 · ${c.proposals_pending||0} 提案</b></div>
+  </div>`;
+
+  const precHtml=currentRecalledPrecedents.length
+    ? currentRecalledPrecedents.map(p=>`<div class="mem-prec">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <b>📌 [${esc(p.case_id)}] ${esc(p.title)}</b>
+          <span><span class="stpill INFO">匹配 ${p.matchScore}%</span> <span class="tag-chip">${esc(p.reuse_level||'L4')}</span></span>
+        </div>
+        <div style="color:#3c5870;margin:4px 0"><b>召回依据：</b>${esc((p.matchReasons||[]).join(' · '))}</div>
+        <div style="color:#1b3328"><b>历史处置：</b>${esc(p.resolution)}${p.ecn_ref?` <code>${esc(p.ecn_ref)}</code>`:''}</div>
+      </div>`).join('')
+    : '<div class="blank" style="padding:18px">当前图纸暂无高匹配历史判例；工程师人工判定或登记偏离后将自动沉淀至情景记忆库。</div>';
+
+  const gapsHtml=currentDetectedGaps.length
+    ? currentDetectedGaps.map((g,idx)=>`<div class="mem-gap">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="stpill ${g.severity==='HIGH'?'FAIL':'WARNING'}">${esc(g.severity)}</span><b>${esc(g.title)}</b></div>
+          <div style="color:#4f5e54;margin-top:3px">${esc(g.detail)}</div>
+        </div>
+        <button type="button" class="tinybtn" data-mem-send-gap="${idx}" style="white-space:nowrap">📥 送入候选池</button>
+      </div>`).join('')
+    : '<div class="blank" style="padding:18px">当前图纸材料、QUDT 单位与规则覆盖良好，未检出显著本体缺口。</div>';
+
+  const proposalsHtml=(ms.proposals||[]).length
+    ? ms.proposals.map(pr=>{
+        const sb=pr.sandbox_report;
+        const gatesHtml=sb?`<div class="gate-list">
+          <div style="font-weight:700;color:${sb.passed?'#15803d':'#b91c1c'}">🧪 沙箱门禁结论：${sb.passed?'全部通过 (可审批合入)':'门禁拦截 (禁止合入)'} · ${esc(sb.tested_at||'')}</div>
+          ${(sb.gates||[]).map(g=>`<div class="gate-row"><span class="stpill ${g.status}">${esc(g.status)}</span><b>${esc(g.gate)}：</b><span>${esc(g.detail)}</span></div>`).join('')}
+        </div>`:'';
+        const apprHtml=pr.approval_record?`<div style="margin-top:6px;font-size:11.5px;color:#1d4ed8"><b>签审留痕：</b>${esc(pr.approval_record.actor)} · ${esc(pr.approval_record.decision)} · ${esc(pr.approval_record.applied_detail||pr.approval_record.reason||'')}</div>`:'';
+        const canSandbox=isLocal&&['DRAFT','SANDBOX_FAILED','SANDBOX_PASSED'].includes(pr.status);
+        const canApprove=isLocal&&pr.status==='SANDBOX_PASSED';
+        const canReject=isLocal&&!['APPROVED','REJECTED'].includes(pr.status);
+        return `<div class="ocp-card st-${esc(pr.status)}">
+          <div class="ocp-head">
+            <span class="stpill ${pr.status==='APPROVED'||pr.status==='SANDBOX_PASSED'?'PASS':(pr.status==='DRAFT'?'WARNING':'FAIL')}">${esc(pr.status)}</span>
+            <span class="rulecode">${esc(pr.proposal_id)}</span>
+            <span class="tag-chip">${esc(pr.target_level)} → ${esc(pr.target_module)}</span>
+            <b>${esc(pr.title)}</b>
+          </div>
+          <div style="font-size:12px;color:#2c433b">${esc(pr.rationale)}</div>
+          <div style="font-size:11.5px;color:#556b64;margin-top:3px">IOF/QUDT 对齐：<code>${esc(pr.iof_alignment?.iof_uri||'')}</code> ${pr.iof_alignment?.bfo_uri?`· <code>${esc(pr.iof_alignment.bfo_uri)}</code>`:''} ｜ 触发事件：<code>${esc((pr.source_event_ids||[]).join(', '))}</code></div>
+          ${gatesHtml}${apprHtml}
+          <div class="ocp-actions">
+            ${canSandbox?`<button type="button" class="tinybtn" data-ocp-sandbox="${esc(pr.proposal_id)}">🧪 运行沙箱三道门禁</button>`:''}
+            ${canApprove?`<button type="button" class="locbtn manual-pass" data-ocp-approve="${esc(pr.proposal_id)}">✅ 专家批准并合入发版</button>`:''}
+            ${canReject?`<button type="button" class="locbtn manual-fail" data-ocp-reject="${esc(pr.proposal_id)}">❌ 驳回提案</button>`:''}
+          </div>
+        </div>`;
+      }).join('')
+    : '<div class="blank" style="padding:18px">暂无待审批本体变更提案（OCP）。可先将右侧本体缺口送入候选池，再点击顶部「🔍 聚类生成 OCP 提案」。</div>';
+
+  const fmtPayloadZh=ev=>{
+    const p=ev.payload||{};
+    if(ev.event_type==='unmapped_material')return `未收录材料：${p.raw_material||'—'}（建议归类 ${p.suggested_family||'工程材料'}）`;
+    if(ev.event_type==='material_alias_candidate')return `材料别名：「${p.raw_material||'—'}」→ ${p.canonical_label||p.canonical_id||''}`;
+    if(ev.event_type==='rule_exception')return `规则 ${p.rule_id||''} 偏离放行：${p.reason||''}${ev.valid_until?`（有效期至 ${ev.valid_until}）`:''}`;
+    if(ev.event_type==='manual_decision')return `规则 ${p.rule_id||''} 人工裁定：${p.decision||''} ${p.note||''}`;
+    if(ev.event_type==='role_override')return `功能角色确认：${p.feature_hint||''} → ${p.role||''}`;
+    return p.note||p.reason||p.rule_title||p.raw_material||'结构化反馈记录';
+  };
+  const fbRows=(ms.feedback_events||[]).slice(0,12).map(ev=>`<tr>
+    <td><code>${esc(ev.event_id)}</code></td>
+    <td><span class="tag-chip">${esc(ev.category||'')}</span></td>
+    <td>${esc(ev.event_type)}</td>
+    <td>${esc(ev.drawing_name||'—')}</td>
+    <td><span class="stpill ${ev.status==='RESOLVED'?'PASS':(ev.status==='CONFLICT'?'FAIL':(ev.status==='EXPIRED_ARCHIVED'?'INFO':'WARNING'))}">${esc(ev.status)}</span></td>
+    <td style="font-size:12px">${esc(fmtPayloadZh(ev))}</td>
+  </tr>`).join('');
+  const rawLogCard=demoConfig?.hide_raw_memory_logs?'':`
+    <div class="step3d-card">
+      <h4><span>④ 程序记忆 · 反馈与冲突留痕日志 (<code>kg/memory/feedback_events.jsonl</code>)</span><span class="tag-chip">总计 ${c.feedback_total||0} 条 · 冲突 ${c.feedback_conflict||0} · 过期归档 ${c.feedback_expired||0}</span></h4>
+      ${fbRows?`<div class="featlist" style="max-height:240px"><table class="feattable"><thead><tr><th>事件ID</th><th>归因分类</th><th>类型</th><th>来源图纸</th><th>状态</th><th>内容摘要</th></tr></thead><tbody>${fbRows}</tbody></table></div>`:'<div class="blank" style="padding:14px">暂无反馈事件记录</div>'}
+    </div>`;
+
+  host.innerHTML=topHtml+kpiHtml+`
+    <div class="mem-grid">
+      <div class="step3d-card">
+        <h4><span>② 情景记忆 · 当前图纸相似历史判例召回</span><span class="tag-chip">非阻塞参考 · 对齐 iof-maint:FailureEvent</span></h4>
+        ${precHtml}
+      </div>
+      <div class="step3d-card">
+        <h4><span>① 自动本体/QUDT 缺口捕手（当前图纸）</span><span class="tag-chip">检出 ${currentDetectedGaps.length} 项缺口</span></h4>
+        ${gapsHtml}
+      </div>
+    </div>
+    <div class="step3d-card">
+      <h4><span>⑤ 受控本体自迭代提案队列 (OCP · 沙箱三道门禁 → 专家审批发版)</span><span class="tag-chip">待审 ${c.proposals_pending||0} · 已合入 ${c.proposals_approved||0}</span></h4>
+      ${proposalsHtml}
+    </div>${rawLogCard}`;
+
+  // Bind Memory & Evolution Actions
+  $('memProposeBtn')?.addEventListener('click',async()=>{
+    try{
+      setBusy(true,'正在聚类反馈与缺口并生成 OCP 本体变更提案…');
+      const r=await requestPropose();
+      memoryState=r.status;renderMemoryPanel();
+      toast(r.created?.length?`已生成 ${r.created.length} 份结构化 OCP 提案，请先运行沙箱门禁`:'当前无新的未覆盖缺口可生成提案');
+    }catch(err){toast('生成提案失败：'+err.message);}finally{setBusy(false);}
+  });
+  $('memDecayBtn')?.addEventListener('click',async()=>{
+    try{
+      const r=await requestMemoryDecay();
+      memoryState=r.status;renderMemoryPanel();
+      toast(`记忆衰减完成：归档过期反馈 ${r.decay.archived_events} 条、过期判例 ${r.decay.archived_cases} 条`);
+    }catch(err){toast('衰减归档失败：'+err.message);}
+  });
+  $('memExportJsonlBtn')?.addEventListener('click',()=>{
+    const txt=buildFeedbackJsonlText(memoryState?.feedback_events||[]);
+    const url=URL.createObjectURL(new Blob([txt],{type:'application/x-ndjson;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='feedback_events.jsonl';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  host.querySelectorAll('[data-mem-send-gap]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const g=currentDetectedGaps[+btn.dataset.memSendGap];if(!g)return;
+    const r=await submitFeedbackEvent(g.eventPayload);
+    if(r?.status)memoryState=r.status;else await refreshMemoryStatus();
+    renderMemoryPanel();
+    toast(r?.deduplicated?`候选池中已存在「${g.title}」，已累加频次`:`已将「${g.title}」送入本地本体演进候选池`);
+  }));
+  host.querySelectorAll('[data-ocp-sandbox]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const pid=btn.dataset.ocpSandbox;
+    try{
+      setBusy(true,`正在隔离沙箱中对 ${pid} 执行三道门禁验证 (L1-L4/IOF/QUDT + Track B)…`);
+      const r=await requestSandbox(pid);
+      memoryState=r.status;renderMemoryPanel();
+      toast(r.proposal?.status==='SANDBOX_PASSED'?`✅ ${pid} 三道沙箱门禁全部通过，可点击「专家批准」合入发版`:`❌ ${pid} 沙箱门禁未通过，已拦截合入`);
+    }catch(err){toast('沙箱验证失败：'+err.message);}finally{setBusy(false);}
+  }));
+  host.querySelectorAll('[data-ocp-approve]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const pid=btn.dataset.ocpApprove;
+    const actor=prompt(`批准合入提案 ${pid} 至本体模块并自动重建 TTL/JS，请输入审批专家姓名：`,'工业本体评审专家');
+    if(!actor)return;
+    try{
+      setBusy(true,`正在合入 ${pid}、升版模块并同步重建 OWL Turtle 与前端图谱…`);
+      const r=await requestApprove(pid,actor,'工作台专家审批通过');
+      memoryState=r.status;renderMemoryPanel();
+      toast(`🎉 提案 ${pid} 已审批发版！刷新页面即可加载最新本体版本`);
+    }catch(err){toast('审批合入失败：'+err.message);}finally{setBusy(false);}
+  }));
+  host.querySelectorAll('[data-ocp-reject]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const pid=btn.dataset.ocpReject;
+    const reason=prompt(`驳回提案 ${pid}，请输入驳回原因：`,'暂不纳入通用本体');
+    if(!reason)return;
+    try{
+      const r=await requestReject(pid,'领域专家',reason);
+      memoryState=r.status;renderMemoryPanel();
+      toast(`已驳回提案 ${pid} 并记录审计日志`);
+    }catch(err){toast('驳回失败：'+err.message);}
+  }));
+}
+
+async function handleStepFile(file){
+  if(!file)return;
+  setBusy(true,`正在解析 3D STEP 数模 (${file.name})…`);
+  try{
+    const ab=await file.arrayBuffer();
+    activeStepData=parseStepModel(ab,file.name);
+    renderStep3dPanel();
+    activateReportTab('step3d',true);
+    const c=currentThreeSource?.counts||{};
+    toast(`3D STEP 解析完成 (${activeStepData.elapsedMs}ms)：包络 ${activeStepData.bbox.sorted.join('×')}mm · ${activeStepData.topology.advancedFaces} 面 · 三源核查 FAIL ${c.FAIL||0} / WARN ${c.WARNING||0}`);
+  }catch(err){
+    toast('3D STEP 解析失败：'+(err.message||err));
+  }finally{
+    setBusy(false);
+  }
+}
+
+async function handleDfmFile(file){
+  if(!file)return;
+  setBusy(true,`正在解析模具 DFM 报告 (${file.name})…`);
+  try{
+    const ab=await file.arrayBuffer();
+    activeDfmData=await parseDfmPresentation(ab,file.name);
+    renderStep3dPanel();
+    activateReportTab('step3d',true);
+    const c=currentThreeSource?.counts||{};
+    toast(`DFM 报告解析完成 (${activeDfmData.moldNo||file.name})：提取 ${activeDfmData.changeProposals.length} 项修改建议 / ${activeDfmData.openConfirmCount} 处待确认 · 三源核查 FAIL ${c.FAIL||0} / WARN ${c.WARNING||0}`);
+  }catch(err){
+    toast('DFM 报告解析失败：'+(err.message||err));
+  }finally{
+    setBusy(false);
+  }
 }
 
 // --- Extraction List & Manual Editor ---
@@ -1670,7 +2282,9 @@ async function runVlmFallbackFlow(){
 $('upload').onclick=()=>$('file').click();
 async function upload(file){
   if(!file||busy)return;
-  if(!/\.(pdf|png|jpg|jpeg|webp|bmp)$/i.test(file.name)){toast('请选择 PDF、PNG、JPG、WebP 或 BMP 图纸。');return;}
+  if(/\.(stp|step)$/i.test(file.name)){$('file').value='';await handleStepFile(file);return;}
+  if(/\.(pptx|ppt)$/i.test(file.name)){$('file').value='';await handleDfmFile(file);return;}
+  if(!/\.(pdf|png|jpg|jpeg|webp|bmp)$/i.test(file.name)){toast('请选择 PDF、PNG/JPG 图纸、3D STEP (.stp/.step) 或 DFM 报告 (.pptx/.ppt)。');return;}
   setBusy(true,'正在读取图纸并准备自动解析审核…');
   let shouldAutoRun=false;
   try{
@@ -1773,7 +2387,11 @@ async function askAssistantQuestion(questionText,forceVision=false){
       edm:currentEDM,
       review:currentReview,
       completeness:currentCompleteness,
-      mateDoc
+      mateDoc,
+      stepData:activeStepData,
+      dfmData:activeDfmData,
+      threeSourceReport:currentThreeSource,
+      recalledPrecedents:currentRecalledPrecedents
     });
     const reqMessages=hist.slice(0,-1).slice(-10).map(m=>({role:m.role,content:m.content}));
     aiMsg.content='';
@@ -2049,30 +2667,9 @@ function initIntegratedWorkbenchModules(){
 
 $('exportKgJson').onclick=()=>{
   if(!currentEDM?.L6_Ontology)return;
-  const ont=currentEDM.L6_Ontology,m=currentEDM.L2_Specifications.metadata;
-  const kgOut={
-    schema_version:'ontology_v2.0',
-    source_drawing:data.name,
-    extracted_at:new Date().toISOString(),
-    drawing_metadata:{partName:m.partName,drawingNo:m.drawingNo||m.partCode,material:m.material,rev2D:m.revision,rev3D:m.rev3D,sheetSize:m.sheetSize,scale:m.scale},
-    ontology_alignment:{
-      ontology_class:ont.identity.ontologyClass?.id||'Part',
-      master_part_id:ont.identity.masterPart?.id||null,
-      product_family_id:ont.identity.familyEntity?.id||null,
-      family_status:ont.identity.familyStatus,
-      controlled_material_id:ont.identity.materialMatch?.entity?.id||null,
-      bom_occurrences:ont.bomPlacements.map(b=>b.occurrence.id)
-    },
-    parametric_variants:ont.variants.map(v=>({code:v.code,supplierCode:v.supplierCode,style:v.style,legacyCode:v.legacyCode,resolvedDims:v.resolvedDims.map(({calloutItem,...rest})=>rest)})),
-    oring_parametric_analysis:ont.oRingAnalysis,
-    cross_drawing_mating_interfaces:ont.matingInterfaces.map(mi=>({localFeature:mi.localFeature.id,roles:mi.roles,partnerEntity:mi.partnerEntity?.id,partnerOwnerPart:mi.partnerOwnerPart,status:mi.validationStatus,note:mi.note})),
-    historical_failure_alerts:ont.directCases,
-    blocked_missing_evidence:ont.blockedMissingEvidence,
-    matched_domain_terms:ont.matchedTerms,
-    subgraph:ont.subgraph
-  };
-  const url=URL.createObjectURL(new Blob([JSON.stringify(kgOut,null,2)],{type:'application/json;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download=data.name.replace(/\.[^.]+$/,'')+'-V2本体子图.json';a.click();
+  const kgOut=exportSubgraphAsJsonLd(currentEDM.L6_Ontology,currentEDM);
+  const url=URL.createObjectURL(new Blob([JSON.stringify(kgOut,null,2)],{type:'application/ld+json;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download=data.name.replace(/\.[^.]+$/,'')+'-V2.1-IOF-QUDT本体子图.jsonld.json';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 $('exportMd').onclick=()=>{
@@ -2119,6 +2716,7 @@ $('export').onclick=()=>{
       minLimit:f.dim.minLimit??null,maxLimit:f.dim.maxLimit??null
     })):[],
     智能评审报告:currentReview?{门禁结论:currentReview.overallGate,自动化覆盖率:currentReview.autoCoveragePct+'%',动态适用标准档案:currentReview.standardProfile,状态统计:currentReview.counts,角色确认:roleOverrides,人工判定:manualDecisions,关系确认:relationConfirmations,偏离放行:ruleExceptions,逐条结论:currentReview.results}:null,
+    三维数模与三源核查:(activeStepData||activeDfmData)?{step:activeStepData?{fileName:activeStepData.fileName,header:activeStepData.header,primaryProduct:activeStepData.primaryProduct,bbox:activeStepData.bbox,topology:activeStepData.topology,uncertaintyMm:activeStepData.uncertaintyMm,hasPMI:activeStepData.hasPMI,majorCylinders:activeStepData.majorCylinders.slice(0,20)}:null,dfm:activeDfmData,crossCheck:currentThreeSource}:null,
     items:data.items.map(i=>({...i,status:i.review?'待复核':'已确认'}))
   };
   const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}));
@@ -2126,9 +2724,142 @@ $('export').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 
+// --- Backend Demo Studio & Client Showcase Controller ---
+function applyDemoConfigUI(){
+  const cfg=demoConfig||DEMO_PRESETS.client_showcase;
+  if($('brandTitleText')&&cfg.brand_title)$('brandTitleText').textContent=cfg.brand_title;
+  if($('brandSubText')&&cfg.brand_subtitle)$('brandSubText').textContent=cfg.brand_subtitle;
+  if($('heroTitleText')&&cfg.hero_title)$('heroTitleText').textContent=cfg.hero_title;
+  if($('heroDescText')&&cfg.hero_desc)$('heroDescText').textContent=cfg.hero_desc;
+
+  document.body.classList.toggle('demo-clean-top',Boolean(cfg.clean_topbar));
+  document.body.classList.toggle('demo-kiosk-hide',Boolean(cfg.hide_settings_button_in_kiosk));
+
+  const vt=cfg.visible_tabs||DEMO_PRESETS.client_showcase.visible_tabs;
+  let activeStillVisible=false;
+  let firstVisibleTab='report';
+  let foundFirst=false;
+  document.querySelectorAll('[data-reptab]').forEach(btn=>{
+    const t=btn.dataset.reptab;
+    const show=vt[t]!==false;
+    btn.hidden=!show;
+    if(show&&!foundFirst){firstVisibleTab=t;foundFirst=true;}
+    if(show&&btn.classList.contains('active'))activeStillVisible=true;
+  });
+  if(!activeStillVisible)activateReportTab(firstVisibleTab,false);
+
+  syncPresetState(key);
+  if(currentReview){renderReviewPane();renderDetailedReport();}
+  renderMemoryPanel();
+}
+
+function populateDemoConfigForm(cfg){
+  const c=cfg||demoConfig;
+  if($('dcBrandTitle'))$('dcBrandTitle').value=c.brand_title||'';
+  if($('dcBrandSub'))$('dcBrandSub').value=c.brand_subtitle||'';
+  if($('dcHeroTitle'))$('dcHeroTitle').value=c.hero_title||'';
+  if($('dcHeroDesc'))$('dcHeroDesc').value=c.hero_desc||'';
+  const vt=c.visible_tabs||{};
+  document.querySelectorAll('[data-dctab]').forEach(chk=>{chk.checked=vt[chk.dataset.dctab]!==false;});
+  if($('dcCleanTopbar'))$('dcCleanTopbar').checked=Boolean(c.clean_topbar);
+  if($('dcHideDemoHint'))$('dcHideDemoHint').checked=Boolean(c.hide_demo_hint_banner);
+  if($('dcHideRawMem'))$('dcHideRawMem').checked=Boolean(c.hide_raw_memory_logs);
+  if($('dcHideUnknowns'))$('dcHideUnknowns').checked=Boolean(c.hide_ambiguous_unknowns_in_client_mode);
+  if($('dcKioskHideBtn'))$('dcKioskHideBtn').checked=Boolean(c.hide_settings_button_in_kiosk);
+  document.querySelectorAll('[data-dpreset]').forEach(b=>b.classList.toggle('active',b.dataset.dpreset===c.active_preset));
+}
+
+function readDemoConfigForm(){
+  const vt={};
+  document.querySelectorAll('[data-dctab]').forEach(chk=>{vt[chk.dataset.dctab]=chk.checked;});
+  if(!Object.values(vt).some(Boolean))vt.report=true;
+  return {
+    ...demoConfig,
+    brand_title:$('dcBrandTitle')?.value.trim()||demoConfig.brand_title,
+    brand_subtitle:$('dcBrandSub')?.value.trim()||demoConfig.brand_subtitle,
+    hero_title:$('dcHeroTitle')?.value.trim()||demoConfig.hero_title,
+    hero_desc:$('dcHeroDesc')?.value.trim()||demoConfig.hero_desc,
+    visible_tabs:vt,
+    clean_topbar:Boolean($('dcCleanTopbar')?.checked),
+    hide_demo_hint_banner:Boolean($('dcHideDemoHint')?.checked),
+    hide_raw_memory_logs:Boolean($('dcHideRawMem')?.checked),
+    hide_ambiguous_unknowns_in_client_mode:Boolean($('dcHideUnknowns')?.checked),
+    hide_settings_button_in_kiosk:Boolean($('dcKioskHideBtn')?.checked)
+  };
+}
+
+function openDemoConfigModal(){
+  populateDemoConfigForm(demoConfig);
+  if($('demoConfigModal'))$('demoConfigModal').hidden=false;
+}
+
+async function saveDemoConfigEverywhere(cfg){
+  demoConfig=cfg;
+  try{localStorage.setItem(DEMO_CFG_KEY,JSON.stringify(cfg));}catch{}
+  applyDemoConfigUI();
+  try{
+    const res=await fetch('/api/demo/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({config:cfg})});
+    if(res.ok){toast('演示配置已保存至后台 kg/demo_config.json 并生效');return;}
+  }catch{}
+  toast('演示配置已保存至本地浏览器并生效');
+}
+
+async function loadDemoConfigOnBoot(){
+  let loaded=null;
+  try{
+    const res=await fetch('/api/demo/config',{cache:'no-store'});
+    if(res.ok){const j=await res.json();if(j.ok&&j.config)loaded=j.config;}
+  }catch{}
+  if(!loaded){
+    try{const s=localStorage.getItem(DEMO_CFG_KEY);if(s)loaded=JSON.parse(s);}catch{}
+  }
+  demoConfig=loaded?{...DEMO_PRESETS.client_showcase,...loaded,visible_tabs:{...DEMO_PRESETS.client_showcase.visible_tabs,...(loaded.visible_tabs||{})}}:structuredClone(DEMO_PRESETS.client_showcase);
+
+  // Support quick URL mode override: ?mode=client | ?mode=memory | ?mode=full
+  const modeParam=new URLSearchParams(window.location.search).get('mode');
+  if(modeParam==='client')demoConfig=structuredClone(DEMO_PRESETS.client_showcase);
+  else if(modeParam==='memory')demoConfig=structuredClone(DEMO_PRESETS.memory_showcase);
+  else if(modeParam==='full')demoConfig=structuredClone(DEMO_PRESETS.engineer_full);
+
+  applyDemoConfigUI();
+}
+
+function bindDemoStudioEvents(){
+  $('openDemoConfigBtn')?.addEventListener('click',openDemoConfigModal);
+  $('closeDemoModalBtn')?.addEventListener('click',()=>{if($('demoConfigModal'))$('demoConfigModal').hidden=true;});
+  $('demoConfigModal')?.addEventListener('click',e=>{if(e.target===$('demoConfigModal'))$('demoConfigModal').hidden=true;});
+  document.querySelectorAll('[data-dpreset]').forEach(btn=>btn.addEventListener('click',()=>{
+    const p=DEMO_PRESETS[btn.dataset.dpreset];if(!p)return;
+    demoConfig=structuredClone(p);
+    populateDemoConfigForm(demoConfig);
+  }));
+  $('resetDemoConfigBtn')?.addEventListener('click',()=>{
+    demoConfig=structuredClone(DEMO_PRESETS.client_showcase);
+    populateDemoConfigForm(demoConfig);
+  });
+  $('saveDemoConfigBtn')?.addEventListener('click',async()=>{
+    const cfg=readDemoConfigForm();
+    await saveDemoConfigEverywhere(cfg);
+    if($('demoConfigModal'))$('demoConfigModal').hidden=true;
+  });
+  // Secret presenter triggers when Kiosk mode hides the top settings button
+  let logoClicks=0,logoTimer=null;
+  $('brandLogoTrigger')?.addEventListener('click',()=>{
+    logoClicks++;clearTimeout(logoTimer);
+    if(logoClicks>=3){logoClicks=0;openDemoConfigModal();}
+    else logoTimer=setTimeout(()=>{logoClicks=0;},650);
+  });
+  window.addEventListener('keydown',e=>{
+    if(e.altKey&&e.shiftKey&&(e.key==='D'||e.key==='d')){e.preventDefault();openDemoConfigModal();}
+  });
+}
+
 async function boot(){
+  bindDemoStudioEvents();
+  await loadDemoConfigOnBoot();
   renderRuleCatalog();
   initIntegratedWorkbenchModules();
+  refreshMemoryStatus();
   setBusy(true,'正在载入工作台…');
   try{
     const defaultKey=await loadPreset('flange');

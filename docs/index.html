@@ -1,29 +1,30 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261202a"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261218a"></head>
 <body>
 <header class="top">
-  <div class="brand"><img src="mark.svg" width="32" height="32" alt=""><strong>图析</strong></div>
+  <div class="brand" id="brandLogoTrigger" title="连点 3 次可快速打开演示后台设置"><img src="mark.svg" width="32" height="32" alt=""><strong id="brandTitleText">图析</strong></div>
   <span class="divider"></span>
-  <span class="workspace">CAD 工程图智能解析 · V2 知识图谱与大模型审图工作台</span>
+  <span class="workspace" id="brandSubText">CAD 工程图智能解析 · V2 知识图谱与大模型审图工作台</span>
   <div class="grow"></div>
   <span class="private"><i data-icon="shield"></i>纯本地运行 · 密钥仅存浏览器</span>
-  <button id="openRescueBtn" class="topbtn rescue-topbtn" title="模糊扫描件、乱码转曲图或识别不全时的四级兜底解决方案">🛠️ 模糊图兜底救援</button>
+  <button id="openDemoConfigBtn" class="topbtn demo-cfg-btn" title="切换客户精选演示模式 / 工程师完整模式，自定义展示模块与抬头（快捷键 Alt+Shift+D）">🎛️ 演示后台</button>
+  <button id="openRescueBtn" class="topbtn rescue-topbtn dev-only-btn" title="模糊扫描件、乱码转曲图或识别不全时的四级兜底解决方案">🛠️ 模糊图兜底救援</button>
   <button id="openApiConfigBtn" class="topbtn api-topbtn" title="配置大模型 API Key 以开启审图对话与 VLM 视觉兜底"><span id="apiStatusDot" class="apidot"></span>⚙️ 大模型 API</button>
-  <button id="exportKgJson" class="topbtn"><i data-icon="download"></i>导出 V2 本体子图 (.json)</button>
+  <button id="exportKgJson" class="topbtn dev-only-btn"><i data-icon="download"></i>导出 V2 本体子图 (.json)</button>
   <button id="exportMd" class="topbtn"><i data-icon="notes"></i>导出问题报告 (.md)</button>
-  <button id="export" class="topbtn"><i data-icon="download"></i>导出 JSON</button>
+  <button id="export" class="topbtn dev-only-btn"><i data-icon="download"></i>导出 JSON</button>
 </header>
 <main>
   <section class="intro">
     <div>
-      <h1>上传 CAD 图纸 · 自动解析审核 · 知识图谱联动与 AI 问答</h1>
-      <p>支持拖入 2D 工程图 PDF / 扫描件 / 图片，自动提取公差与图栏、融合 V2 知识图谱多跳推理，支持接入大模型 API 对话答疑及模糊图纸多级兜底精析。</p>
+      <h1 id="heroTitleText">上传 CAD 图纸 · 自动解析审核 · 知识图谱联动与 AI 问答</h1>
+      <p id="heroDescText">支持拖入 2D 工程图 PDF / 扫描件 / 图片，自动提取公差与图栏、融合 V2 知识图谱多跳推理，支持接入大模型 API 对话答疑及模糊图纸多级兜底精析。</p>
     </div>
     <div class="actions">
-      <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp" hidden>
-      <button id="upload" class="btn uploadbtn"><i data-icon="upload"></i>上传 PDF / 图纸</button>
+      <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.bmp,.stp,.step,.pptx,.ppt" hidden>
+      <button id="upload" class="btn uploadbtn"><i data-icon="upload"></i>上传 PDF / STEP / DFM</button>
       <button id="recognize" class="btn primary"><i data-icon="scan"></i>AI 解析与审核</button>
-      <button id="aiNormalizeBtn" class="btn" title="调用纯文本大模型对异构厂商图纸字段、非标符号与客户参数表进行语义归类（100%保留原图坐标）">✨ AI 智能归类</button>
+      <button id="aiNormalizeBtn" class="btn dev-only-btn" title="调用纯文本大模型对异构厂商图纸字段、非标符号与客户参数表进行语义归类（100%保留原图坐标）">✨ AI 智能归类</button>
       <button id="jumpGraphTopBtn" class="btn">🕸️ 知识图谱可视化</button>
       <button id="jumpChatTopBtn" class="btn">💬 大模型审图问答</button>
       <select id="samplePicker" class="samplepick" aria-label="加载内置示例图纸">
@@ -138,7 +139,9 @@
         <button class="reptab" data-reptab="ontology" role="tab" aria-selected="false">本体图谱语义增强 (KG V2) <span id="ontTabBadge" class="tabpill">—</span></button>
         <button class="reptab" data-reptab="completeness" role="tab" aria-selected="false">信息提取完整度全景 <span id="compTabBadge" class="tabpill">—</span></button>
         <button class="reptab" data-reptab="edm" role="tab" aria-selected="false">参数与公差明细 (EDM)</button>
-        <button class="reptab" data-reptab="tools" role="tab" aria-selected="false">跨图配合 / 版本对比</button>
+        <button class="reptab" data-reptab="step3d" role="tab" aria-selected="false">🧊 3D 数模与三源对账 <span id="step3dTabBadge" class="tabpill">—</span></button>
+        <button class="reptab" data-reptab="memory" role="tab" aria-selected="false">🧠 记忆与本体自迭代 <span id="memoryTabBadge" class="tabpill">—</span></button>
+        <button class="reptab" data-reptab="tools" role="tab" aria-selected="false">配合 / 尺寸链 / 版本对比</button>
         <button class="reptab" data-reptab="rules" role="tab" aria-selected="false">审核规则与标准依据</button>
       </div>
       <div class="rephead-right">
@@ -174,6 +177,16 @@
     <!-- Tab 3: Structured EDM Parameter Table for Current Drawing -->
     <div id="tab-edm" class="tabbody" hidden>
       <div id="edmPanel" class="edmpanel"></div>
+    </div>
+
+    <!-- Tab 3.5: 3D STEP Lightweight Analyzer & 2D/3D/DFM Three-Source Cross-Check -->
+    <div id="tab-step3d" class="tabbody" hidden>
+      <div id="step3dPanel" class="step3dpanel"></div>
+    </div>
+
+    <!-- Tab 3.8: Four-Layer Local Memory & Controlled Ontology Self-Iteration -->
+    <div id="tab-memory" class="tabbody" hidden>
+      <div id="memoryPanel" class="mempanel"></div>
     </div>
 
     <!-- Tab 3: On-Demand Cross-Drawing Fit & Version Diff Tools -->
@@ -215,6 +228,34 @@
           <div id="diffPanel" class="diffpanel singlecol"></div>
         </article>
       </div>
+
+      <!-- 1D Tolerance Stackup Calculator (Worst-Case + RSS 3σ) -->
+      <article class="card stackcard" style="margin-top:14px">
+        <div class="cardhead">
+          <div>
+            <span class="badge accentbadge">1D 尺寸链叠加 · 极值法 + RSS (3σ)</span>
+            <h3>装配封闭环公差叠加与方差贡献分析</h3>
+          </div>
+          <div class="presetfits">
+            <button class="tinybtn" id="stackLoadCurrentBtn">载入当前图尺寸</button>
+            <button class="tinybtn" id="stackDemoBtn">加载轴向间隙 3 环演示</button>
+            <button class="tinybtn" id="stackAddRowBtn">+ 添加组成环</button>
+          </div>
+        </div>
+        <div class="stackgrid">
+          <div>
+            <div class="stackhead-row"><span>增/减环</span><span>组成环名称</span><span>名义 (mm)</span><span>上偏差</span><span>下偏差</span><span></span></div>
+            <div id="stackRows"></div>
+          </div>
+          <div class="stackright">
+            <div class="fitform" style="margin-top:0">
+              <label>封闭环目标下限 (mm)<input id="stackMinInput" type="number" step="0.01" value="0.05"></label>
+              <label>封闭环目标上限 (mm)<input id="stackMaxInput" type="number" step="0.01" value="0.50"></label>
+            </div>
+            <div id="stackResultBox" class="fitresult"></div>
+          </div>
+        </div>
+      </article>
     </div>
 
     <!-- Tab 4: Audit Rule Ledger & Standards Reference -->
@@ -364,6 +405,68 @@
   </div>
 </aside>
 
+<!-- Modal 3: Backend Demo Studio & Client Presentation Settings -->
+<div id="demoConfigModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="demoModalTitle">
+  <div class="modal-card wide">
+    <div class="modal-head">
+      <div>
+        <h3 id="demoModalTitle">🎛️ 客户演示后台配置（Demo Studio）</h3>
+        <small>控制对外展示的成熟模块、品牌抬头与界面纯净度；保存后持久化至本地后台 <code>kg/demo_config.json</code>（随时按 <code>Alt+Shift+D</code> 或连点左上角 Logo 3 次唤出）</small>
+      </div>
+      <button type="button" class="modal-close" id="closeDemoModalBtn" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="demo-preset-bar">
+        <button type="button" class="dpreset-btn" data-dpreset="client_showcase"><b>🏆 客户精选展示</b><small>最成熟 4 大核心模块 · 界面极简纯净</small></button>
+        <button type="button" class="dpreset-btn" data-dpreset="memory_showcase"><b>🧠 本体与自迭代专题</b><small>精选 4 模块 + 记忆/沙箱审批闭环</small></button>
+        <button type="button" class="dpreset-btn" data-dpreset="engineer_full"><b>🔧 工程师完整模式</b><small>展开全部 9 页签、底层日志与兜底工具</small></button>
+      </div>
+
+      <div class="demo-sec">
+        <h4>1. 客户定制抬头与主视觉文案</h4>
+        <div class="mgrid2">
+          <label class="mfield"><span>左上角品牌名</span><input id="dcBrandTitle" type="text"></label>
+          <label class="mfield"><span>顶部副标题</span><input id="dcBrandSub" type="text"></label>
+        </div>
+        <label class="mfield"><span>页面主标题</span><input id="dcHeroTitle" type="text"></label>
+        <label class="mfield"><span>页面说明文案</span><input id="dcHeroDesc" type="text"></label>
+      </div>
+
+      <div class="demo-sec">
+        <h4>2. 前台展示模块开关（按汇报节奏自由组合）</h4>
+        <div class="demo-chkgrid" id="dcTabChecks">
+          <label><input type="checkbox" data-dctab="report"> 详细审核问题报告（核心）</label>
+          <label><input type="checkbox" data-dctab="kggraph"> 🕸️ 交互式知识图谱（核心）</label>
+          <label><input type="checkbox" data-dctab="ontology"> 本体图谱语义增强 IOF/QUDT（核心）</label>
+          <label><input type="checkbox" data-dctab="step3d"> 🧊 3D 数模与 DFM 三源对账（核心）</label>
+          <label><input type="checkbox" data-dctab="memory"> 🧠 记忆与本体自迭代（专题）</label>
+          <label><input type="checkbox" data-dctab="tools"> 配合 / 尺寸链 / 版本对比（进阶）</label>
+          <label><input type="checkbox" data-dctab="completeness"> 信息提取完整度全景（偏技术）</label>
+          <label><input type="checkbox" data-dctab="edm"> 参数与公差明细 EDM（偏技术）</label>
+          <label><input type="checkbox" data-dctab="rules"> 审核规则与标准依据（偏技术）</label>
+        </div>
+      </div>
+
+      <div class="demo-sec">
+        <h4>3. 界面降噪与防“半成品感”开关</h4>
+        <div class="demo-chkgrid">
+          <label><input type="checkbox" id="dcCleanTopbar"> 精简顶部与操作栏（隐藏模糊图兜底、JSON、AI 归类等工程按钮）</label>
+          <label><input type="checkbox" id="dcHideDemoHint"> 隐藏“内置示例图纸”灰条提示</label>
+          <label><input type="checkbox" id="dcHideRawMem"> 记忆页隐藏底层 JSONL 原始反馈日志表</label>
+          <label><input type="checkbox" id="dcHideUnknowns"> 客户精选结论过滤（隐藏待补证 UNKNOWN 项，突出确定性结论）</label>
+          <label><input type="checkbox" id="dcKioskHideBtn"> 投屏极简模式（隐藏顶部「演示后台」按钮，连点 Logo 3 次或 Alt+Shift+D 唤出）</label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span id="dcSaveHint" style="font-size:12px;color:#556b64">也支持 URL 快速切换：<code>?mode=client</code> / <code>?mode=memory</code> / <code>?mode=full</code></span>
+      <div class="grow"></div>
+      <button type="button" class="tinybtn" id="resetDemoConfigBtn">恢复客户精选默认</button>
+      <button type="button" class="btn primary" id="saveDemoConfigBtn" style="height:36px;font-size:13.5px">保存配置并立即生效</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" role="status"></div>
-<script type="module" src="app.js?v=20261202a"></script>
+<script type="module" src="app.js?v=20261218a"></script>
 </body></html>

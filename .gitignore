@@ -1,7 +1,10 @@
 .DS_Store
 __pycache__/
 *.py[cod]
+*.log
 .venv/
 .idea/
 .vscode/
 node_modules/
+kg/candidates/snapshots/
+kg/candidates/.sandbox_*/
