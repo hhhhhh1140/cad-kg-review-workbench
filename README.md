@@ -1,65 +1,81 @@
-# 图析 · CAD 工程图纸智能解析 · V2 工程知识图谱与大模型审图一体化工作台
+# 图析 · Engineering Agent（2D / 3D CAD 智能审图 · IOF/QUDT 工程本体 · 受控自迭代工作台）
 
 <p>
   <a href="https://hhhhhh1140.github.io/cad-kg-review-workbench/"><strong>🌐 在线体验工作台 (GitHub Pages)</strong></a>
   &nbsp;·&nbsp;
-  <a href="docs/sample/flange-housing.pdf">📄 下载综合复杂样图 PDF（法兰轴承座 · 42 项）</a>
+  <a href="CHANGELOG.md">📋 版本变更日志 (v2.0.0)</a>
+  &nbsp;·&nbsp;
+  <a href="docs/sample/flange-housing.pdf">📄 示例样图 PDF（法兰轴承座）</a>
   &nbsp;·&nbsp;
   <a href="kg/viewer/index.html">🕸️ 离线独立图谱浏览页</a>
 </p>
 
-> **100% 浏览器本地运行 · 零后端依赖 · API 密钥仅存本地浏览器**  
-> 本仓库将 **CAD 六阶段矢量/AIGDT/OCR 解析引擎**、**五层 EDM + 23 条确定性工程审图规则**、**六层 V2 工程本体交互式知识图谱（263 实体 · 373 关系 · 70 术语）**、**多协议大模型 API 审图对话助手** 以及 **模糊/异常 PDF 四级备用兜底引擎** 整合为单一自包含项目。
+> **纯本地离线运行 · 密钥仅存浏览器 · 确定性工程规则 + 国际标准本体 + 受控自迭代闭环**  
+> 本工作台整合 **2D 六阶段矢量/OCR 解析与全量 ISO 286-1 审图引擎**、**3D STEP B-Rep 几何与 DFM 审查引擎**、**L1–L4 模块化工程本体（对齐 IOF Core / BFO 2020 + QUDT v2.1 + PROV-O）**、**四层本地记忆工程与三道沙箱门禁自迭代**、**多模态大模型审图问答** 以及 **Demo Studio 客户演示后台配置**。
 
 ---
 
-## 一、核心能力全景
+## 一、v2.0.0 核心能力全景
 
-### 1. 六阶段 CAD 矢量解析与 23 条工程规范审核
-- 融合 PDF `constructPath` 矢量几何拓扑、AIGDT 工程符号解码、Union-Find 标题栏/变体表网格重建与靶向局部 OCR。
-- 内置 14 条国标制图/GPS/公差带规则 + 9 条精成摇窗电机 V2 本体图模式规则（DRB 材料、EPDM 历史失效禁忌、大壳与塑料齿轮盒本体消歧、O 形圈预拉伸率窗口核算、跨图 `matesWith` 风险传导），严格贯彻 `UNKNOWN ≠ PASS` 防误判原则。
-- 支持 **跨图轴—孔微米级配合间隙计算 (`GB/T 1800.2`)**、**同图号跨版本差异复审 (`Semantic Diff`)**、**信息提取完整度全景** 与 **一键导出 V2 本体子图 JSON / Markdown 审图报告**。
+### 1. 2D 工程图深度审核与尺寸链计算 (`docs/review-engine.js`)
+- **完整 ISO 286-1 / GB/T 1800.1–1800.2 公差带引擎**：覆盖 `0~500 mm`、`IT01~IT18` 与全部基本偏差代号 `a–z` / `A–Z`，自动继承 `GB/T 1804` 未注线性及角度公差。
+- **22 条确定性 2D 规则 + 9 条企业 DRB 本体规则**：新增公制螺纹螺距/盲孔深径比审查（`R-DIM-04`）、更改栏目标图面落地核对（`R-DIM-05`）、GD&T 基准框禁用字母与修饰符规则（`R-GDT-04`），贯彻 `UNKNOWN ≠ PASS` 零假阳性防线。
+- **工程工具箱**：支持跨图轴—孔极限配合校核（`GB/T 1800.2`）、同图号跨版本语义差异复审（`Semantic Diff` + 依赖索引重检）与 **1D 尺寸链公差叠加计算器（极值法 + RSS 3σ + 方差贡献 %）**。
 
-### 2. 融合式交互知识图谱可视化 (`docs/kg-explorer.js`)
-- 内嵌离线 `vis-network` 图谱画布，将 **底座 263 实体知识图谱** 与 **当前上传 CAD 图纸动态实例化的本体子图** 实时融合。
-- 支持一键切换 **「🎯 当前解析图纸融合图谱」**、**「🌐 全部底座+当前图」** 及 6 大工程评审专题视角（V28 密封圈 NBR 推理、斜齿轮 Ø27 动态密封面、V28 大壳双变体、历史失效 FMEA 闭环、V28 减速箱 BOM、4 大国标与 DRB 体系）。
-- 支持 6 大语义层筛选、一跳星形聚焦、深浅画布、全屏展开、PBC 原件证据溯源，并实现 **图谱节点 ↔ 左侧 CAD 原图标注 ↔ AI 审图对话** 三向联动。
+### 2. 3D STEP B-Rep 拓扑解析与 2D / 3D / DFM 三源对账 (`docs/step-analyzer.js`)
+- 纯浏览器/Node 端解析 AP203/AP214/AP242 STEP 文件（兼容 Inventor / NX / SolidWorks 弧度与角度自动识别），支持 10 MB 级装配件毫秒级解析。
+- 自动分离多实体、利用法向 `same_sense` 区分 **内孔** 与 **外凸台/立柱**（计算 `L/D` 与 `H/D`）、`O(N)` 反向平面对 **壁厚分布直方图分析**、**X/Y/Z 多轴拔模角与侧抽芯滑块分析**、**多实体 AABB 空间重叠检测**。
+- 内置 `R-3D-01` ~ `R-3D-10` 共 10 条 3D/DFM 审查规则、**3D-to-3D 跨版本对比**、**模具 DFM PPTX 解析对账**，并提供 **3 模式交互 3D 画布**（CAD 线框 / 🔥 DFM 拔模侧孔热图 / 🔵 内孔 vs 🟢 凸台）。
 
-### 3. API 驱动的大模型审图对话助手 (`docs/llm-assistant.js`)
-- 纯浏览器前端直连，支持 **DeepSeek、阿里云百炼（通义千问 VL）、硅基流动、OpenAI / OpenRouter / 本地 Ollama、智谱 GLM、Google Gemini、Anthropic Claude**，支持一键连通性测试与流式输出。
-- 自动注入当前图纸的标题栏元数据、质量体检、全部规则结论、V2 本体多跳推理上下文与提取明细清单。
-- 支持 **👁️ 附带原图视觉（多模态）**，并将回答中的 `[R-xxx]` / `[JC-R-xxx]` 规则引用与 `[#NN]` 提取项序号自动渲染为可点击定位左侧原图的交互标签。
+### 3. L1–L4 模块化工程本体（IOF Core / BFO + QUDT v2.1）(`kg/modules/`, `docs/ontology-kg.js`, `docs/kg-explorer.js`)
+- 将本体重构为四层可复用包：`L1 工业核心层`、`L2 通用工程域`、`L3 电机与模具行业层`、`L4 企业专有层`（40 类 · 46 关系 · 265 实体 · 382 边 · 0 孤儿节点）。
+- 100% 映射 `iof_uri` 与 `bfo_uri`，集成 **QUDT v2.1**（14 标准单位 · 13 物理量纲 · 跨量纲换算防呆护栏）。
+- 自动编译输出标准 **JSON-LD**（`kg/data/unified_kg_v2.json`）与 **W3C OWL 2 / RDF Turtle**（`kg/data/industrial_ontology_v2.ttl`），前端图谱支持 L1–L4 过滤、三向原图定位与一键导出 `.ttl` / `.json`。
 
-### 4. 模糊 / 扫描 / 异常 PDF 四级备用解决方案
-- **第 0 级 · 自动清晰度与图层预检 (`diagnosePageQuality` + `R-DOC-QUAL`)**：实时计算边缘拉普拉斯清晰度与对比度，自动拦截伪矢量水印扫描件与 CMap 乱码字体，并触发防误判护栏。
-- **第 1 级 · 纯本地 CV 增强重解析**：`3.2×` 超采样 + 动态对比度拉伸去底灰 + `3×3` Unsharp Mask 锐化卷积 + 重叠网格切片 OCR。
-- **第 2 级 · 多模态大模型 (VLM) 分区高清切片兜底**：自动裁切「全页总览 + 标题栏/技术要求局部 + 主视图公差局部」送入视觉大模型结构化提取并接入本体审图规则。
-- **第 3 级 · 人机协同局部 3× 框选精识**：画布开启高对比清晰度增强，对模糊微米级公差直接拉框执行 3 倍放大锐化 OCR 或单框 VLM 识图。
-- **第 4 级 · 侧车 JSON 导入与源头治理**：支持直接导入结构化 JSON 补齐，并给出原生 CAD 矢量 PDF / 300~600 DPI 扫描 / DXF & STEP PMI 导出规范。
+### 4. 四层本地记忆工程与三道沙箱门禁自迭代 (`kg/memory/`, `kg/evolve_ontology.py`, `docs/memory-engine.js`)
+- **四层记忆架构**：工作记忆（当前会话）· 情景记忆（历史判例召回，非阻塞参考）· 语义记忆（厂商别名/同义词库）· 程序记忆（人工复核与 90 天时效衰减偏离日志）。
+- **受控演进闭环（OCP）**：自动捕获图纸中的本体/QUDT 缺口 → 聚类生成标准化 OCP 变更提案 → **隔离沙箱跑通三道门禁**（Schema 结构校验 + IOF/QUDT 本体零孤儿校验 + 18 项回归盲测零退化）→ 经专家人工审批后原子化发版并留存快照支持回滚。
+
+### 5. Demo Studio 客户演示后台 (`kg/demo_config.json`, `start_workbench.py`)
+- 内置 3 套一键预设与 URL 快速切换，解决复杂工程能力对外展示过载问题：
+  - `?mode=client`：**客户精选展示**（默认仅亮出最成熟的 4 大核心页签，隐藏底层日志与工程调试按钮）
+  - `?mode=memory`：**本体与自迭代专题**（核心 4 页 + 记忆/沙箱审批闭环）
+  - `?mode=full`：**工程师完整模式**（展开全部 9 页签与四级模糊图兜底救援）
+- 支持客户品牌抬头定制、投屏极简隐藏后台按钮（按 `Alt+Shift+D` 或连点左上角 Logo 3 次唤出）。
 
 ---
 
 ## 二、快速开始
 
-### 1. 本地一键启动工作台
+### 1. 本地启动工作台（推荐，含记忆持久化与演示后台 API）
 
 ```bash
-python3 start_workbench.py
+python3 start_workbench.py --port 8176
 ```
 
-启动后自动打开 <http://127.0.0.1:8176/>。
+启动后访问：
+- 客户精选模式：<http://127.0.0.1:8176/?mode=client>
+- 本体与自迭代专题：<http://127.0.0.1:8176/?mode=memory>
+- 工程师完整模式：<http://127.0.0.1:8176/?mode=full>
 
-### 2. CLI 自动化评测与 V2 本体校验
+### 2. 本体编译校验、自迭代 CLI 与自动化盲测
 
 ```bash
-# 基准回归评测（环境要求：Node.js >= 20，系统已安装 tesseract）
+# 重新编译 L1-L4 本体并生成 JSON-LD + OWL/RDF Turtle，再执行全量校验
+python3 kg/build_v2_kg.py && python3 kg/validate_v2.py
+
+# 运行 18 项 Track-B 无偏回归盲测（要求 Node.js >= 20）
+node scripts/evaluate.mjs --track-b
+
+# 运行标准样图 Ground-Truth 精度评测（Precision / Recall / F1 / IoU）
 node scripts/evaluate.mjs docs/sample/flange-housing.pdf docs/sample/flange-housing.json
 
-# 校验 V2 工程知识图谱 Schema、类型一致性与连通性
-python3 kg/validate_v2.py
+# CLI 体验 3D STEP 分析与 DFM 审查
+node scripts/evaluate.mjs --step path/to/part.stp --dfm path/to/dfm.pptx
 
-# 批量解析 CAD PDF 并校验动态 V2 本体子图
-python3 kg/parse_cad_with_kg.py docs/sample/flange-housing.pdf
+# CLI 体验受控本体自迭代（聚类提案 → 沙箱三门禁验证）
+python3 kg/evolve_ontology.py propose
+python3 kg/evolve_ontology.py list
 ```
 
 ---
@@ -68,24 +84,33 @@ python3 kg/parse_cad_with_kg.py docs/sample/flange-housing.pdf
 
 ```text
 cad-kg-review-workbench/
-├── docs/                       # GitHub Pages 静态部署根目录（纯浏览器离线工作台）
-│   ├── index.html              # 主界面（CAD预览 / 审核问题 / AI问答 / 交互图谱 / 兜底中心）
-│   ├── app.js                  # 工作台状态管理与三向联动逻辑
+├── docs/                       # GitHub Pages 静态部署与工作台前端
+│   ├── index.html              # 主工作台（双栏审图 / 9大页签 / AI问答抽屉 / 3大弹窗）
+│   ├── app.js                  # 状态管理、三向联动、Demo Studio 渲染控制
 │   ├── recognition.js          # 六阶段 CAD 矢量解析 + 清晰度诊断 + CV 锐化 + 局部 3× OCR
-│   ├── review-engine.js        # 五层 EDM + 23 条工程审图规则 + 跨图配合 + 版本 Diff
-│   ├── ontology-kg.js          # V2 工程本体知识图谱底座与多跳图模式推理引擎
-│   ├── kg-explorer.js          # vis-network 融合式交互知识图谱可视化组件
-│   ├── llm-assistant.js        # 多协议 API 大模型审图对话 + 多模态 VLM 兜底精析
-│   ├── style.css               # 响应式工作台样式
-│   ├── sample/                 # 内置公开演示样图（PDF / WebP / 标准 JSON）
-│   └── vendor/                 # 本地离线依赖（PDF.js、Tesseract.js、中英语言包、vis-network）
-├── kg/                         # V2 工程本体知识图谱完整构建与校验资产
-│   ├── schema/                 # ontology_v2.schema.json (6 层 TBox 契约)
-│   ├── data/                   # unified_kg_v2.json、CSV 图表、标准术语表与子图
-│   ├── reports/                # 自动化校验报告与本体增强解析报告
-│   ├── viewer/                 # 独立离线 HTML 知识图谱浏览页
-│   └── *.py                    # 图谱构建、Schema 校验、可视化导出与批量 CAD 解析脚本
-├── scripts/evaluate.mjs        # Node.js 离线无真值体检 + Ground-Truth P/R/F1 评测脚本
-├── preview/                    # 架构与界面预览图
-└── start_workbench.py          # 一键本地启动脚本
+│   ├── review-engine.js        # 五层 EDM + ISO 286-1 公差带 + 22条2D规则 + 1D尺寸链
+│   ├── step-analyzer.js        # 3D STEP B-Rep 解析 + 拔模/壁厚/孔柱 DFM + 3D Diff + Canvas视口
+│   ├── ontology-kg.js          # V2.1 L1-L4 本体运行时 + QUDT 换算 + JSON-LD/TTL 导出
+│   ├── kg-explorer.js          # vis-network 融合式交互图谱（含 L1-L4 与 IOF/QUDT 检视）
+│   ├── memory-engine.js        # 四层记忆召回、本体缺口捕手与 OCP 审批前端引擎
+│   ├── llm-assistant.js        # 多协议大模型审图对话（注入 2D/3D/本体/历史判例上下文）
+│   ├── style.css               # 响应式样式与客户纯净投屏样式
+│   ├── sample/                 # 内置公开演示样图（PDF / WebP / Ground-Truth JSON）
+│   └── vendor/                 # 本地离线依赖（PDF.js、Tesseract.js、vis-network）
+├── kg/                         # L1-L4 工程本体、记忆存储与演进管线
+│   ├── modules/                # l1_industrial_core ~ l4_enterprise_jingcheng 模块化源码
+│   ├── schema/                 # ontology_v2.schema.json (V2.1 Schema 契约)
+│   ├── data/                   # unified_kg_v2.json (JSON-LD)、industrial_ontology_v2.ttl (OWL/RDF)、CSV
+│   ├── memory/                 # 四层本地记忆文件（情景判例 / 语义别名 / 程序反馈 JSONL）
+│   ├── candidates/proposals/   # 已通过沙箱三门禁验证的 OCP 本体变更提案
+│   ├── reports/                # 自动化校验报告（JSON / Markdown）
+│   ├── viewer/                 # 离线独立 HTML 知识图谱浏览页
+│   ├── demo_config.json        # Demo Studio 客户演示后台持久化配置
+│   ├── build_v2_kg.py          # 模块化本体编译与 TTL 导出脚本
+│   ├── validate_v2.py          # 本体结构、IOF/BFO 对齐、QUDT 与连通性校验脚本
+│   └── evolve_ontology.py      # OCP 聚类、隔离沙箱三道门禁验证、审批合入与回滚引擎
+├── scripts/evaluate.mjs        # Node.js 离线评测 CLI（2D GT / 18项 Track-B / 3D STEP / DFM）
+├── start_workbench.py          # 本地工作台服务（静态托管 + Memory / Ontology / Demo Studio API）
+├── CHANGELOG.md                # 语义化版本变更日志
+└── README.md                   # 项目总览文档
 ```
