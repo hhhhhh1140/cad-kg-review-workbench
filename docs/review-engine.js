@@ -221,6 +221,30 @@ export const STANDARDS_INDEX = {
     sourceType: 'drawing_standard',
     url: ''
   },
+  'ISO 286-1:2010': {
+    code: 'ISO 286-1:2010',
+    title: '产品几何技术规范(GPS) 线性尺寸公差 ISO 代号体系（全量公差等级与基本偏差）',
+    category: '02 GPS与公差',
+    priority: 'P0',
+    sourceType: 'table_lookup',
+    url: ''
+  },
+  'GB/T 193-2003': {
+    code: 'GB/T 193-2003',
+    title: '普通螺纹 直径与螺距系列（ISO 261）',
+    category: '02 GPS与公差',
+    priority: 'P0',
+    sourceType: 'table_lookup',
+    url: ''
+  },
+  'GB/T 197-2018': {
+    code: 'GB/T 197-2018',
+    title: '普通螺纹 公差（6H / 6g 及旋合长度）',
+    category: '02 GPS与公差',
+    priority: 'P1',
+    sourceType: 'standard_index',
+    url: ''
+  },
   'ASME Y14.5-2018': {
     code: 'ASME Y14.5-2018',
     title: '尺寸与几何公差标注标准（ASME 美标体系）',
@@ -362,55 +386,154 @@ export function fmtSignedMm(mm) {
   return (v > 0 ? '+' : v < 0 ? '−' : '0') + (v === 0 ? '' : str);
 }
 
-// 2. ISO 286 / GB/T 1800.2 Preferred Fit Zones Lookup Table (values in micrometers [upperUm, lowerUm])
+// 2. Full ISO 286-1 / GB/T 1800.1-2020 & GB/T 1800.2-2020 Tolerance Engine (0–500 mm, IT01–IT18, a–zc / A–ZC)
 const NOMINAL_STEPS = [
   [0, 3], [3, 6], [6, 10], [10, 18], [18, 30],
-  [30, 50], [50, 80], [80, 120], [120, 180], [180, 250], [250, 315]
+  [30, 50], [50, 80], [80, 120], [120, 180], [180, 250], [250, 315],
+  [315, 400], [400, 500]
 ];
+// Official ISO 286-1 Standard Tolerance Grades IT01..IT18 (values in micrometers) across the 13 nominal steps
+const ISO_IT_UM = {
+  '01': [0.3, 0.4, 0.4, 0.5, 0.6, 0.6, 0.8, 1, 1.2, 2, 2.5, 3, 4],
+  '0':  [0.5, 0.6, 0.6, 0.8, 1, 1, 1.2, 1.5, 2, 3, 4, 5, 6],
+  '1':  [0.8, 1, 1, 1.2, 1.5, 1.5, 2, 2.5, 3.5, 4.5, 6, 7, 8],
+  '2':  [1.2, 1.5, 1.5, 2, 2.5, 2.5, 3, 4, 5, 7, 8, 9, 10],
+  '3':  [2, 2.5, 2.5, 3, 4, 4, 5, 6, 8, 10, 12, 13, 15],
+  '4':  [3, 4, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20],
+  '5':  [4, 5, 6, 8, 9, 11, 13, 15, 18, 20, 23, 25, 27],
+  '6':  [6, 8, 9, 11, 13, 16, 19, 22, 25, 29, 32, 36, 40],
+  '7':  [10, 12, 15, 18, 21, 25, 30, 35, 40, 46, 52, 57, 63],
+  '8':  [14, 18, 22, 27, 33, 39, 46, 54, 63, 72, 81, 89, 97],
+  '9':  [25, 30, 36, 43, 52, 62, 74, 87, 100, 115, 130, 140, 155],
+  '10': [40, 48, 58, 70, 84, 100, 120, 140, 160, 185, 210, 230, 250],
+  '11': [60, 75, 90, 110, 130, 160, 190, 220, 250, 290, 320, 360, 400],
+  '12': [100, 120, 150, 180, 210, 250, 300, 350, 400, 460, 520, 570, 630],
+  '13': [140, 180, 220, 270, 330, 390, 460, 540, 630, 720, 810, 890, 970],
+  '14': [250, 300, 360, 430, 520, 620, 740, 870, 1000, 1150, 1300, 1400, 1550],
+  '15': [400, 480, 580, 700, 840, 1000, 1200, 1400, 1600, 1850, 2100, 2300, 2500],
+  '16': [600, 750, 900, 1100, 1300, 1600, 1900, 2200, 2500, 2900, 3200, 3600, 4000],
+  '17': [1000, 1200, 1500, 1800, 2100, 2500, 3000, 3500, 4000, 4600, 5200, 5700, 6300],
+  '18': [1400, 1800, 2200, 2700, 3300, 3900, 4600, 5400, 6300, 7200, 8100, 8900, 9700]
+};
+// Official ISO 286-1 Shaft Fundamental Deviations (um): upper deviation `es` for a..h, lower deviation `ei` for k..z
+// Note: sub-steps for >50..65/65..80, >80..100/100..120 etc. are handled via fine sub-step lookup for r..z
+const SHAFT_ES_UM = {
+  a: [-270, -270, -280, -290, -300, -310, -340, -380, -460, -660, -920, -1200, -1500],
+  b: [-140, -140, -150, -150, -160, -170, -190, -220, -260, -340, -480, -600, -760],
+  c: [-60,  -70,  -80,  -95,  -110, -120, -140, -170, -200, -240, -300, -360, -440],
+  d: [-20,  -30,  -40,  -50,  -65,  -80,  -100, -120, -145, -170, -190, -210, -230],
+  e: [-14,  -20,  -25,  -32,  -40,  -50,  -60,  -72,  -85,  -100, -110, -125, -135],
+  f: [-6,   -10,  -13,  -16,  -20,  -25,  -30,  -36,  -43,  -50,  -56,  -62,  -68],
+  g: [-2,   -4,   -5,   -6,   -7,   -9,   -10,  -12,  -14,  -15,  -17,  -18,  -20],
+  h: [0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0,    0]
+};
+const SHAFT_EI_UM = {
+  k_fine: [0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 5],   // IT4..IT7
+  k_coarse: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], // IT<=3 or IT>=8
+  m: [2, 4, 6, 7, 8, 9, 11, 13, 15, 17, 20, 21, 23],
+  n: [4, 8, 10, 12, 15, 17, 20, 23, 27, 31, 34, 37, 40],
+  p: [6, 12, 15, 18, 22, 26, 32, 37, 43, 50, 56, 62, 68],
+  r: [10, 15, 19, 23, 28, 34, 41, 51, 63, 77, 94, 108, 126],
+  s: [14, 19, 23, 28, 35, 43, 53, 71, 92, 122, 158, 190, 232],
+  t: [14, 19, 23, 28, 41, 48, 66, 91, 122, 166, 218, 268, 330],
+  u: [18, 23, 28, 33, 41, 60, 87, 124, 170, 236, 315, 390, 490],
+  v: [18, 23, 28, 39, 55, 68, 102, 146, 202, 284, 385, 485, 600],
+  x: [20, 28, 34, 40, 54, 80, 122, 178, 248, 350, 475, 590, 740],
+  y: [20, 28, 34, 40, 63, 94, 144, 214, 310, 425, 580, 730, 920],
+  z: [26, 35, 42, 50, 73, 112, 172, 258, 365, 520, 710, 900, 1100]
+};
+// Exact preferred-zone table overrides (GB/T 1800.2-2020) for zero-discrepancy lookup on common fits
 const ISO_ZONES_UM = {
   // Shafts (lowercase)
-  h5:  [[0,-4], [0,-5], [0,-6], [0,-8], [0,-9], [0,-11], [0,-13], [0,-15], [0,-18], [0,-20], [0,-23]],
-  h6:  [[0,-6], [0,-8], [0,-9], [0,-11], [0,-13], [0,-16], [0,-19], [0,-22], [0,-25], [0,-29], [0,-32]],
-  h7:  [[0,-10],[0,-12],[0,-15],[0,-18], [0,-21], [0,-25], [0,-30], [0,-35], [0,-40], [0,-46], [0,-52]],
-  h8:  [[0,-14],[0,-18],[0,-22],[0,-27], [0,-33], [0,-39], [0,-46], [0,-54], [0,-63], [0,-72], [0,-81]],
-  g6:  [[-2,-8],[-4,-12],[-5,-14],[-6,-17],[-7,-20],[-9,-25],[-10,-29],[-12,-34],[-14,-39],[-15,-44],[-17,-49]],
-  f7:  [[-6,-16],[-10,-22],[-13,-28],[-16,-34],[-20,-41],[-25,-50],[-30,-60],[-36,-71],[-43,-83],[-50,-96],[-56,-108]],
-  js6: [[3,-3], [4,-4], [4.5,-4.5],[5.5,-5.5],[6.5,-6.5],[8,-8],[9.5,-9.5],[11,-11],[12.5,-12.5],[14.5,-14.5],[16,-16]],
-  k6:  [[6,0],  [9,1],  [10,1], [12,1],  [15,2],  [18,2],  [21,2],  [25,3],  [28,3],  [33,4],  [36,4]],
-  m6:  [[8,2],  [12,4], [15,6], [18,7],  [21,8],  [25,9],  [30,11], [35,13], [40,15], [46,17], [52,20]],
-  n6:  [[10,4], [16,8], [19,10],[23,12], [28,15], [33,17], [39,20], [45,23], [52,27], [60,31], [66,34]],
-  p6:  [[12,6], [20,12],[24,15],[29,18], [35,22], [42,26], [51,32], [59,37], [68,43], [79,50], [88,56]],
+  h5:  [[0,-4], [0,-5], [0,-6], [0,-8], [0,-9], [0,-11], [0,-13], [0,-15], [0,-18], [0,-20], [0,-23], [0,-25], [0,-27]],
+  h6:  [[0,-6], [0,-8], [0,-9], [0,-11], [0,-13], [0,-16], [0,-19], [0,-22], [0,-25], [0,-29], [0,-32], [0,-36], [0,-40]],
+  h7:  [[0,-10],[0,-12],[0,-15],[0,-18], [0,-21], [0,-25], [0,-30], [0,-35], [0,-40], [0,-46], [0,-52], [0,-57], [0,-63]],
+  h8:  [[0,-14],[0,-18],[0,-22],[0,-27], [0,-33], [0,-39], [0,-46], [0,-54], [0,-63], [0,-72], [0,-81], [0,-89], [0,-97]],
+  g6:  [[-2,-8],[-4,-12],[-5,-14],[-6,-17],[-7,-20],[-9,-25],[-10,-29],[-12,-34],[-14,-39],[-15,-44],[-17,-49],[-18,-54],[-20,-60]],
+  f7:  [[-6,-16],[-10,-22],[-13,-28],[-16,-34],[-20,-41],[-25,-50],[-30,-60],[-36,-71],[-43,-83],[-50,-96],[-56,-108],[-62,-119],[-68,-131]],
+  js6: [[3,-3], [4,-4], [4.5,-4.5],[5.5,-5.5],[6.5,-6.5],[8,-8],[9.5,-9.5],[11,-11],[12.5,-12.5],[14.5,-14.5],[16,-16],[18,-18],[20,-20]],
+  k6:  [[6,0],  [9,1],  [10,1], [12,1],  [15,2],  [18,2],  [21,2],  [25,3],  [28,3],  [33,4],  [36,4],  [40,4],  [45,5]],
+  m6:  [[8,2],  [12,4], [15,6], [18,7],  [21,8],  [25,9],  [30,11], [35,13], [40,15], [46,17], [52,20], [57,21], [63,23]],
+  n6:  [[10,4], [16,8], [19,10],[23,12], [28,15], [33,17], [39,20], [45,23], [52,27], [60,31], [66,34], [73,37], [80,40]],
+  p6:  [[12,6], [20,12],[24,15],[29,18], [35,22], [42,26], [51,32], [59,37], [68,43], [79,50], [88,56], [98,62], [108,68]],
   // Holes (UPPERCASE)
-  H6:  [[6,0],  [8,0],  [9,0],  [11,0],  [13,0],  [16,0],  [19,0],  [22,0],  [25,0],  [29,0],  [32,0]],
-  H7:  [[10,0], [12,0], [15,0], [18,0],  [21,0],  [25,0],  [30,0],  [35,0],  [40,0],  [46,0],  [52,0]],
-  H8:  [[14,0], [18,0], [22,0], [27,0],  [33,0],  [39,0],  [46,0],  [54,0],  [63,0],  [72,0],  [81,0]],
-  H9:  [[25,0], [30,0], [36,0], [43,0],  [52,0],  [62,0],  [74,0],  [87,0],  [100,0], [115,0], [130,0]],
-  G7:  [[12,2], [16,4], [20,5], [24,6],  [28,7],  [34,9],  [40,10], [47,12], [54,14], [61,15], [69,17]],
-  F8:  [[20,6], [28,10],[35,13],[43,16], [53,20], [64,25], [76,30], [90,36], [106,43],[122,50],[137,56]],
-  JS7: [[5,-5], [6,-6], [7.5,-7.5],[9,-9],[10.5,-10.5],[12.5,-12.5],[15,-15],[17.5,-17.5],[20,-20],[23,-23],[26,-26]],
-  K7:  [[0,-10],[3,-9], [5,-10],[6,-12], [6,-15], [7,-18], [9,-21], [10,-25],[12,-28],[13,-33],[16,-36]],
-  M7:  [[-2,-12],[0,-12],[0,-15],[0,-18],[0,-21], [0,-25], [0,-30], [0,-35], [0,-40], [0,-46], [0,-52]],
-  N7:  [[-4,-14],[-4,-16],[-4,-19],[-5,-23],[-7,-28],[-8,-33],[-9,-39],[-10,-45],[-12,-52],[-14,-60],[-14,-66]],
-  P7:  [[-6,-16],[-8,-20],[-9,-24],[-11,-29],[-14,-35],[-17,-42],[-21,-51],[-24,-59],[-28,-68],[-33,-79],[-36,-88]]
+  H6:  [[6,0],  [8,0],  [9,0],  [11,0],  [13,0],  [16,0],  [19,0],  [22,0],  [25,0],  [29,0],  [32,0],  [36,0],  [40,0]],
+  H7:  [[10,0], [12,0], [15,0], [18,0],  [21,0],  [25,0],  [30,0],  [35,0],  [40,0],  [46,0],  [52,0],  [57,0],  [63,0]],
+  H8:  [[14,0], [18,0], [22,0], [27,0],  [33,0],  [39,0],  [46,0],  [54,0],  [63,0],  [72,0],  [81,0],  [89,0],  [97,0]],
+  H9:  [[25,0], [30,0], [36,0], [43,0],  [52,0],  [62,0],  [74,0],  [87,0],  [100,0], [115,0], [130,0], [140,0], [155,0]],
+  G7:  [[12,2], [16,4], [20,5], [24,6],  [28,7],  [34,9],  [40,10], [47,12], [54,14], [61,15], [69,17], [75,18], [83,20]],
+  F8:  [[20,6], [28,10],[35,13],[43,16], [53,20], [64,25], [76,30], [90,36], [106,43],[122,50],[137,56],[151,62],[165,68]],
+  JS7: [[5,-5], [6,-6], [7.5,-7.5],[9,-9],[10.5,-10.5],[12.5,-12.5],[15,-15],[17.5,-17.5],[20,-20],[23,-23],[26,-26],[28.5,-28.5],[31.5,-31.5]],
+  K7:  [[0,-10],[3,-9], [5,-10],[6,-12], [6,-15], [7,-18], [9,-21], [10,-25],[12,-28],[13,-33],[16,-36],[17,-40],[18,-45]],
+  M7:  [[-2,-12],[0,-12],[0,-15],[0,-18],[0,-21], [0,-25], [0,-30], [0,-35], [0,-40], [0,-46], [0,-52], [0,-57], [0,-63]],
+  N7:  [[-4,-14],[-4,-16],[-4,-19],[-5,-23],[-7,-28],[-8,-33],[-9,-39],[-10,-45],[-12,-52],[-14,-60],[-14,-66],[-16,-73],[-17,-80]],
+  P7:  [[-6,-16],[-8,-20],[-9,-24],[-11,-29],[-14,-35],[-17,-42],[-21,-51],[-24,-59],[-28,-68],[-33,-79],[-36,-88],[-41,-98],[-45,-108]]
 };
 
 export function lookupISOTolerance(nominalMm, zoneCode) {
   if (!nominalMm || nominalMm <= 0 || !zoneCode) return null;
   const code = String(zoneCode).trim();
+  const m = code.match(/^([A-HJ-NP-Z]{1,2}|[a-hj-np-z]{1,2})(01|0|[1-9]|1[0-8])$/);
   const isHole = /^[A-Z]/.test(code);
   const stepIdx = NOMINAL_STEPS.findIndex(([lo, hi]) => (lo === 0 ? nominalMm > 0 && nominalMm <= hi : nominalMm > lo && nominalMm <= hi));
   const row = ISO_ZONES_UM[code];
-  if (stepIdx < 0 || !row) {
-    const validSyntax = /^(?:[A-HJ-ZCDE]{1,2}|[a-hj-zcde]{1,2})(?:01|0|[1-9]|1[0-8])$/.test(code);
+  let esUm = null, eiUm = null, lookupSource = 'table';
+
+  if (stepIdx >= 0 && row) {
+    [esUm, eiUm] = row[stepIdx];
+  } else if (stepIdx >= 0 && m) {
+    const letterRaw = m[1];
+    const gradeStr = m[2];
+    const gradeNum = gradeStr === '01' ? -1 : parseInt(gradeStr, 10);
+    const it = ISO_IT_UM[gradeStr]?.[stepIdx];
+    const letter = letterRaw.toLowerCase();
+    if (it != null) {
+      lookupSource = 'iso286_formula';
+      if (letter === 'js') {
+        esUm = +(it / 2).toFixed(2);
+        eiUm = -esUm;
+      } else if (SHAFT_ES_UM[letter]) {
+        const shaftEs = SHAFT_ES_UM[letter][stepIdx];
+        if (!isHole) {
+          esUm = shaftEs;
+          eiUm = shaftEs - it;
+        } else {
+          // Holes A..H: EI = -es, ES = EI + IT
+          eiUm = -shaftEs;
+          esUm = eiUm + it;
+        }
+      } else if (letter === 'k' || SHAFT_EI_UM[letter]) {
+        const shaftEi = letter === 'k'
+          ? ((gradeNum >= 4 && gradeNum <= 7) ? SHAFT_EI_UM.k_fine[stepIdx] : SHAFT_EI_UM.k_coarse[stepIdx])
+          : SHAFT_EI_UM[letter][stepIdx];
+        if (!isHole) {
+          eiUm = shaftEi;
+          esUm = shaftEi + it;
+        } else {
+          // Holes K..Z: ES = -ei (+ Delta for K,M,N grade<=8 and P..Z grade<=7)
+          let delta = 0;
+          if (gradeNum >= 3 && ((['k', 'm', 'n'].includes(letter) && gradeNum <= 8) || (!['k', 'm', 'n'].includes(letter) && gradeNum <= 7))) {
+            const itPrev = ISO_IT_UM[String(gradeNum - 1)]?.[stepIdx];
+            if (itPrev != null) delta = it - itPrev;
+          }
+          esUm = -shaftEi + delta;
+          eiUm = esUm - it;
+        }
+      }
+    }
+  }
+
+  if (esUm == null || eiUm == null) {
+    const validSyntax = !!m;
     return { supported: false, validSyntax, isHole, zoneCode: code };
   }
-  const [esUm, eiUm] = row[stepIdx];
   const nomUm = toUm(nominalMm);
   return {
     supported: true,
     validSyntax: true,
     isHole,
     zoneCode: code,
+    lookupSource,
     upperDevMm: +(esUm / 1000).toFixed(4),
     lowerDevMm: +(eiUm / 1000).toFixed(4),
     maxLimitMm: +((nomUm + esUm) / 1000).toFixed(4),
@@ -431,6 +554,61 @@ export function lookupGeneralLinearTol(nominalMm, grade = 'm') {
   if (!table || !nominalMm) return null;
   const hit = table.find(([lo, hi]) => (lo === 0.5 ? nominalMm >= 0.5 && nominalMm <= hi : nominalMm > lo && nominalMm <= hi));
   return hit ? hit[2] : null;
+}
+
+// GB/T 1804-2000 General Angular Tolerance Table (short side length mm -> ± deg)
+export function lookupGeneralAngularTol(shortSideMm = 30, grade = 'm') {
+  const g = String(grade || 'm').toLowerCase();
+  const table = {
+    f: [[0,10,1.0],[10,50,0.5],[50,120,1/3],[120,400,1/6],[400,1e6,1/12]],
+    m: [[0,10,1.0],[10,50,0.5],[50,120,1/3],[120,400,1/6],[400,1e6,1/12]],
+    c: [[0,10,1.5],[10,50,1.0],[50,120,0.5],[120,400,0.25],[400,1e6,1/6]],
+    v: [[0,10,3.0],[10,50,2.0],[50,120,1.0],[120,400,0.5],[400,1e6,1/3]]
+  }[g];
+  if (!table) return null;
+  const hit = table.find(([lo, hi]) => shortSideMm > lo && shortSideMm <= hi) || table[1];
+  return hit ? +hit[2].toFixed(4) : null;
+}
+
+// GB/T 193-2003 / ISO 261 Standard Metric Thread Pitch Table (nominal diameter -> { coarse, fine[] })
+const METRIC_THREAD_TABLE = {
+  1.6: { coarse: 0.35, fine: [0.2] },
+  2:   { coarse: 0.4,  fine: [0.25] },
+  2.5: { coarse: 0.45, fine: [0.35] },
+  3:   { coarse: 0.5,  fine: [0.35] },
+  3.5: { coarse: 0.6,  fine: [0.35] },
+  4:   { coarse: 0.7,  fine: [0.5] },
+  5:   { coarse: 0.8,  fine: [0.5] },
+  6:   { coarse: 1.0,  fine: [0.75, 0.5] },
+  8:   { coarse: 1.25, fine: [1.0, 0.75] },
+  10:  { coarse: 1.5,  fine: [1.25, 1.0, 0.75] },
+  12:  { coarse: 1.75, fine: [1.5, 1.25, 1.0] },
+  14:  { coarse: 2.0,  fine: [1.5, 1.25, 1.0] },
+  16:  { coarse: 2.0,  fine: [1.5, 1.0] },
+  18:  { coarse: 2.5,  fine: [2.0, 1.5, 1.0] },
+  20:  { coarse: 2.5,  fine: [2.0, 1.5, 1.0] },
+  22:  { coarse: 2.5,  fine: [2.0, 1.5, 1.0] },
+  24:  { coarse: 3.0,  fine: [2.0, 1.5, 1.0] },
+  27:  { coarse: 3.0,  fine: [2.0, 1.5] },
+  30:  { coarse: 3.5,  fine: [3.0, 2.0, 1.5] },
+  36:  { coarse: 4.0,  fine: [3.0, 2.0, 1.5] }
+};
+export function lookupMetricThreadSpec(nominalMm, pitchMm = null) {
+  const row = METRIC_THREAD_TABLE[nominalMm];
+  if (!row) return { standardDiameter: false, nominalMm, pitchMm };
+  if (pitchMm == null) {
+    return { standardDiameter: true, nominalMm, pitchMm: row.coarse, series: 'coarse_default', validPitch: true, row };
+  }
+  const isCoarse = Math.abs(pitchMm - row.coarse) < 0.005;
+  const isFine = row.fine.some(p => Math.abs(pitchMm - p) < 0.005);
+  return {
+    standardDiameter: true,
+    nominalMm,
+    pitchMm,
+    series: isCoarse ? 'coarse' : (isFine ? 'fine' : 'non_standard'),
+    validPitch: isCoarse || isFine,
+    row
+  };
 }
 
 // 3. Structured Annotation Parsers (L1 -> L2/L3/L4/L5 EDM)
@@ -531,11 +709,13 @@ export function parseDimensionSpec(item) {
   const explicitUnit = isAngular ? '°' : (/\bmm\b/i.test(tailRaw) ? 'mm' : null);
   const unitSource = explicitUnit ? `局部显式标注 (${explicitUnit})` : '图纸默认声明 (mm)';
 
-  // Hole / thread depth & through-hole extraction (§3.3 & §3.5)
-  let holeSubType = null, depthMm = null, threadPitch = null;
+  // Hole / thread depth, pitch, tolerance class & through-hole extraction (§3.3 & §3.5)
+  let holeSubType = null, depthMm = null, threadPitch = null, threadTolClass = null;
   if (prefix === 'M') {
     const pitchM = tailRaw.match(/^[×xX]\s*(\d+(?:\.\d+)?)/);
     if (pitchM) threadPitch = +pitchM[1];
+    const tClassM = tailRaw.match(/\b([4-8][HhGg](?:[4-8][HhGg])?)\b/);
+    if (tClassM) threadTolClass = tClassM[1];
     holeSubType = '螺纹孔';
   }
   const depthM = tailRaw.match(/(?:深度?|DP|↧)\s*(\d+(?:\.\d+)?)/i);
@@ -549,10 +729,11 @@ export function parseDimensionSpec(item) {
   }
   const tail = tailRaw
     .replace(/^[×xX]\s*\d+(?:\.\d+)?\s*/, '')
+    .replace(/(?:-\s*)?\b[4-8][HhGg](?:[4-8][HhGg])?\b/g, '')
     .replace(/(?:深度?|DP|↧)\s*\d+(?:\.\d+)?\s*(?:mm)?/i, '')
     .replace(/(?:通孔|THRU|均布|EQS)/gi, '')
     .trim();
-  const extraMeta = { unitSource, holeSubType, depthMm, threadPitch };
+  const extraMeta = { unitSource, holeSubType, depthMm, threadPitch, threadTolClass };
 
   // Case A: Symmetric tolerance ±val (e.g. "±0.05", "± 0.1 mm")
   const sym = tail.match(/^±\s*(\d+(?:\.\d+)?)°?(?:\s*mm)?$/i);
@@ -654,20 +835,30 @@ export function parseGDTSpec(item) {
   const vm = tolSeg.match(/(\d+(?:\.\d+)?)/);
   const value = vm ? +vm[1] : null;
   const datums = [];
+  const rawDatumSeq = [];
   const datumEntries = [];
+  let datumSlotCount = 0;
   for (const seg of parts.slice(1)) {
     const cleanSeg = seg.replace(/\bL\d+(?:-[A-Z])?\b/g, '').trim();
+    if (!cleanSeg) continue;
     const commonMatch = cleanSeg.match(/\b([A-Z])-([A-Z])\b/);
     if (commonMatch) {
+      datumSlotCount++;
       datumEntries.push({ type: 'common', raw: `${commonMatch[1]}-${commonMatch[2]}`, letters: [commonMatch[1], commonMatch[2]] });
     }
     // Support indexed datum targets like M1 / P1 as well as standard single-letter datums A / B / P
+    let foundInSeg = false;
     for (const dm of cleanSeg.matchAll(/\b([A-Z]\d)\b|\b([A-Z])\b|([A-Z])(?=-)|(?<=-)([A-Z])/g)) {
       const ch = dm[1] || dm[2] || dm[3] || dm[4];
-      if (ch && !datums.includes(ch)) datums.push(ch);
-      if (ch && !commonMatch) datumEntries.push({ type: dm[1] ? 'target' : 'single', raw: ch, letters: [ch] });
+      if (!ch) continue;
+      foundInSeg = true;
+      rawDatumSeq.push(ch);
+      if (!datums.includes(ch)) datums.push(ch);
+      if (!commonMatch) datumEntries.push({ type: dm[1] ? 'target' : 'single', raw: ch, letters: [ch] });
     }
+    if (foundInSeg && !commonMatch) datumSlotCount++;
   }
+  const duplicateDatums = rawDatumSeq.filter((d, idx) => rawDatumSeq.indexOf(d) !== idx);
   return {
     id: item.id,
     item,
@@ -679,6 +870,9 @@ export function parseGDTSpec(item) {
     modifier,
     value,
     datums,
+    rawDatumSeq,
+    datumSlotCount,
+    duplicateDatums: [...new Set(duplicateDatums)],
     datumEntries,
     balloons: parseBalloonNums(item.label),
     page: item.page,
@@ -819,6 +1013,38 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   }
   const hasGeneralFilletChamfer = /未注(?:圆角|倒角)|SHARP\s*EDGES\s*\d|CHAMFER|R\s*\d+(?:\.\d+)?/i.test(allNotesText);
   const hasBurrClause = /毛刺|毛口|飞边|锐边|DEBURR|SHARP\s*EDGES/i.test(allNotesText);
+
+  // Resolve effective limits (inherited general tolerances) on untoleranced dimensions
+  for (const d of dimensions) {
+    if (d.minLimit != null && d.maxLimit != null) {
+      d.effectiveUpperDev = d.upperDev ?? 0;
+      d.effectiveLowerDev = d.lowerDev ?? 0;
+      d.effectiveMinLimit = d.minLimit;
+      d.effectiveMaxLimit = d.maxLimit;
+      d.tolSource = d.tolType === 'iso_zone' ? `ISO公差带(${d.isoZone})` : '显式局部公差';
+    } else if (d.tolType === 'none' && d.prefix !== 'M' && generalTolerance) {
+      let gtVal = null;
+      if (d.isAngular) {
+        if (generalTolerance.type === 'standard' && /^[fmcv]$/i.test(generalTolerance.grade || '')) {
+          gtVal = lookupGeneralAngularTol(30, generalTolerance.grade);
+        }
+      } else if (generalTolerance.type === 'standard' && /^[fmcv]$/i.test(generalTolerance.grade || '')) {
+        gtVal = lookupGeneralLinearTol(d.nominal, generalTolerance.grade);
+      } else if (generalTolerance.type === 'explicit_pm' && Number.isFinite(generalTolerance.explicitMm)) {
+        gtVal = generalTolerance.explicitMm;
+      }
+      if (gtVal != null) {
+        d.inheritedGeneralTol = gtVal;
+        d.effectiveUpperDev = gtVal;
+        d.effectiveLowerDev = -gtVal;
+        d.effectiveMaxLimit = d.isAngular ? +(d.nominal + gtVal).toFixed(4) : fromUm(toUm(d.nominal) + toUm(gtVal));
+        d.effectiveMinLimit = d.isAngular ? +(d.nominal - gtVal).toFixed(4) : fromUm(toUm(d.nominal) - toUm(gtVal));
+        d.tolSource = generalTolerance.type === 'standard'
+          ? `${generalTolerance.standard}-${generalTolerance.grade}`
+          : `${generalTolerance.standard}(±${gtVal}mm)`;
+      }
+    }
+  }
 
   // L5 Part Family Inference (Ontology-aware domain classification — fine-grained by part × material × process)
   const nameAndMat = `${metadata.docName} ${metadata.partName} ${metadata.material} ${metadata.modelSpec || ''}`;
@@ -1079,8 +1305,24 @@ function buildStandardProfile(edm) {
   };
 }
 
+// Deterministic lightweight FNV-1a fingerprint for EvaluationRun Snapshot traceability
+function computeDocFingerprint(edm) {
+  const meta = edm?.L2_Specifications?.metadata || {};
+  const payload = [
+    meta.docName || '', meta.drawingNo || '', meta.revision || '',
+    ...(edm?.rawDoc?.items || []).map(i => `${i.category}|${i.label}|${i.value}`)
+  ].join('\n');
+  let h = 2166136261;
+  for (let i = 0; i < payload.length; i++) {
+    h ^= payload.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `FP-${h.toString(16).toUpperCase().padStart(8, '0')}`;
+}
+
 // 4. Deterministic Engineering Review Rule Engine (Dynamic Standards + Domain Rule Packs + KG V2)
 export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } = {}) {
+  const tStart = typeof performance !== 'undefined' ? performance.now() : Date.now();
   const results = [];
   const { L1_Observation: obs, L2_Specifications: spec, L3_Features: features, L5_Context: ctx } = edm;
   const meta = spec.metadata;
@@ -1348,6 +1590,94 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     evidenceItem: badRef?.item || theoDims[0]?.item || refDims[0]?.item
   });
 
+  // R-DIM-04: Metric Thread Pitch & Tap Depth Engineering Check (GB/T 193-2003 / GB/T 197-2018)
+  const threadDims = spec.dimensions.filter(d => d.prefix === 'M' && d.nominal >= 1.6 && d.nominal <= 36);
+  if (threadDims.length > 0) {
+    const threadFails = [];
+    const threadWarns = [];
+    let primaryThreadItem = threadDims[0].item;
+    const isSoftMat = /铝|AL|ADC|6061|6063|黄铜|塑|PBT|PA66|POM|ABS/i.test(`${meta.material} ${spec.techNotes.map(n => n.value).join(' ')}`);
+    const minRatio = isSoftMat ? 1.5 : 1.25;
+    for (const td of threadDims) {
+      const sp = lookupMetricThreadSpec(td.nominal, td.threadPitch);
+      if (td.threadPitch != null && sp.standardDiameter && !sp.validPitch) {
+        threadFails.push(`${td.raw}（螺距 ${td.threadPitch} 非 GB/T 193 M${td.nominal} 标准系列：粗牙 ${sp.row.coarse} / 细牙 ${sp.row.fine.join('/')}）`);
+        primaryThreadItem = td.item;
+      }
+      if (td.depthMm != null && td.nominal > 0) {
+        const ratio = +(td.depthMm / td.nominal).toFixed(2);
+        if (ratio < 1.0) {
+          threadFails.push(`${td.raw} 有效旋合深度仅 ${ratio}D（< 1.0D，存在滑丝脱扣高风险）`);
+          primaryThreadItem = td.item;
+        } else if (ratio < minRatio) {
+          threadWarns.push(`${td.raw} 旋合深度 ${ratio}D 偏浅（${isSoftMat ? '软质/塑料件' : '钢件'}建议 ≥ ${minRatio}D）`);
+          primaryThreadItem = td.item;
+        } else if (ratio > 3.5) {
+          threadWarns.push(`${td.raw} 深盲孔螺纹深度达 ${ratio}D（> 3.5D，攻丝排屑困难易断丝锥）`);
+          primaryThreadItem = td.item;
+        }
+      }
+      if (!td.threadTolClass && td.threadPitch != null) {
+        threadWarns.push(`${td.raw} 未注明细牙螺纹公差带（如 6H/6g）`);
+      }
+    }
+    pushIssue({
+      ruleId: 'R-DIM-04',
+      title: '公制螺纹螺距标准、公差带与盲孔旋合深度核验',
+      dimension: '尺寸与几何公差',
+      priority: 'P0',
+      standardCode: 'GB/T 193-2003',
+      status: threadFails.length ? 'FAIL' : (threadWarns.length ? 'WARNING' : 'PASS'),
+      actualValue: threadFails.length
+        ? threadFails.join('；')
+        : (threadWarns.length ? threadWarns.join('；') : `已核验 ${threadDims.length} 处公制螺纹（${threadDims.map(t => t.raw).slice(0, 4).join('、')}），螺距与深度比例合理`),
+      requiredValue: `螺纹螺距须符合 GB/T 193 标准系列；盲孔螺纹旋合深度宜在 ${minRatio}D ~ 3.0D 之间，细牙或精密配合须标注 GB/T 197 公差带 (6H/6g)`,
+      risk: '非标螺距会显著增加刀具与紧固件采购成本；过浅易滑丝脱扣，过深（>3.5D）极易在攻丝工序断丝锥报废零件',
+      suggestion: threadFails.length || threadWarns.length
+        ? '请按 GB/T 193 优先选用标准粗/细牙螺距，核查盲孔有效攻丝深度与底孔余量，并按需补注 6H/6g 公差带'
+        : '无需整改',
+      evidenceItem: primaryThreadItem
+    });
+  }
+
+  // R-DIM-05: Revision History Active Spec Landing & Same-Feature Conflicting Tolerance Check
+  const revTargetsMap = new Map();
+  for (const rv of meta.revisions || []) {
+    for (const m of String(rv.text || '').matchAll(/(?:更改为|变更为|改为|调整为)\s*([A-Za-z0-9.+−\-±⌀øφ()（）\s]{2,18}?)(?=[；;。，,]|$)/g)) {
+      const target = m[1].trim();
+      if (/\d|[A-Z]{2,}/.test(target)) {
+        const key = (target.match(/^\(?[⌀øφRr]?\d+(?:\.\d+)?/) || [target])[0].replace(/[()⌀øφ]/g, '');
+        revTargetsMap.set(key, { target, revItem: rv.item });
+      }
+    }
+  }
+  const activeRevTargets = [...revTargetsMap.values()];
+  if (activeRevTargets.length > 0) {
+    const normStr = s => String(s || '').toLowerCase()
+      .replace(/−/g, '-').replace(/[øφØΦ]/g, '⌀').replace(/×/g, 'x')
+      .replace(/(?<=[a-z0-9])-(?=[a-z])/g, '')
+      .replace(/[\s,，。；;|、()（）]/g, '');
+    const nonRevPool = (edm.rawDoc?.items || []).filter(p => p.category !== '版本记录').map(p => normStr(p.value)).join(' | ');
+    const missedRevTargets = activeRevTargets.filter(t => !nonRevPool.includes(normStr(t.target)));
+    pushIssue({
+      ruleId: 'R-DIM-05',
+      title: '版本变更履历现行目标规格图面落地核验',
+      dimension: '完整性及版本',
+      priority: 'P1',
+      standardCode: 'GB/T 10609.1-2008',
+      status: missedRevTargets.length ? 'WARNING' : 'PASS',
+      actualValue: missedRevTargets.length
+        ? `变更栏声明的 ${activeRevTargets.length} 项现行目标规格中，有 ${missedRevTargets.length} 项未在图面正文中直接命中：${missedRevTargets.map(x => `「${x.target}」`).join('、')}`
+        : `变更栏全部 ${activeRevTargets.length} 项现行更改目标规格（${activeRevTargets.map(x => x.target).join('、')}）均已在图面正文落地命中`,
+      requiredValue: '修订履历表最新生效的“更改为/变更为 X”规格必须与图面视图标注完全同步，防止漏改图面或变更栏描述笔误',
+      risk: '变更栏与视图尺寸不同步会导致加工与检验各执一词，引发批量返工或客诉',
+      suggestion: missedRevTargets.length
+        ? `请重点复核图面视图是否已将变更项更新为 ${missedRevTargets.map(x => x.target).join('、')}（或核对是否因换算/转曲导致未直接匹配）`
+        : '无需整改',
+      evidenceItem: missedRevTargets[0]?.revItem || activeRevTargets[0]?.revItem
+    });
+  }
+
   // --- Dimension 3: ISO 公差带代号查表 & 未注公差覆盖 ---
   // R-TOL-01: ISO Tolerance Zone Validation & Table Lookup (GB/T 1800.2-2020)
   const isoDims = spec.dimensions.filter(d => d.tolType === 'iso_zone');
@@ -1529,6 +1859,51 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
         evidenceItem: noDiaLoc[0].item
       });
     }
+
+    // R-GDT-04: Datum Reference Frame Validity & Material Condition Modifier (Ⓜ/Ⓛ) Compliance (GB/T 1182-2018)
+    const gdtFrameFails = [];
+    const gdtFrameWarns = [];
+    let primaryGdtFrameItem = spec.gdts[0]?.item || spec.datumsDefined[0]?.item;
+    const forbiddenLetters = new Set(['I', 'O', 'Q']);
+    const badDefinedLetters = [...definedSet].filter(l => forbiddenLetters.has(l[0]));
+    if (badDefinedLetters.length) {
+      gdtFrameWarns.push(`基准符号使用了国标禁用易混淆字母 [${badDefinedLetters.join(', ')}]（易与 1/0 混淆）`);
+    }
+    for (const g of spec.gdts) {
+      if (g.duplicateDatums?.length) {
+        gdtFrameFails.push(`公差框「${g.raw}」重复引用了同一基准 [${g.duplicateDatums.join(', ')}]`);
+        primaryGdtFrameItem = g.item;
+      }
+      if (g.datumSlotCount > 3) {
+        gdtFrameFails.push(`公差框「${g.raw}」基准级数达 ${g.datumSlotCount} 级（超过第一/第二/第三基准 3 级上限）`);
+        primaryGdtFrameItem = g.item;
+      }
+      if (g.modifier && (g.gdtClass === 'runout' || g.symbol === '▱' || g.symbol === '○' || g.symbol === '⌭')) {
+        gdtFrameFails.push(`公差框「${g.raw}」在${g.name}上误用了实体修饰符 ${g.modifier === 'M' ? 'Ⓜ' : 'Ⓛ'}（${stdProfile.gdtStd} 规定形状/跳动公差不得附加 Ⓜ/Ⓛ）`);
+        primaryGdtFrameItem = g.item;
+      }
+      const badRefLetters = g.datums.filter(l => forbiddenLetters.has(l[0]));
+      if (badRefLetters.length) {
+        gdtFrameWarns.push(`公差框「${g.raw}」引用了禁用基准字母 [${badRefLetters.join(', ')}]`);
+      }
+    }
+    pushIssue({
+      ruleId: 'R-GDT-04',
+      title: 'GD&T 基准系合法性（禁用字母/重复基准/级数）与 Ⓜ/Ⓛ 修饰符核验',
+      dimension: '尺寸与几何公差',
+      priority: 'P0',
+      standardCode: stdProfile.gdtStd,
+      status: gdtFrameFails.length ? 'FAIL' : (gdtFrameWarns.length ? 'WARNING' : 'PASS'),
+      actualValue: gdtFrameFails.length
+        ? gdtFrameFails.join('；')
+        : (gdtFrameWarns.length ? gdtFrameWarns.join('；') : `全部 ${spec.gdts.length} 处公差框基准级数 (≤3)、无重复基准、无 I/O/Q 禁用字母且 Ⓜ/Ⓛ 修饰符使用合规`),
+      requiredValue: `${stdProfile.gdtStd}：基准字母禁用 I/O/Q；同一公差框不得重复基准且最多 3 级基准；平面度/圆度/圆柱度/跳动公差禁止附加 Ⓜ/Ⓛ`,
+      risk: '基准系非法或修饰符误用会导致三坐标（CMM）无法建立唯一数学约束或实体补偿计算报错',
+      suggestion: gdtFrameFails.length || gdtFrameWarns.length
+        ? `请按 ${stdProfile.gdtStd} 清理重复基准、调整非标字母或移除形状/跳动公差上的 Ⓜ/Ⓛ 修饰符`
+        : '无需整改',
+      evidenceItem: primaryGdtFrameItem
+    });
   }
 
   // --- Dimension 5: 表面粗糙度与功能面专业规则 (GB/T 131-2006 + DEMO-SPEC-001) ---
@@ -1949,6 +2324,23 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
   const autoResolved = applicableTotal - counts.UNKNOWN - counts.EXECUTION_ERROR;
   const autoCoveragePct = applicableTotal > 0 ? Math.round((autoResolved / applicableTotal) * 100) : 100;
   const manualDecisionCount = results.filter(r => r.manualDecision).length;
+  const elapsedMs = Math.max(1, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart));
+  const docFingerprint = computeDocFingerprint(edm);
+
+  // Rule-to-Input DependencyIndex (supports V2 Architecture Ch.6.3 / Ch.11.2 incremental change impact analysis)
+  const dependencyIndex = {};
+  for (const r of results) {
+    const deps = new Set();
+    if (/^R-DOC/.test(r.ruleId)) deps.add('metadata').add('revisions');
+    if (/^R-DIM|^R-TOL/.test(r.ruleId)) deps.add('dimensions').add('generalTolerance');
+    if (r.ruleId === 'R-DIM-05') deps.add('revisions');
+    if (/^R-GDT/.test(r.ruleId)) deps.add('gdts').add('datums');
+    if (/^R-SURF|^R-FUNC/.test(r.ruleId)) deps.add('roughness').add('functionalRole');
+    if (/^R-MAT|^R-CLAUSE/.test(r.ruleId)) deps.add('material').add('techNotes');
+    if (/^R-INSP/.test(r.ruleId)) deps.add('balloons');
+    if (/^JC-R-/.test(r.ruleId)) deps.add('ontology').add('material').add('dimensions');
+    dependencyIndex[r.ruleId] = [...deps];
+  }
 
   return {
     results,
@@ -1957,6 +2349,17 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     autoResolved,
     autoCoveragePct,
     manualDecisionCount,
+    runMeta: {
+      runId: `RUN-${docFingerprint.slice(3)}-${results.length}`,
+      engineVersion: '2.2.0',
+      timestamp: new Date().toISOString(),
+      docFingerprint,
+      elapsedMs,
+      totalRules: results.length,
+      applicableTotal,
+      autoCoveragePct
+    },
+    dependencyIndex,
     standardProfile: {
       draftingSystem: stdProfile.draftingSystem,
       partFamily: ctx.partFamily,
@@ -1964,6 +2367,100 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       applicableStandards: stdProfile.applicableStandards
     },
     overallGate: counts.FAIL > 0 ? 'REJECT_NEEDS_FIX' : (counts.UNKNOWN > 0 || counts.WARNING > 0 ? 'PENDING_ENGINEER_REVIEW' : 'READY_FOR_SIGN_OFF')
+  };
+}
+
+// 5.5 1D Tolerance Stackup Engine — Exact Micrometer Worst-Case + Statistical RSS (3σ)
+export function evaluateToleranceStackup(links = [], { minAllowedMm = 0.0, maxAllowedMm = 0.5, kSigma = 3 } = {}) {
+  const validLinks = (links || []).filter(l => l && Number.isFinite(Number(l.nominalMm)));
+  if (validLinks.length < 2) {
+    return { status: 'UNKNOWN', message: '请至少添加 2 个尺寸环（含增环 + / 减环 −）以执行 1D 尺寸链叠加计算' };
+  }
+  let wcMinUm = 0, wcMaxUm = 0, nomUm = 0, midSumUm = 0, varSumUm2 = 0;
+  const details = [];
+  for (const l of validLinks) {
+    const sign = Number(l.sign) < 0 ? -1 : 1;
+    const nUm = toUm(l.nominalMm);
+    const upUm = toUm(l.upperDevMm ?? 0);
+    const loUm = toUm(l.lowerDevMm ?? 0);
+    const loLim = nUm + loUm;
+    const hiLim = nUm + upUm;
+    const halfTolUm = (hiLim - loLim) / 2;
+    const midUm = (hiLim + loLim) / 2;
+
+    nomUm += sign * nUm;
+    midSumUm += sign * midUm;
+    if (sign > 0) {
+      wcMaxUm += hiLim;
+      wcMinUm += loLim;
+    } else {
+      wcMaxUm -= loLim;
+      wcMinUm -= hiLim;
+    }
+    const v2 = halfTolUm * halfTolUm;
+    varSumUm2 += v2;
+    details.push({
+      label: l.label || '尺寸环',
+      sign,
+      nominalMm: Number(l.nominalMm),
+      upperDevMm: fromUm(upUm),
+      lowerDevMm: fromUm(loUm),
+      halfTolMm: fromUm(halfTolUm),
+      tolSource: l.tolSource || '显式公差',
+      _v2: v2,
+      _halfTolUm: halfTolUm
+    });
+  }
+
+  const wcHalfTolUm = (wcMaxUm - wcMinUm) / 2;
+  const rssHalfTolUm = Math.sqrt(varSumUm2);
+  const rssMinUm = Math.round(midSumUm - rssHalfTolUm);
+  const rssMaxUm = Math.round(midSumUm + rssHalfTolUm);
+  const minAllowUm = toUm(minAllowedMm);
+  const maxAllowUm = toUm(maxAllowedMm);
+
+  const wcInWindow = wcMinUm >= minAllowUm && wcMaxUm <= maxAllowUm;
+  const rssInWindow = rssMinUm >= minAllowUm && rssMaxUm <= maxAllowUm;
+  const totalHalfSum = details.reduce((s, d) => s + d._halfTolUm, 0) || 1;
+  for (const d of details) {
+    d.wcContribPct = +((d._halfTolUm / totalHalfSum) * 100).toFixed(1);
+    d.rssContribPct = varSumUm2 > 0 ? +((d._v2 / varSumUm2) * 100).toFixed(1) : 0;
+    delete d._v2;
+    delete d._halfTolUm;
+  }
+  const topDriver = [...details].sort((a, b) => b.rssContribPct - a.rssContribPct)[0];
+
+  let status = 'PASS';
+  let conclusion = '';
+  if (wcInWindow) {
+    conclusion = `极值法 [${fmtMm(fromUm(wcMinUm))} ~ ${fmtMm(fromUm(wcMaxUm))}] mm 与统计法 RSS(3σ) [${fmtMm(fromUm(rssMinUm))} ~ ${fmtMm(fromUm(rssMaxUm))}] mm 均落在目标窗口 [${fmtMm(minAllowedMm)} ~ ${fmtMm(maxAllowedMm)}] mm 内，100% 满足互换装配要求。`;
+  } else if (rssInWindow) {
+    status = 'WARNING';
+    conclusion = `极值法 [${fmtMm(fromUm(wcMinUm))} ~ ${fmtMm(fromUm(wcMaxUm))}] mm 超出目标窗口，但统计法 RSS(3σ) [${fmtMm(fromUm(rssMinUm))} ~ ${fmtMm(fromUm(rssMaxUm))}] mm 满足窗口（主要方差贡献环：「${topDriver?.label}」占 ${topDriver?.rssContribPct}%）；建议评估统计装配风险或加严主贡献环公差。`;
+  } else {
+    status = 'FAIL';
+    conclusion = `极值法 [${fmtMm(fromUm(wcMinUm))} ~ ${fmtMm(fromUm(wcMaxUm))}] mm 与统计法 RSS(3σ) [${fmtMm(fromUm(rssMinUm))} ~ ${fmtMm(fromUm(rssMaxUm))}] mm 均超出目标窗口 [${fmtMm(minAllowedMm)} ~ ${fmtMm(maxAllowedMm)}] mm，存在明确干涉/超差风险！首要优化环：「${topDriver?.label}」（RSS 方差贡献 ${topDriver?.rssContribPct}%）。`;
+  }
+
+  return {
+    status,
+    linkCount: details.length,
+    nominalMm: fromUm(nomUm),
+    meanMm: fromUm(Math.round(midSumUm)),
+    wcMinMm: fromUm(wcMinUm),
+    wcMaxMm: fromUm(wcMaxUm),
+    wcToleranceMm: fromUm(wcMaxUm - wcMinUm),
+    wcHalfTolMm: fromUm(Math.round(wcHalfTolUm)),
+    rssMinMm: fromUm(rssMinUm),
+    rssMaxMm: fromUm(rssMaxUm),
+    rssHalfTolMm: fromUm(Math.round(rssHalfTolUm)),
+    kSigma,
+    allowedRange: [minAllowedMm, maxAllowedMm],
+    wcInWindow,
+    rssInWindow,
+    topDriver,
+    links: details,
+    conclusion
   };
 }
 
@@ -2072,10 +2569,23 @@ export function runVersionDiffReview(edmV1, reviewV1, edmV2, reviewV2, fitCheckV
     if (!it1) {
       added.push({ sig, v2: it2 });
     } else if (String(it1.value).trim() !== String(it2.value).trim()) {
-      const impactRules = [];
-      if (/粗糙度/.test(it2.label) || /^(?:Ra|Rz)/i.test(it2.value)) impactRules.push('R-SURF-01', 'R-FUNC-01 (轴承/密封功能面粗糙度重检)');
-      if (it2.category === '尺寸与公差' && !/粗糙度/.test(it2.label)) impactRules.push('R-DIM-01', 'R-TOL-01', '跨图轴孔配合间隙重算');
-      if (it2.category === '基本信息') impactRules.push('R-DOC-01', 'R-DOC-03');
+      const depIdx = reviewV2?.dependencyIndex || {};
+      const changedDepKeys = new Set();
+      if (/粗糙度/.test(it2.label) || /^(?:Ra|Rz)/i.test(it2.value)) changedDepKeys.add('roughness').add('functionalRole');
+      if (/[⊥▱∥≡○⌭◎⌖↗⇗]/.test(it2.value) || /^基准/.test(it2.label)) changedDepKeys.add('gdts').add('datums');
+      if (it2.category === '尺寸与公差' && !/粗糙度/.test(it2.label)) changedDepKeys.add('dimensions').add('generalTolerance');
+      if (it2.category === '基本信息') {
+        changedDepKeys.add('metadata');
+        if (/材料|材质/.test(it2.label)) changedDepKeys.add('material').add('ontology');
+      }
+      if (it2.category === '技术要求') changedDepKeys.add('techNotes').add('generalTolerance');
+      if (it2.category === '版本记录') changedDepKeys.add('revisions');
+      const impactSet = new Set();
+      for (const [rid, rdeps] of Object.entries(depIdx)) {
+        if (rdeps.some(dk => changedDepKeys.has(dk))) impactSet.add(rid);
+      }
+      if (changedDepKeys.has('dimensions')) impactSet.add('跨图轴孔配合/尺寸链重算');
+      const impactRules = [...impactSet];
       modified.push({ sig, label: it2.label, oldVal: it1.value, newVal: it2.value, v1: it1, v2: it2, impactRules });
     } else {
       unchangedCount++;

@@ -444,7 +444,8 @@ function runGroundTruthBenchmark(preds, gtPath) {
 // --- 3. CLI Entry ---
 const rawArgs = process.argv.slice(2);
 let outPath = null, gtFlagPath = null, defaultRole = null, matePath = null, diffFromPath = null;
-let dumpSemanticPromptPath = null, semanticPatchPath = null;
+let dumpSemanticPromptPath = null, semanticPatchPath = null, stepFlagPath = null, stepDiffPath = null, dfmFlagPath = null;
+const runTrackB = rawArgs.includes('--track-b');
 const posArgs = [];
 for (let i = 0; i < rawArgs.length; i++) {
   if (rawArgs[i] === '--out' && rawArgs[i + 1]) { outPath = rawArgs[++i]; }
@@ -454,13 +455,103 @@ for (let i = 0; i < rawArgs.length; i++) {
   else if (rawArgs[i] === '--diff-from' && rawArgs[i + 1]) { diffFromPath = rawArgs[++i]; }
   else if (rawArgs[i] === '--dump-semantic-prompt' && rawArgs[i + 1]) { dumpSemanticPromptPath = rawArgs[++i]; }
   else if (rawArgs[i] === '--semantic-patch' && rawArgs[i + 1]) { semanticPatchPath = rawArgs[++i]; }
-  else if (rawArgs[i] === '--review' || rawArgs[i] === '--verbose') { /* flags */ }
+  else if (rawArgs[i] === '--step' && rawArgs[i + 1]) { stepFlagPath = rawArgs[++i]; }
+  else if (rawArgs[i] === '--step-diff' && rawArgs[i + 1]) { stepDiffPath = rawArgs[++i]; }
+  else if (rawArgs[i] === '--dfm' && rawArgs[i + 1]) { dfmFlagPath = rawArgs[++i]; }
+  else if (rawArgs[i] === '--review' || rawArgs[i] === '--verbose' || rawArgs[i] === '--track-b') { /* flags */ }
   else posArgs.push(rawArgs[i]);
 }
 
-if (!posArgs.length || rawArgs.includes('--help') || rawArgs.includes('-h')) {
-  console.log('用法: node scripts/evaluate.mjs <图纸.pdf|png|jpg|webp> [标准答案.json | --gt 标准答案.json] [--role BearingSeat] [--mate 配合件.pdf|json] [--diff-from 旧版.pdf|json] [--dump-semantic-prompt prompt.txt] [--semantic-patch patch.json] [--out 导出结果.json]');
+if ((!posArgs.length && !runTrackB) || rawArgs.includes('--help') || rawArgs.includes('-h')) {
+  console.log('用法: node scripts/evaluate.mjs <图纸.pdf|png|jpg|webp|stp|step> [标准答案.json | --gt 标准答案.json] [--step 3D数模.stp] [--step-diff 对比版.stp] [--dfm 模具DFM.pptx|ppt] [--role BearingSeat] [--mate 配合件.pdf|json] [--diff-from 旧版.pdf|json] [--track-b] [--out 导出结果.json]');
   process.exit(0);
+}
+
+setupEnvironment();
+const { openPDF, extract } = await import(pathToFileURL(path.join(docsDir, 'recognition.js')).href);
+const { buildEDM, runDesignReview, evaluateShaftHoleFit, evaluateToleranceStackup, lookupISOTolerance, runVersionDiffReview } = await import(pathToFileURL(path.join(docsDir, 'review-engine.js')).href);
+const { UNIFIED_KG_V2, resolveQudtUnit, convertQudtValue, exportSubgraphAsTurtle } = await import(pathToFileURL(path.join(docsDir, 'ontology-kg.js')).href);
+const { detectOntologyGaps, recallEpisodicPrecedents, BUILTIN_EPISODIC_SEED } = await import(pathToFileURL(path.join(docsDir, 'memory-engine.js')).href);
+const { assessSemanticMatchHealth, buildSemanticNormalizationPrompt, applySemanticNormalizationPatch } = await import(pathToFileURL(path.join(docsDir, 'llm-assistant.js')).href);
+const { parseStepModel, stepDataToWorkbenchItems, parseDfmPresentation, runThreeSourceCrossCheck, compareStepModels } = await import(pathToFileURL(path.join(docsDir, 'step-analyzer.js')).href);
+
+// Track B: Deterministic Rule-Engine & Math-Kernel Unit/Negative-Case Benchmark (isolates rule engine from upstream OCR/PDF)
+if (runTrackB) {
+  console.log('\n================ Track B · 确定性规则与工程计算内核盲测套件 ================');
+  const cases = [];
+  const assertCase = (name, ok, detail) => {
+    cases.push({ name, ok, detail });
+    console.log(`  [${ok ? 'PASS' : 'FAIL'}] ${name} — ${detail}`);
+  };
+
+  // B1: Full ISO 286-1/2 Tolerance Zone Verification (including extended zones e8, H11, s6, 350mm)
+  const isoChecks = [
+    [12, 'h6', 0, -0.011], [12, 'H7', 0.018, 0], [20, 'e8', -0.040, -0.073],
+    [40, 'H11', 0.160, 0], [100, 's6', 0.093, 0.071], [350, 'H8', 0.089, 0]
+  ];
+  for (const [d, z, expUp, expLo] of isoChecks) {
+    const r = lookupISOTolerance(d, z);
+    const ok = r?.supported && Math.abs(r.upperDevMm - expUp) < 0.001 && Math.abs(r.lowerDevMm - expLo) < 0.001;
+    assertCase(`ISO 286 ⌀${d} ${z}`, ok, `实算 ${r?.upperDevMm}/${r?.lowerDevMm} vs 标准 ${expUp}/${expLo}`);
+  }
+
+  // B2: Synthetic Negative 2D Drawing (R-DIM-01 reversed dev, R-DIM-04 shallow/bad-pitch thread, R-GDT-04 duplicate datum + invalid Ⓜ on runout, R-DIM-05 unlanded rev target)
+  const negDoc = {
+    name: 'synthetic-negative-shaft.json',
+    items: [
+      { id: '1', category: '基本信息', label: '零件名称', value: '测试电机轴', page: 1, box: [0.7, 0.85, 0.1, 0.03] },
+      { id: '2', category: '基本信息', label: '图号', value: 'NEG-001', page: 1, box: [0.7, 0.88, 0.1, 0.03] },
+      { id: '3', category: '基本信息', label: '材料', value: '45钢', page: 1, box: [0.7, 0.91, 0.1, 0.03] },
+      { id: '4', category: '基本信息', label: '比例', value: '1:1', page: 1, box: [0.8, 0.88, 0.06, 0.03] },
+      { id: '5', category: '基本信息', label: '版本', value: 'V2', page: 1, box: [0.8, 0.91, 0.06, 0.03] },
+      { id: '6', category: '尺寸与公差', label: '尺寸', value: '⌀20 -0.05/+0.02', page: 1, box: [0.2, 0.3, 0.1, 0.04] },
+      { id: '7', category: '尺寸与公差', label: '螺纹孔', value: 'M8×1.1 深度5', page: 1, box: [0.3, 0.3, 0.1, 0.04] },
+      { id: '8', category: '其他标注', label: '基准A', value: 'A', page: 1, box: [0.2, 0.4, 0.03, 0.03] },
+      { id: '9', category: '其他标注', label: '基准I', value: 'I', page: 1, box: [0.25, 0.4, 0.03, 0.03] },
+      { id: '10', category: '尺寸与公差', label: '跳动公差', value: '↗ 0.02Ⓜ | A | A', page: 1, box: [0.3, 0.4, 0.12, 0.04] },
+      { id: '11', category: '版本记录', label: '版本V2', value: 'V2: 轴径更改为 ⌀25 h6', page: 1, box: [0.6, 0.1, 0.2, 0.04] },
+      { id: '12', category: '技术要求', label: '技术要求1', value: '1. 未注尺寸公差按 GB/T 1804-m', page: 1, box: [0.1, 0.7, 0.3, 0.04] }
+    ]
+  };
+  const negEdm = buildEDM(negDoc);
+  const negRev = runDesignReview(negEdm);
+  const byId = id => negRev.results.find(r => r.ruleId === id);
+  assertCase('R-DIM-01 颠倒上下偏差拦截', byId('R-DIM-01')?.status === 'FAIL', byId('R-DIM-01')?.actualValue || '未触发');
+  assertCase('R-DIM-04 非标螺距+过浅盲孔拦截', byId('R-DIM-04')?.status === 'FAIL', byId('R-DIM-04')?.actualValue || '未触发');
+  assertCase('R-GDT-04 重复基准+跳动误加Ⓜ拦截', byId('R-GDT-04')?.status === 'FAIL', byId('R-GDT-04')?.actualValue || '未触发');
+  assertCase('R-DIM-05 变更栏目标未落地预警', byId('R-DIM-05')?.status === 'WARNING', byId('R-DIM-05')?.actualValue || '未触发');
+  assertCase('EvaluationRun 快照指纹生成', /^FP-[0-9A-F]{8}$/.test(negRev.runMeta?.docFingerprint || ''), `${negRev.runMeta?.runId} (${negRev.runMeta?.elapsedMs}ms)`);
+
+  // B3: 1D Tolerance Stackup Worst-Case vs RSS Verification
+  const stRes = evaluateToleranceStackup([
+    { label: '腔宽', sign: 1, nominalMm: 30, upperDevMm: 0.15, lowerDevMm: -0.15 },
+    { label: '叠片', sign: -1, nominalMm: 24, upperDevMm: 0.10, lowerDevMm: -0.10 },
+    { label: '垫圈', sign: -1, nominalMm: 5.75, upperDevMm: 0.08, lowerDevMm: -0.05 }
+  ], { minAllowedMm: 0.0, maxAllowedMm: 0.50 });
+  assertCase('1D 尺寸链叠加 (极值超窗 / RSS合窗)', stRes.status === 'WARNING' && Math.abs(stRes.wcMinMm - (-0.08)) < 0.001 && Math.abs(stRes.wcMaxMm - 0.55) < 0.001, `WC:[${stRes.wcMinMm}~${stRes.wcMaxMm}] RSS:[${stRes.rssMinMm}~${stRes.rssMaxMm}] 主因:${stRes.topDriver?.label}(${stRes.topDriver?.rssContribPct}%)`);
+
+  // B4: IOF Core + BFO + QUDT v2.1 + L1-L4 Ontology Integrity Checks
+  const allAligned = UNIFIED_KG_V2.tbox.classes.every(c => c.iof_uri && c.bfo_uri && /^L[1-4]$/.test(c.reuse_level));
+  assertCase('L1–L4 本体 100% IOF Core & BFO 对齐', allAligned, `共 ${UNIFIED_KG_V2.tbox.classes.length} 类 · ${UNIFIED_KG_V2.tbox.relations.length} 关系`);
+  const cvLen = convertQudtValue(0.8, 'μm', 'mm');
+  assertCase('QUDT 单位换算 (0.8 μm -> mm)', cvLen.ok && Math.abs(cvLen.value - 0.0008) < 1e-9, `${cvLen.fromUnit} -> ${cvLen.toUnit} = ${cvLen.value} mm (SI=${cvLen.siValue}m)`);
+  const cvBad = convertQudtValue(12, 'mm', 'deg');
+  assertCase('QUDT 跨量纲换算拦截 (mm -> deg)', !cvBad.ok && /量纲不兼容/.test(cvBad.error), cvBad.error);
+  const ttlSample = exportSubgraphAsTurtle(negEdm.L6_Ontology, negEdm);
+  assertCase('动态 CAD 子图 OWL/RDF Turtle 导出', ttlSample.includes('@prefix iof-core:') && ttlSample.includes('qudt:unit unit:MilliM'), `${ttlSample.split('\n').length} 行 Turtle`);
+
+  // B5: Memory Engineering (Gap Sensor + Episodic Precedent Recall + Decay Filtering)
+  const detectedGaps = detectOntologyGaps(negEdm, negRev);
+  assertCase('本体缺口捕手自动识别未映射材料 (45钢)', detectedGaps.some(g => g.event_type === 'unmapped_material' && g.title.includes('45钢')), `共捕获 ${detectedGaps.length} 项本体/规则缺口`);
+  const recalled = recallEpisodicPrecedents(negEdm, negRev, null, [
+    ...BUILTIN_EPISODIC_SEED,
+    { case_id: 'EP-EXPIRED', title: '已归档过期特例', part_family: 'motor_shaft', rule_ids: ['R-FUNC-01'], status: 'EXPIRED_ARCHIVED' }
+  ]);
+  assertCase('情景记忆相似判例召回 & 过期归档过滤', recalled.some(p => p.case_id === 'EP-2026-001') && !recalled.some(p => p.case_id === 'EP-EXPIRED'), `召回 ${recalled.length} 条活跃判例 (Top1: ${recalled[0]?.case_id} ${recalled[0]?.matchScore}%)`);
+
+  const passed = cases.filter(c => c.ok).length;
+  console.log(`\nTrack B 汇总: ${passed}/${cases.length} 通过 (${((passed / cases.length) * 100).toFixed(1)}%)`);
+  if (!posArgs.length) process.exit(passed === cases.length ? 0 : 1);
 }
 
 const inputPath = path.resolve(posArgs[0]);
@@ -470,10 +561,60 @@ if (!fs.existsSync(inputPath)) {
   process.exit(1);
 }
 
-setupEnvironment();
-const { openPDF, extract } = await import(pathToFileURL(path.join(docsDir, 'recognition.js')).href);
-const { buildEDM, runDesignReview, evaluateShaftHoleFit, runVersionDiffReview } = await import(pathToFileURL(path.join(docsDir, 'review-engine.js')).href);
-const { assessSemanticMatchHealth, buildSemanticNormalizationPrompt, applySemanticNormalizationPatch } = await import(pathToFileURL(path.join(docsDir, 'llm-assistant.js')).href);
+// Direct standalone STEP mode: node scripts/evaluate.mjs model.stp [--dfm dfm.pptx|ppt] [--out out.json]
+if (/\.(?:stp|step)$/i.test(inputPath)) {
+  const stpBuf = fs.readFileSync(inputPath);
+  const stepData = parseStepModel(stpBuf, path.basename(inputPath));
+  let dfmData = null;
+  if (dfmFlagPath) {
+    const dfmAbs = path.resolve(dfmFlagPath);
+    if (!fs.existsSync(dfmAbs)) { console.error('找不到 DFM 文件:', dfmAbs); process.exit(1); }
+    const b = fs.readFileSync(dfmAbs);
+    dfmData = await parseDfmPresentation(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), path.basename(dfmAbs));
+  }
+  const xc = runThreeSourceCrossCheck({ stepData, edm2D: null, dfmData });
+  const f3 = stepData.features3D || {};
+  console.log(`3D STEP 文件: ${stepData.fileName} (${(stepData.byteSize / 1024 / 1024).toFixed(2)} MB) · 解析耗时 ${stepData.elapsedMs}ms · 协议: ${stepData.header.apProtocol}`);
+  console.log(`源 CAD / 日期: ${stepData.header.originatingSystem || '未知'} · ${stepData.header.isoDate || '未标'} | 内部 PRODUCT: "${stepData.primaryProduct?.id || ''}"`);
+  console.log(`精确外形包络: ${stepData.bbox.sorted.join(' × ')} ${stepData.lengthUnit} | 实体:${stepData.topology.solidBodies} · 封闭壳:${stepData.topology.closedShells} · 破面:${stepData.topology.openShells} · 总面:${stepData.topology.advancedFaces} · 容差:${stepData.uncertaintyMm ?? '默认'}mm · PMI:${stepData.hasPMI ? '含' : '无'}`);
+  if (f3.internalHoles?.length) {
+    console.log(`B-Rep 内孔 Top6: ${f3.internalHoles.slice(0, 6).map(h => `⌀${h.diameter}×深${h.lengthMm}mm(L/D=${h.ldRatio}/${h.axisTag})`).join(' | ')}`);
+  }
+  if (f3.wallThickness?.sampleCount) {
+    const wt = f3.wallThickness;
+    console.log(`B-Rep 壁厚估计: 最小 ${wt.minMm}mm | 中位 ${wt.nominalMm}mm | P90 ${wt.p90Mm}mm | 最大 ${wt.maxMm}mm | 均匀比 ${wt.uniformityRatio ?? '—'} (${wt.sampleCount}组对置面)`);
+  }
+  if (dfmData) {
+    console.log(`配套 DFM 报告: ${dfmData.fileName} (${dfmData.format.toUpperCase()}) · 模号:${dfmData.moldNo || '—'} · 材料:${dfmData.materialRaw || '—'} · 收缩率:${dfmData.shrinkage || '—'} · 标称外形:${dfmData.nominalDimsRaw || '—'} · 日期:${dfmData.date || '—'} ${dfmData.rev || ''}`);
+  }
+  let stepDiff = null;
+  if (stepDiffPath && fs.existsSync(path.resolve(stepDiffPath))) {
+    const oldStep = parseStepModel(fs.readFileSync(path.resolve(stepDiffPath)), path.basename(stepDiffPath));
+    stepDiff = compareStepModels(oldStep, stepData);
+    console.log(`\n================ 3D STEP 跨版本差异 (${stepDiff.fileA} -> ${stepDiff.fileB}) ================`);
+    console.log(`  变更摘要: ${stepDiff.summary} | 中位壁厚差: ${stepDiff.wallMedianDelta ?? '—'}mm | 零拔模面变化: ${stepDiff.zeroDraftDelta ?? '—'}`);
+  }
+  console.log('\n================ 3D STEP 与三源交叉核查报告 ================');
+  console.log(`核查状态分布: PASS=${xc.counts.PASS} | FAIL=${xc.counts.FAIL} | WARNING=${xc.counts.WARNING} | INFO=${xc.counts.INFO}`);
+  for (const c of xc.checks) {
+    console.log(`  [${c.status}] ${c.ruleId} ${c.title}`);
+    console.log(`         实测: ${c.actualValue}`);
+    console.log(`         诊断: ${c.detail}`);
+    if (c.status !== 'PASS') console.log(`         建议: ${c.suggestion}`);
+  }
+  if (outPath) {
+    const outAbs = path.resolve(outPath);
+    const { wireframe, ...stepSummary } = stepData;
+    fs.writeFileSync(outAbs, JSON.stringify({
+      step: { ...stepSummary, wireframeEdgeCount: wireframe.segments.length },
+      dfm: dfmData,
+      crossCheck: xc,
+      items: stepDataToWorkbenchItems(stepData)
+    }, null, 2));
+    console.log(`\n已保存 3D STEP 核查报告至: ${outAbs}`);
+  }
+  process.exit(0);
+}
 
 async function loadDocItems(p) {
   const abs = path.resolve(p);
@@ -569,7 +710,7 @@ const ont = edm.L6_Ontology;
 if (ont) {
   const id = ont.identity || {};
   console.log('\n================ 2.5 V2 本体图谱多跳语义增强解析 (Ontology KG V2) ================');
-  console.log(`本体类与零件对齐: ${id.ontologyClass?.label_zh || '零件'} (${id.ontologyClass?.id || 'Part'}) -> ${id.masterPart ? `${id.masterPart.label} [${id.masterPart.id}]` : '动态实例化节点'} (置信度: ${id.matchConfidence})`);
+  console.log(`本体类与零件对齐: ${id.ontologyClass?.label_zh || '零件'} (${id.ontologyClass?.id || 'Part'} · ${id.ontologyClass?.reuse_level || 'L1'} · ${id.ontologyClass?.iof_uri || 'iof-core:MaterialArtifact'}) -> ${id.masterPart ? `${id.masterPart.label} [${id.masterPart.id}]` : '动态实例化节点'} (置信度: ${id.matchConfidence})`);
   if (id.familyEntity) {
     const bomStr = ont.bomPlacements?.length ? ` | 总成 BOM 槽位: ${ont.bomPlacements.map(b => b.occurrence.id).join(', ')}` : '';
     console.log(`产品系列与装配链: ${id.familyEntity.label} [${id.familyStatus}] (${id.familyReason})${bomStr}`);
@@ -600,11 +741,11 @@ if (ont) {
       console.log(`                  [${dc.id}] ${dc.label} -> 教训: ${dc.lesson} (ECN: ${dc.ecns.map(e => e.code).join(',') || '无'})`);
     }
   }
-  console.log(`动态生成V2子图  : ${ont.subgraph.nodeCount} 个本体实体 | ${ont.subgraph.edgeCount} 条类型化语义三元组 | 命中标准术语 ${ont.matchedTerms.length} 项`);
+  console.log(`动态生成V2.1子图: ${ont.subgraph.nodeCount} 个本体实体 (QUDT量值 ${ont.subgraph.qudtBoundCount || 0} 项 · L1:${ont.subgraph.reuseCounts?.L1 || 0}/L2:${ont.subgraph.reuseCounts?.L2 || 0}/L3:${ont.subgraph.reuseCounts?.L3 || 0}/L4:${ont.subgraph.reuseCounts?.L4 || 0}) | ${ont.subgraph.edgeCount} 条类型化语义三元组 | 命中标准术语 ${ont.matchedTerms.length} 项`);
 }
 
 console.log('\n================ 3. 工程设计智能评审报告 (EDM + Rule Engine) ================');
-console.log(`零件语义类型: ${edm.L5_Context.partFamilyLabel} | 恢复特征数: ${edm.L3_Features.length} | 自动化规则覆盖率: ${review.autoCoveragePct}%`);
+console.log(`零件语义类型: ${edm.L5_Context.partFamilyLabel} | 恢复特征数: ${edm.L3_Features.length} | 自动化规则覆盖率: ${review.autoCoveragePct}% | 快照: ${review.runMeta?.runId || '—'}`);
 console.log(`评审状态分布: PASS=${review.counts.PASS} | FAIL=${review.counts.FAIL} | WARNING=${review.counts.WARNING} | UNKNOWN=${review.counts.UNKNOWN} | N/A=${review.counts.NOT_APPLICABLE}`);
 for (const r of review.results) {
   if (r.status === 'PASS' && !rawArgs.includes('--verbose')) continue;
@@ -647,6 +788,26 @@ if (diffFromPath && fs.existsSync(path.resolve(diffFromPath))) {
   for (const reg of diffReport.regressedIssues) console.log(`  [新增风险] ${reg.ruleId} ${reg.title} (${reg.from} -> ${reg.to}) · ${reg.detail}`);
 }
 
+let threeSourceReport = null;
+if (stepFlagPath || dfmFlagPath) {
+  let stepData = null, dfmData = null;
+  if (stepFlagPath && fs.existsSync(path.resolve(stepFlagPath))) {
+    stepData = parseStepModel(fs.readFileSync(path.resolve(stepFlagPath)), path.basename(stepFlagPath));
+  }
+  if (dfmFlagPath && fs.existsSync(path.resolve(dfmFlagPath))) {
+    const b = fs.readFileSync(path.resolve(dfmFlagPath));
+    dfmData = await parseDfmPresentation(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), path.basename(dfmFlagPath));
+  }
+  threeSourceReport = runThreeSourceCrossCheck({ stepData, edm2D: edm, dfmData });
+  console.log('\n================ 6. 2D / 3D STEP / DFM 三源交叉核查 ================');
+  console.log(`核查状态分布: PASS=${threeSourceReport.counts.PASS} | FAIL=${threeSourceReport.counts.FAIL} | WARNING=${threeSourceReport.counts.WARNING} | INFO=${threeSourceReport.counts.INFO}`);
+  for (const c of threeSourceReport.checks) {
+    console.log(`  [${c.status}] ${c.ruleId} ${c.title}`);
+    console.log(`         实测: ${c.actualValue}`);
+    console.log(`         诊断: ${c.detail}`);
+  }
+}
+
 if (outPath) {
   const outAbs = path.resolve(outPath);
   fs.writeFileSync(outAbs, JSON.stringify({
@@ -678,6 +839,7 @@ if (outPath) {
     评审报告: { 覆盖率: review.autoCoveragePct + '%', 状态统计: review.counts, 结论: review.results },
     配合计算: fitReport,
     跨版本复审: diffReport,
+    三源交叉核查: threeSourceReport,
     items: result.items
   }, null, 2));
   console.log(`\n已保存识别与评审报告至: ${outAbs}`);
