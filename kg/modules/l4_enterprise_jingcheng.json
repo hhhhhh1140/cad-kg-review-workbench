@@ -1,0 +1,45 @@
+{
+  "module_id": "hz:l4:enterprise-jingcheng",
+  "reuse_level": "L4",
+  "version": "2.1.0",
+  "tenant_namespace": "urn:tenant:jingcheng-motor",
+  "title": "L4 · 企业应用本体 (精成电机 DRB 规范与评审规则集)",
+  "imports": ["hz:l3:industry-motor-mold"],
+  "classes": [
+    {
+      "id": "EnterpriseStandard",
+      "label_zh": "企业设计手册",
+      "layer": "standard",
+      "reuse_level": "L4",
+      "parent_ids": ["Document"],
+      "iof_uri": "iof-core:DirectiveInformationContentEntity",
+      "bfo_uri": "bfo:BFO_0000031",
+      "alignment_type": "subClassOf",
+      "color": "#9b6fd3",
+      "description": "企业内部专属设计规范手册（如精成 QMS-MI164-01 DRB-减速箱）"
+    },
+    {
+      "id": "ReviewRule",
+      "label_zh": "评审规则",
+      "layer": "standard",
+      "reuse_level": "L4",
+      "parent_ids": ["Specification"],
+      "iof_uri": "iof-core:ActionSpecification",
+      "bfo_uri": "bfo:BFO_0000031",
+      "alignment_type": "subClassOf",
+      "color": "#6b3fa0",
+      "description": "基于本体图模式与受控适用范围的企业评审规则"
+    }
+  ],
+  "relations": [
+    { "id": "governedByStandard", "label_zh": "受控于企业手册", "reuse_level": "L4", "domain": ["ProductFamily"], "range": ["EnterpriseStandard"], "category": "governance", "iof_uri": "iof-core:isPrescribedBy", "description": "企业产品系列受控于内部 DRB 设计手册" },
+    { "id": "derivedFrom", "label_zh": "源自依据条款", "reuse_level": "L4", "domain": ["ReviewRule"], "range": ["Clause", "CustomerRequirement", "HistoricalCase", "ProcessRequirement"], "category": "rule", "iof_uri": "prov:wasDerivedFrom", "description": "评审规则的知识出处（PROV-O 证据溯源）" },
+    { "id": "appliesToFamily", "label_zh": "规则适用系列", "reuse_level": "L4", "domain": ["ReviewRule"], "range": ["ProductFamily"], "category": "rule", "iof_uri": "iof-core:isAbout", "description": "规则适用的企业产品系列" },
+    { "id": "appliesToPart", "label_zh": "规则约束零件", "reuse_level": "L4", "domain": ["ReviewRule"], "range": ["Part", "FeatureOccurrence"], "category": "rule", "iof_uri": "iof-core:prescribes", "description": "规则约束的目标零件类或功能面" },
+    { "id": "checksMaterialGrade", "label_zh": "规则校验牌号", "reuse_level": "L4", "domain": ["ReviewRule"], "range": ["MaterialGrade"], "category": "rule", "iof_uri": "iof-core:isAbout", "description": "材料规则期望的受控材料牌号" },
+    { "id": "verifiedPass", "label_zh": "推理评审通过", "reuse_level": "L4", "domain": ["ReviewRule"], "range": ["PartRevision"], "category": "inference", "iof_uri": "prov:generated", "description": "本体图模式推理自动判定通过（PASS）" },
+    { "id": "verifiedNotApplicable", "label_zh": "推理判定不适用", "reuse_level": "L4", "domain": ["ReviewRule"], "range": ["PartRevision"], "category": "inference", "iof_uri": "prov:generated", "description": "本体类推理判定不适用（NOT_APPLICABLE）" },
+    { "id": "blockedMissingEvidence", "label_zh": "缺证阻断待补", "reuse_level": "L4", "domain": ["ReviewRule"], "range": ["Part", "PartRevision", "FeatureOccurrence"], "category": "inference", "iof_uri": "prov:generated", "description": "缺少实图/装配/试验报告，保守阻断为 UNKNOWN" },
+    { "id": "prohibitsMaterial", "label_zh": "历史失效禁用材料", "reuse_level": "L4", "domain": ["Part"], "range": ["MaterialGrade"], "category": "inference", "iof_uri": "iof-core:isPrescribedBy", "description": "由历史失效案例推理出的材料禁忌警告" }
+  ]
+}

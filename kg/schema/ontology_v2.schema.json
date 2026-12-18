@@ -1,9 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:jingcheng:kg:v2:ontology",
-  "title": "Jingcheng Motor Engineering Knowledge Graph Schema",
+  "$id": "https://haizhi.com/ontology/industrial/v2/schema.json",
+  "title": "Industrial Operational Ontology V2.1 (L1-L4 Modular + IOF Core + BFO + QUDT + PROV-O)",
   "type": "object",
   "required": [
+    "@context",
     "meta",
     "tbox",
     "entities",
@@ -13,31 +14,44 @@
     "inference_results"
   ],
   "properties": {
+    "@context": { "type": "object" },
     "meta": {
       "type": "object",
-      "required": ["version", "title", "generated_at", "sources"],
+      "required": ["version", "title", "generated_at", "sources", "standards_aligned"],
       "properties": {
         "version": { "type": "string" },
         "title": { "type": "string" },
         "generated_at": { "type": "string" },
-        "sources": { "type": "array", "items": { "type": "string" } }
+        "sources": { "type": "array", "items": { "type": "string" } },
+        "standards_aligned": { "type": "array", "items": { "type": "string" } },
+        "modules": { "type": "array" }
       }
     },
     "tbox": {
       "type": "object",
-      "required": ["layers", "classes", "relations"],
+      "required": ["layers", "reuse_levels", "namespaces", "qudt_units", "qudt_quantity_kinds", "classes", "relations"],
       "properties": {
         "layers": { "type": "object" },
+        "reuse_levels": { "type": "object" },
+        "namespaces": { "type": "object" },
+        "qudt_units": { "type": "object" },
+        "qudt_quantity_kinds": { "type": "object" },
         "classes": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "label_zh", "layer", "parent_ids", "color"],
+            "required": ["id", "label_zh", "layer", "reuse_level", "parent_ids", "iof_uri", "bfo_uri", "alignment_type", "color"],
             "properties": {
               "id": { "type": "string" },
               "label_zh": { "type": "string" },
               "layer": { "type": "string" },
+              "reuse_level": { "enum": ["L1", "L2", "L3", "L4"] },
+              "industry_pack": { "type": "string" },
               "parent_ids": { "type": "array", "items": { "type": "string" } },
+              "iof_uri": { "type": "string" },
+              "bfo_uri": { "type": "string" },
+              "qudt_uri": { "type": "string" },
+              "alignment_type": { "enum": ["equivalentClass", "subClassOf", "relatedTo"] },
               "color": { "type": "string" },
               "description": { "type": "string" }
             }
@@ -47,13 +61,16 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "label_zh", "domain", "range", "category"],
+            "required": ["id", "label_zh", "reuse_level", "domain", "range", "category", "iof_uri"],
             "properties": {
               "id": { "type": "string" },
               "label_zh": { "type": "string" },
+              "reuse_level": { "enum": ["L1", "L2", "L3", "L4"] },
               "domain": { "type": "array", "items": { "type": "string" } },
               "range": { "type": "array", "items": { "type": "string" } },
               "category": { "type": "string" },
+              "iof_uri": { "type": "string" },
+              "qudt_uri": { "type": "string" },
               "description": { "type": "string" }
             }
           }
@@ -68,10 +85,12 @@
         "properties": {
           "id": { "type": "string" },
           "class_id": { "type": "string" },
+          "reuse_level": { "enum": ["L1", "L2", "L3", "L4"] },
           "label": { "type": "string" },
           "aliases": { "type": "array", "items": { "type": "string" } },
           "origin": { "enum": ["confirmed", "structured", "extracted"] },
           "attributes": { "type": "object" },
+          "qudt_quantity": { "type": "object" },
           "evidence_refs": { "type": "array", "items": { "type": "string" } }
         }
       }

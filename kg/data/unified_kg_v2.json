@@ -1,9 +1,78 @@
 {
+  "@context": {
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "bfo": "http://purl.obolibrary.org/obo/",
+    "iof-core": "https://spec.industrialontologies.org/ontology/core/Core/",
+    "iof-maint": "https://spec.industrialontologies.org/ontology/maintenance/Maintenance/",
+    "qudt": "http://qudt.org/schema/qudt/",
+    "unit": "http://qudt.org/vocab/unit/",
+    "quantitykind": "http://qudt.org/vocab/quantitykind/",
+    "prov": "http://www.w3.org/ns/prov#",
+    "hz": "https://haizhi.com/ontology/industrial/v2#",
+    "id": "@id",
+    "class_id": "@type",
+    "label": "rdfs:label"
+  },
   "meta": {
-    "version": "2.0.0",
-    "title": "精成电机研发设计评审知识图谱",
-    "generated_at": "2026-11-30T15:18:42+08:00",
+    "version": "2.1.0",
+    "title": "精成电机研发设计评审知识图谱 (L1-L4 模块化 · IOF Core + QUDT v2.1)",
+    "generated_at": "2026-12-18T12:02:49+08:00",
+    "standards_aligned": [
+      "ISO/IEC 21838-2 (BFO 2020)",
+      "IOF Core & IOF Maintenance (Industrial Ontologies Foundry)",
+      "QUDT v2.1 (Quantities, Units, Dimensions & Data Types)",
+      "W3C PROV-O (Provenance Ontology)"
+    ],
+    "modules": [
+      {
+        "module_id": "hz:l1:industrial-core",
+        "reuse_level": "L1",
+        "version": "2.1.0",
+        "title": "L1 · 工业基础本体 (BFO 2020 + IOF Core + QUDT v2.1 + PROV-O)",
+        "imports": [
+          "http://purl.obolibrary.org/obo/bfo/2020/bfo.owl",
+          "https://spec.industrialontologies.org/ontology/core/Core/",
+          "http://qudt.org/2.1/schema/qudt",
+          "http://www.w3.org/ns/prov#"
+        ]
+      },
+      {
+        "module_id": "hz:l2:engineering-domain",
+        "reuse_level": "L2",
+        "version": "2.1.0",
+        "title": "L2 · 专业领域本体 (机械工程 CAD/GPS + 材料 + 质量 FMEA + 工艺)",
+        "imports": [
+          "hz:l1:industrial-core"
+        ]
+      },
+      {
+        "module_id": "hz:l3:industry-motor-mold",
+        "reuse_level": "L3",
+        "version": "2.1.0",
+        "title": "L3 · 行业本体 (微特电机 + 精密注塑模具 DFM)",
+        "imports": [
+          "hz:l2:engineering-domain"
+        ]
+      },
+      {
+        "module_id": "hz:l4:enterprise-jingcheng",
+        "reuse_level": "L4",
+        "version": "2.1.0",
+        "title": "L4 · 企业应用本体 (精成电机 DRB 规范与评审规则集)",
+        "imports": [
+          "hz:l3:industry-motor-mold"
+        ]
+      }
+    ],
     "sources": [
+      "kg/modules/l1_industrial_core.json (IOF Core + BFO + QUDT)",
+      "kg/modules/l2_engineering_domain.json (机械/材料/质量FMEA)",
+      "kg/modules/l3_industry_motor_mold.json (电机 + 注塑模具)",
+      "kg/modules/l4_enterprise_jingcheng.json (精成企业规范)",
       "PBC/图纸/*.pdf (3张客户实图)",
       "PBC/01-摇窗电机失效分析经验库.xlsx",
       "PBC/02-产品安全标准规则要求清单.xlsx",
@@ -44,176 +113,586 @@
         "order": 6
       }
     },
+    "reuse_levels": {
+      "L1": {
+        "label_zh": "L1 · 工业基础 (IOF/BFO/QUDT)",
+        "color": "#1d4ed8",
+        "order": 1,
+        "description": "跨行业共享的最小工业与量纲语义基础"
+      },
+      "L2": {
+        "label_zh": "L2 · 专业工程 (机械/材料/质量)",
+        "color": "#0f766e",
+        "order": 2,
+        "description": "机械图纸、公差、材料与 FMEA 专业模型"
+      },
+      "L3": {
+        "label_zh": "L3 · 行业本体 (电机/注塑模具)",
+        "color": "#15803d",
+        "order": 3,
+        "description": "行业可复用零件分类与工艺特征模型"
+      },
+      "L4": {
+        "label_zh": "L4 · 企业应用 (租户规范/规则)",
+        "color": "#7e22ce",
+        "order": 4,
+        "description": "企业专属手册、阈值与租户隔离规则集"
+      }
+    },
+    "namespaces": {
+      "owl": "http://www.w3.org/2002/07/owl#",
+      "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+      "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+      "xsd": "http://www.w3.org/2001/XMLSchema#",
+      "skos": "http://www.w3.org/2004/02/skos/core#",
+      "bfo": "http://purl.obolibrary.org/obo/",
+      "iof-core": "https://spec.industrialontologies.org/ontology/core/Core/",
+      "iof-maint": "https://spec.industrialontologies.org/ontology/maintenance/Maintenance/",
+      "qudt": "http://qudt.org/schema/qudt/",
+      "unit": "http://qudt.org/vocab/unit/",
+      "quantitykind": "http://qudt.org/vocab/quantitykind/",
+      "prov": "http://www.w3.org/ns/prov#",
+      "hz": "https://haizhi.com/ontology/industrial/v2#"
+    },
+    "qudt_units": {
+      "unit:MilliM": {
+        "uri": "http://qudt.org/vocab/unit/MilliM",
+        "curie": "unit:MilliM",
+        "symbol": "mm",
+        "label_en": "Millimetre",
+        "label_zh": "毫米",
+        "aliases": [
+          "mm",
+          "MM",
+          "毫米"
+        ],
+        "quantity_kind": "quantitykind:Length",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "conversion_multiplier": 0.001,
+        "conversion_offset": 0.0
+      },
+      "unit:MicroM": {
+        "uri": "http://qudt.org/vocab/unit/MicroM",
+        "curie": "unit:MicroM",
+        "symbol": "μm",
+        "label_en": "Micrometre",
+        "label_zh": "微米",
+        "aliases": [
+          "μm",
+          "um",
+          "uM",
+          "µm",
+          "微米"
+        ],
+        "quantity_kind": "quantitykind:Length",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "conversion_multiplier": 1e-06,
+        "conversion_offset": 0.0
+      },
+      "unit:M": {
+        "uri": "http://qudt.org/vocab/unit/M",
+        "curie": "unit:M",
+        "symbol": "m",
+        "label_en": "Metre",
+        "label_zh": "米",
+        "aliases": [
+          "m",
+          "米"
+        ],
+        "quantity_kind": "quantitykind:Length",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "conversion_multiplier": 1.0,
+        "conversion_offset": 0.0
+      },
+      "unit:DEG": {
+        "uri": "http://qudt.org/vocab/unit/DEG",
+        "curie": "unit:DEG",
+        "symbol": "°",
+        "label_en": "Degree",
+        "label_zh": "度",
+        "aliases": [
+          "°",
+          "deg",
+          "DEG",
+          "度"
+        ],
+        "quantity_kind": "quantitykind:PlaneAngle",
+        "dimension_vector": "A0E0L0I0M0H0T0D1",
+        "conversion_multiplier": 0.017453292519943295,
+        "conversion_offset": 0.0
+      },
+      "unit:RAD": {
+        "uri": "http://qudt.org/vocab/unit/RAD",
+        "curie": "unit:RAD",
+        "symbol": "rad",
+        "label_en": "Radian",
+        "label_zh": "弧度",
+        "aliases": [
+          "rad",
+          "RAD",
+          "弧度"
+        ],
+        "quantity_kind": "quantitykind:PlaneAngle",
+        "dimension_vector": "A0E0L0I0M0H0T0D1",
+        "conversion_multiplier": 1.0,
+        "conversion_offset": 0.0
+      },
+      "unit:PERCENT": {
+        "uri": "http://qudt.org/vocab/unit/PERCENT",
+        "curie": "unit:PERCENT",
+        "symbol": "%",
+        "label_en": "Percent",
+        "label_zh": "百分比",
+        "aliases": [
+          "%",
+          "pct",
+          "percent"
+        ],
+        "quantity_kind": "quantitykind:DimensionlessRatio",
+        "dimension_vector": "A0E0L0I0M0H0T0D1",
+        "conversion_multiplier": 0.01,
+        "conversion_offset": 0.0
+      },
+      "unit:N": {
+        "uri": "http://qudt.org/vocab/unit/N",
+        "curie": "unit:N",
+        "symbol": "N",
+        "label_en": "Newton",
+        "label_zh": "牛顿",
+        "aliases": [
+          "N",
+          "牛"
+        ],
+        "quantity_kind": "quantitykind:Force",
+        "dimension_vector": "A0E0L1I0M1H0T-2D0",
+        "conversion_multiplier": 1.0,
+        "conversion_offset": 0.0
+      },
+      "unit:N-M": {
+        "uri": "http://qudt.org/vocab/unit/N-M",
+        "curie": "unit:N-M",
+        "symbol": "N·m",
+        "label_en": "Newton Metre",
+        "label_zh": "牛·米",
+        "aliases": [
+          "N·m",
+          "N.m",
+          "Nm",
+          "N-m"
+        ],
+        "quantity_kind": "quantitykind:Torque",
+        "dimension_vector": "A0E0L2I0M1H0T-2D0",
+        "conversion_multiplier": 1.0,
+        "conversion_offset": 0.0
+      },
+      "unit:MegaPA": {
+        "uri": "http://qudt.org/vocab/unit/MegaPA",
+        "curie": "unit:MegaPA",
+        "symbol": "MPa",
+        "label_en": "Megapascal",
+        "label_zh": "兆帕",
+        "aliases": [
+          "MPa",
+          "N/mm2",
+          "N/mm²"
+        ],
+        "quantity_kind": "quantitykind:Stress",
+        "dimension_vector": "A0E0L-1I0M1H0T-2D0",
+        "conversion_multiplier": 1000000.0,
+        "conversion_offset": 0.0
+      },
+      "unit:HR": {
+        "uri": "http://qudt.org/vocab/unit/HR",
+        "curie": "unit:HR",
+        "symbol": "h",
+        "label_en": "Hour",
+        "label_zh": "小时",
+        "aliases": [
+          "h",
+          "hr",
+          "H",
+          "小时"
+        ],
+        "quantity_kind": "quantitykind:Time",
+        "dimension_vector": "A0E0L0I0M0H0T1D0",
+        "conversion_multiplier": 3600.0,
+        "conversion_offset": 0.0
+      },
+      "unit:DEG_C": {
+        "uri": "http://qudt.org/vocab/unit/DEG_C",
+        "curie": "unit:DEG_C",
+        "symbol": "℃",
+        "label_en": "Degree Celsius",
+        "label_zh": "摄氏度",
+        "aliases": [
+          "℃",
+          "°C",
+          "C"
+        ],
+        "quantity_kind": "quantitykind:Temperature",
+        "dimension_vector": "A0E0L0I0M0H1T0D0",
+        "conversion_multiplier": 1.0,
+        "conversion_offset": 273.15
+      },
+      "unit:KiloGM": {
+        "uri": "http://qudt.org/vocab/unit/KiloGM",
+        "curie": "unit:KiloGM",
+        "symbol": "kg",
+        "label_en": "Kilogram",
+        "label_zh": "千克",
+        "aliases": [
+          "kg",
+          "KG"
+        ],
+        "quantity_kind": "quantitykind:Mass",
+        "dimension_vector": "A0E0L0I0M1H0T0D0",
+        "conversion_multiplier": 1.0,
+        "conversion_offset": 0.0
+      },
+      "unit:GM": {
+        "uri": "http://qudt.org/vocab/unit/GM",
+        "curie": "unit:GM",
+        "symbol": "g",
+        "label_en": "Gram",
+        "label_zh": "克",
+        "aliases": [
+          "g",
+          "G"
+        ],
+        "quantity_kind": "quantitykind:Mass",
+        "dimension_vector": "A0E0L0I0M1H0T0D0",
+        "conversion_multiplier": 0.001,
+        "conversion_offset": 0.0
+      },
+      "unit:UNITLESS": {
+        "uri": "http://qudt.org/vocab/unit/UNITLESS",
+        "curie": "unit:UNITLESS",
+        "symbol": "1",
+        "label_en": "Unitless",
+        "label_zh": "无量纲",
+        "aliases": [
+          "1",
+          "unitless",
+          "HRC",
+          "IRHD",
+          "HV",
+          "HB"
+        ],
+        "quantity_kind": "quantitykind:Dimensionless",
+        "dimension_vector": "A0E0L0I0M0H0T0D1",
+        "conversion_multiplier": 1.0,
+        "conversion_offset": 0.0
+      }
+    },
+    "qudt_quantity_kinds": {
+      "quantitykind:Length": {
+        "uri": "http://qudt.org/vocab/quantitykind/Length",
+        "label_zh": "长度/线性尺寸",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "default_unit": "unit:MilliM"
+      },
+      "quantitykind:Diameter": {
+        "uri": "http://qudt.org/vocab/quantitykind/Diameter",
+        "label_zh": "直径",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "default_unit": "unit:MilliM"
+      },
+      "quantitykind:Thickness": {
+        "uri": "http://qudt.org/vocab/quantitykind/Thickness",
+        "label_zh": "壁厚/膜厚",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "default_unit": "unit:MilliM"
+      },
+      "quantitykind:SurfaceRoughness": {
+        "uri": "http://qudt.org/vocab/quantitykind/Length",
+        "label_zh": "表面粗糙度 (Ra/Rz)",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "default_unit": "unit:MicroM"
+      },
+      "quantitykind:PlaneAngle": {
+        "uri": "http://qudt.org/vocab/quantitykind/PlaneAngle",
+        "label_zh": "平面角/拔模角",
+        "dimension_vector": "A0E0L0I0M0H0T0D1",
+        "default_unit": "unit:DEG"
+      },
+      "quantitykind:DimensionlessRatio": {
+        "uri": "http://qudt.org/vocab/quantitykind/DimensionlessRatio",
+        "label_zh": "比例/拉伸率/收缩率",
+        "dimension_vector": "A0E0L0I0M0H0T0D1",
+        "default_unit": "unit:PERCENT"
+      },
+      "quantitykind:Force": {
+        "uri": "http://qudt.org/vocab/quantitykind/Force",
+        "label_zh": "力/夹紧力/拉断力",
+        "dimension_vector": "A0E0L1I0M1H0T-2D0",
+        "default_unit": "unit:N"
+      },
+      "quantitykind:Torque": {
+        "uri": "http://qudt.org/vocab/quantitykind/Torque",
+        "label_zh": "转矩",
+        "dimension_vector": "A0E0L2I0M1H0T-2D0",
+        "default_unit": "unit:N-M"
+      },
+      "quantitykind:Stress": {
+        "uri": "http://qudt.org/vocab/quantitykind/Stress",
+        "label_zh": "应力/强度",
+        "dimension_vector": "A0E0L-1I0M1H0T-2D0",
+        "default_unit": "unit:MegaPA"
+      },
+      "quantitykind:Time": {
+        "uri": "http://qudt.org/vocab/quantitykind/Time",
+        "label_zh": "时间/试验时长",
+        "dimension_vector": "A0E0L0I0M0H0T1D0",
+        "default_unit": "unit:HR"
+      },
+      "quantitykind:Temperature": {
+        "uri": "http://qudt.org/vocab/quantitykind/Temperature",
+        "label_zh": "温度",
+        "dimension_vector": "A0E0L0I0M0H1T0D0",
+        "default_unit": "unit:DEG_C"
+      },
+      "quantitykind:Mass": {
+        "uri": "http://qudt.org/vocab/quantitykind/Mass",
+        "label_zh": "质量/重量",
+        "dimension_vector": "A0E0L0I0M1H0T0D0",
+        "default_unit": "unit:KiloGM"
+      },
+      "quantitykind:Dimensionless": {
+        "uri": "http://qudt.org/vocab/quantitykind/Dimensionless",
+        "label_zh": "无量纲/硬度/深径比",
+        "dimension_vector": "A0E0L0I0M0H0T0D1",
+        "default_unit": "unit:UNITLESS"
+      }
+    },
     "classes": [
       {
         "id": "Project",
         "label_zh": "项目",
         "layer": "project",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof_uri": "iof-core:PlannedProcess",
+        "bfo_uri": "bfo:BFO_0000015",
+        "alignment_type": "subClassOf",
         "color": "#2f5fa7",
-        "description": "研发设计评审项目主体"
+        "description": "研发设计评审项目主体（IOF PlannedProcess / BFO Process）"
       },
       {
         "id": "ProductFamily",
         "label_zh": "产品系列",
         "layer": "project",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof-core_note": "Product family grouping",
+        "iof_uri": "iof-core:MaterialProduct",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "relatedTo",
         "color": "#3d74c7",
-        "description": "摇窗电机产品平台系列（578 / V28 / V29 / V30）"
-      },
-      {
-        "id": "CustomerRequirement",
-        "label_zh": "客户安全需求",
-        "layer": "project",
-        "parent_ids": [],
-        "color": "#5b8ad6",
-        "description": "客户产品安全标准清单条目"
+        "description": "产品平台系列（跨行业产品族抽象）"
       },
       {
         "id": "Document",
         "label_zh": "技术文档",
         "layer": "standard",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof_uri": "iof-core:InformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#7b4fb5",
-        "description": "标准与企业规范的抽象基类"
-      },
-      {
-        "id": "Standard",
-        "label_zh": "国家标准",
-        "layer": "standard",
-        "parent_ids": [
-          "Document"
-        ],
-        "color": "#7b4fb5",
-        "description": "国家/行业标准族"
-      },
-      {
-        "id": "StandardVersion",
-        "label_zh": "标准版本",
-        "layer": "standard",
-        "parent_ids": [
-          "Document"
-        ],
-        "color": "#8a5cc2",
-        "description": "带发布年号的具体标准版本"
-      },
-      {
-        "id": "EnterpriseStandard",
-        "label_zh": "企业设计手册",
-        "layer": "standard",
-        "parent_ids": [
-          "Document"
-        ],
-        "color": "#9b6fd3",
-        "description": "企业内部 DRB 设计规范手册"
-      },
-      {
-        "id": "Clause",
-        "label_zh": "规范条款",
-        "layer": "standard",
-        "parent_ids": [],
-        "color": "#a882db",
-        "description": "标准或企业手册中的具体章节/条款"
-      },
-      {
-        "id": "ReferenceTable",
-        "label_zh": "规范附表",
-        "layer": "standard",
-        "parent_ids": [],
-        "color": "#b798e3",
-        "description": "标准或 DRB 中的查表/参数表"
+        "description": "标准、图纸与企业规范的抽象信息内容基类（IOF InformationContentEntity）"
       },
       {
         "id": "Concept",
         "label_zh": "领域术语",
         "layer": "standard",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof_uri": "iof-core:DescriptiveInformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#6d5bd0",
-        "description": "经标准化清洗与消歧的工程与国标术语"
-      },
-      {
-        "id": "ReviewRule",
-        "label_zh": "评审规则",
-        "layer": "standard",
-        "parent_ids": [],
-        "color": "#6b3fa0",
-        "description": "基于本体图模式的设计评审规则"
+        "description": "经标准化清洗与消歧的受控工程术语（SKOS Concept / IOF Descriptive ICE）"
       },
       {
         "id": "Assembly",
         "label_zh": "总成",
         "layer": "product",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof_uri": "iof-core:Assembly",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "equivalentClass",
         "color": "#267d53",
-        "description": "由多个零件组成的装配总成（如各系列减速箱）"
+        "description": "由多个零部件组成的装配总成（IOF Core Assembly）"
       },
       {
         "id": "Part",
         "label_zh": "标准零件主类",
         "layer": "product",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof_uri": "iof-core:MaterialArtifact",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "subClassOf",
         "color": "#3a9a6b",
-        "description": "跨系列复用的逻辑零件主定义"
-      },
-      {
-        "id": "Gear",
-        "label_zh": "齿轮/蜗杆",
-        "layer": "product",
-        "parent_ids": [
-          "Part"
-        ],
-        "color": "#2e8b5c",
-        "description": "蜗杆、蜗轮/斜齿轮等传动件"
-      },
-      {
-        "id": "Housing",
-        "label_zh": "外壳/大壳",
-        "layer": "product",
-        "parent_ids": [
-          "Part"
-        ],
-        "color": "#45a677",
-        "description": "电机金属大壳或塑料齿轮盒等壳体零件"
-      },
-      {
-        "id": "SealingRing",
-        "label_zh": "密封圈",
-        "layer": "product",
-        "parent_ids": [
-          "Part"
-        ],
-        "color": "#52b384",
-        "description": "小 O 环、中 O 环等弹性体密封件"
+        "description": "跨系列复用的逻辑零件主定义（IOF Core MaterialArtifact）"
       },
       {
         "id": "PartOccurrence",
         "label_zh": "装配实例位",
         "layer": "product",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof_uri": "iof-core:MaterialComponent",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "subClassOf",
         "color": "#6ec29a",
-        "description": "某系列总成 BOM 中的具体零件位置实例"
-      },
-      {
-        "id": "PartVariant",
-        "label_zh": "料号变体",
-        "layer": "product",
-        "parent_ids": [],
-        "color": "#2f9e66",
-        "description": "一图多料号场景下的具体变体（如短款/长款、不同供应商料号）"
+        "description": "总成 BOM 中的具体零件位置实例（IOF Core MaterialComponent）"
       },
       {
         "id": "PartRevision",
         "label_zh": "零件版本",
         "layer": "product",
+        "reuse_level": "L1",
         "parent_ids": [],
+        "iof_uri": "iof-core:DesignSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#4eb381",
-        "description": "图纸描述的特定版本零件"
+        "description": "特定受控版次的零件设计定义（区分设计版本与物理个体）"
+      },
+      {
+        "id": "PartVariant",
+        "label_zh": "料号变体",
+        "layer": "product",
+        "reuse_level": "L1",
+        "parent_ids": [],
+        "iof_uri": "iof-core:ProductProductionSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#2f9e66",
+        "description": "一图多料号或配置派生出的受控料号变体"
+      },
+      {
+        "id": "Specification",
+        "label_zh": "工程规范基类",
+        "layer": "spec",
+        "reuse_level": "L1",
+        "parent_ids": [],
+        "iof_uri": "iof-core:RequirementSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#b07d1a",
+        "description": "材料、尺寸、表面、工艺等工程规格要求的抽象基类（IOF RequirementSpecification）"
+      },
+      {
+        "id": "QuantityValue",
+        "label_zh": "物理量值 (QUDT)",
+        "layer": "spec",
+        "reuse_level": "L1",
+        "parent_ids": [],
+        "iof_uri": "iof-core:MeasuredValueExpression",
+        "bfo_uri": "bfo:BFO_0000031",
+        "qudt_uri": "qudt:QuantityValue",
+        "alignment_type": "equivalentClass",
+        "color": "#c98a12",
+        "description": "带 QUDT 单位 URI、量纲向量与数值精度的受控物理量值"
+      },
+      {
+        "id": "Unit",
+        "label_zh": "计量单位 (QUDT)",
+        "layer": "spec",
+        "reuse_level": "L1",
+        "parent_ids": [],
+        "iof_uri": "iof-core:MeasurementUnit",
+        "bfo_uri": "bfo:BFO_0000031",
+        "qudt_uri": "qudt:Unit",
+        "alignment_type": "equivalentClass",
+        "color": "#8c6210",
+        "description": "QUDT 标准化计量单位节点（如 unit:MilliM、unit:MicroM、unit:DEG）"
+      },
+      {
+        "id": "CustomerRequirement",
+        "label_zh": "客户安全需求",
+        "layer": "project",
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Specification"
+        ],
+        "iof_uri": "iof-core:RequirementSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#5b8ad6",
+        "description": "客户产品安全与技术需求条款（IOF RequirementSpecification）"
+      },
+      {
+        "id": "Standard",
+        "label_zh": "国家标准",
+        "layer": "standard",
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:InformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#7b4fb5",
+        "description": "国家/国际/行业标准族（GB/T、ISO、ASME 等）"
+      },
+      {
+        "id": "StandardVersion",
+        "label_zh": "标准版本",
+        "layer": "standard",
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:InformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#8a5cc2",
+        "description": "带发布年号的具体标准受控版本"
+      },
+      {
+        "id": "Clause",
+        "label_zh": "规范条款",
+        "layer": "standard",
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:DirectiveInformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#a882db",
+        "description": "标准或设计手册中的具体章节/条款"
+      },
+      {
+        "id": "ReferenceTable",
+        "label_zh": "规范附表",
+        "layer": "standard",
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:DescriptiveInformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#b798e3",
+        "description": "标准或规范手册中的工程参数查表"
       },
       {
         "id": "Drawing",
         "label_zh": "工程图号",
         "layer": "drawing",
-        "parent_ids": [],
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:DesignSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#1e7a75",
         "description": "2D 工程图纸主图号"
       },
@@ -221,7 +700,13 @@
         "id": "DrawingRevision",
         "label_zh": "图纸版本",
         "layer": "drawing",
-        "parent_ids": [],
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:DesignSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#2f8f8a",
         "description": "具体 2D/3D 版次的受控图纸快照"
       },
@@ -229,7 +714,13 @@
         "id": "Sheet",
         "label_zh": "图页",
         "layer": "drawing",
-        "parent_ids": [],
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:InformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#4da6a1",
         "description": "工程图纸中的物理页"
       },
@@ -237,137 +728,279 @@
         "id": "FeatureOccurrence",
         "label_zh": "几何特征面",
         "layer": "drawing",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-core:MaterialArtifact",
+        "bfo_uri": "bfo:BFO_0000024",
+        "alignment_type": "subClassOf",
         "color": "#2b8696",
-        "description": "零件上的具体圆柱面、内孔、截面、卡扣或配合面"
+        "description": "零件上的具体圆柱面、内孔、截面、卡扣或配合面（BFO Fiat Object Part）"
       },
       {
         "id": "FunctionalRole",
         "label_zh": "功能角色",
         "layer": "drawing",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-core:MaterialComponentRole",
+        "bfo_uri": "bfo:BFO_0000023",
+        "alignment_type": "subClassOf",
         "color": "#3d9bb0",
-        "description": "几何特征承担的功能定位（如动态密封面）"
+        "description": "几何特征承担的工程功能定位（如轴承安装面、动态密封面、定位基准；BFO Role）"
       },
       {
         "id": "Annotation",
         "label_zh": "图面标注",
         "layer": "drawing",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-core:DescriptiveInformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#64b5c4",
-        "description": "图栏单元格、尺寸文字或技术注记原始标注"
-      },
-      {
-        "id": "Specification",
-        "label_zh": "工程规范基类",
-        "layer": "spec",
-        "parent_ids": [],
-        "color": "#b07d1a",
-        "description": "材料、尺寸、表面、工艺要求的抽象基类"
+        "description": "图栏单元格、尺寸文字、GD&T 框或技术注记原始观测标注"
       },
       {
         "id": "MaterialSpecification",
         "label_zh": "材料规范",
         "layer": "spec",
+        "reuse_level": "L2",
         "parent_ids": [
           "Specification"
         ],
+        "iof_uri": "iof-core:MaterialSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#b07d1a",
-        "description": "对零件规定的材料要求"
+        "description": "对零件规定的受控材料规范"
       },
       {
         "id": "MaterialGrade",
         "label_zh": "材料牌号",
         "layer": "spec",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-core:RawMaterial",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "subClassOf",
         "color": "#d4941e",
-        "description": "受控材料牌号（NBR、POM、PBT+GF30%、BDJ3+ZM 等）"
+        "description": "受控工程材料牌号（金属、工程塑料、弹性体橡胶等）"
       },
       {
         "id": "DimensionSpecification",
         "label_zh": "尺寸规格",
         "layer": "spec",
+        "reuse_level": "L2",
         "parent_ids": [
           "Specification"
         ],
+        "iof_uri": "iof-core:DesignSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "qudt_uri": "qudt:Quantity",
+        "alignment_type": "subClassOf",
         "color": "#c78e22",
-        "description": "名义尺寸、直径、跨距、壁厚或变体表尺寸"
+        "description": "绑定 QUDT 单位的名义尺寸、直径、跨距、壁厚或变体表尺寸"
       },
       {
         "id": "DimensionalTolerance",
         "label_zh": "尺寸公差",
         "layer": "spec",
+        "reuse_level": "L2",
         "parent_ids": [
           "Specification"
         ],
+        "iof_uri": "iof-core:RequirementSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "qudt_uri": "qudt:Quantity",
+        "alignment_type": "subClassOf",
         "color": "#deaa47",
-        "description": "尺寸对应的上下偏差"
+        "description": "绑定 QUDT 单位的尺寸上下极限偏差或 ISO 公差带"
       },
       {
         "id": "SurfaceSpecification",
         "label_zh": "表面粗糙度",
         "layer": "spec",
+        "reuse_level": "L2",
         "parent_ids": [
           "Specification"
         ],
+        "iof_uri": "iof-core:RequirementSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "qudt_uri": "qudt:Quantity",
+        "alignment_type": "subClassOf",
         "color": "#a87014",
-        "description": "表面粗糙度 Ra 及涂镀层厚度规格"
+        "description": "绑定 QUDT (unit:MicroM) 的表面粗糙度 Ra/Rz 及涂镀层厚度规格"
       },
       {
         "id": "ProcessRequirement",
         "label_zh": "工艺/试验要求",
         "layer": "spec",
+        "reuse_level": "L2",
         "parent_ids": [
           "Specification"
         ],
+        "iof_uri": "iof-core:PlanSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#966310",
-        "description": "漏气试验、盐雾试验、硬度/拉伸/永久变形等工艺试验要求"
+        "description": "热处理、气密/盐雾/硬度/拉伸/永久变形等工艺与验证试验要求"
       },
       {
         "id": "HistoricalCase",
         "label_zh": "历史失效案例",
         "layer": "quality",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-maint:FailureEvent",
+        "bfo_uri": "bfo:BFO_0000015",
+        "alignment_type": "subClassOf",
         "color": "#c8553d",
-        "description": "失效分析经验库与客诉案例"
+        "description": "失效分析经验库与质量客诉案例（IOF Maintenance FailureEvent）"
       },
       {
         "id": "FailureMode",
         "label_zh": "标准失效模式",
         "layer": "quality",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-maint:FailureModeCode",
+        "bfo_uri": "bfo:BFO_0000016",
+        "alignment_type": "subClassOf",
         "color": "#d96b52",
-        "description": "标准化归类后的失效模式"
+        "description": "标准化归类后的 FMEA 失效模式（IOF Maintenance FailureModeCode）"
       },
       {
         "id": "FailureCause",
         "label_zh": "失效根因",
         "layer": "quality",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-maint:FailureProcess",
+        "bfo_uri": "bfo:BFO_0000015",
+        "alignment_type": "subClassOf",
         "color": "#e3846d",
-        "description": "导致失效的设计/材料/工艺/模具原因"
+        "description": "导致失效的设计/材料/工艺/模具根本原因"
       },
       {
         "id": "Control",
         "label_zh": "预防/整改措施",
         "layer": "quality",
+        "reuse_level": "L2",
         "parent_ids": [],
+        "iof_uri": "iof-maint:MaintenanceActivity",
+        "bfo_uri": "bfo:BFO_0000015",
+        "alignment_type": "subClassOf",
         "color": "#b5422a",
-        "description": "针对失效模式的工程对策与经验沉淀"
+        "description": "针对失效模式的工程防呆对策与整改闭环措施"
       },
       {
         "id": "ECN",
         "label_zh": "工程变更单",
         "layer": "quality",
-        "parent_ids": [],
+        "reuse_level": "L2",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:ActionSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
         "color": "#993420",
-        "description": "ECN 工程变更记录实体"
+        "description": "受控工程变更单（ECR/ECO/ECN）记录实体"
+      },
+      {
+        "id": "Gear",
+        "label_zh": "齿轮/蜗杆",
+        "layer": "product",
+        "reuse_level": "L3",
+        "industry_pack": "motor",
+        "parent_ids": [
+          "Part"
+        ],
+        "iof_uri": "iof-core:MaterialArtifact",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "subClassOf",
+        "color": "#2e8b5c",
+        "description": "蜗杆、蜗轮/斜齿轮等电机减速传动零件"
+      },
+      {
+        "id": "Housing",
+        "label_zh": "外壳/大壳/齿轮盒",
+        "layer": "product",
+        "reuse_level": "L3",
+        "industry_pack": "motor",
+        "parent_ids": [
+          "Part"
+        ],
+        "iof_uri": "iof-core:MaterialArtifact",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "subClassOf",
+        "color": "#45a677",
+        "description": "电机金属冲压大壳或注塑塑料齿轮盒等壳体零件"
+      },
+      {
+        "id": "SealingRing",
+        "label_zh": "密封圈",
+        "layer": "product",
+        "reuse_level": "L3",
+        "industry_pack": "motor",
+        "parent_ids": [
+          "Part"
+        ],
+        "iof_uri": "iof-core:MaterialArtifact",
+        "bfo_uri": "bfo:BFO_0000030",
+        "alignment_type": "subClassOf",
+        "color": "#52b384",
+        "description": "O 形圈、唇形密封圈等弹性体防水气密零件"
+      },
+      {
+        "id": "MoldedFeature",
+        "label_zh": "注塑成型特征 (拔模/壁厚/滑块)",
+        "layer": "drawing",
+        "reuse_level": "L3",
+        "industry_pack": "injection_mold",
+        "parent_ids": [
+          "FeatureOccurrence"
+        ],
+        "iof_uri": "iof-core:MaterialArtifact",
+        "bfo_uri": "bfo:BFO_0000024",
+        "alignment_type": "subClassOf",
+        "color": "#1f7a8c",
+        "description": "3D STEP 注塑件上的拔模面、对置壁厚区、侧孔倒扣或细长中心柱特征"
+      },
+      {
+        "id": "EnterpriseStandard",
+        "label_zh": "企业设计手册",
+        "layer": "standard",
+        "reuse_level": "L4",
+        "parent_ids": [
+          "Document"
+        ],
+        "iof_uri": "iof-core:DirectiveInformationContentEntity",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#9b6fd3",
+        "description": "企业内部专属设计规范手册（如精成 QMS-MI164-01 DRB-减速箱）"
+      },
+      {
+        "id": "ReviewRule",
+        "label_zh": "评审规则",
+        "layer": "standard",
+        "reuse_level": "L4",
+        "parent_ids": [
+          "Specification"
+        ],
+        "iof_uri": "iof-core:ActionSpecification",
+        "bfo_uri": "bfo:BFO_0000031",
+        "alignment_type": "subClassOf",
+        "color": "#6b3fa0",
+        "description": "基于本体图模式与受控适用范围的企业评审规则"
       }
     ],
     "relations": [
       {
         "id": "governsFamily",
         "label_zh": "覆盖产品系列",
+        "reuse_level": "L1",
         "domain": [
           "Project"
         ],
@@ -375,109 +1008,13 @@
           "ProductFamily"
         ],
         "category": "governance",
+        "iof_uri": "iof-core:hasSpecifiedOutput",
         "description": "项目覆盖的产品系列"
-      },
-      {
-        "id": "hasRequirement",
-        "label_zh": "包含安全需求",
-        "domain": [
-          "Project"
-        ],
-        "range": [
-          "CustomerRequirement"
-        ],
-        "category": "governance",
-        "description": "项目关联的客户安全需求"
-      },
-      {
-        "id": "referencesStandard",
-        "label_zh": "引用国家标准",
-        "domain": [
-          "CustomerRequirement"
-        ],
-        "range": [
-          "StandardVersion"
-        ],
-        "category": "governance",
-        "description": "客户安全需求引用的国标版本"
-      },
-      {
-        "id": "governedByStandard",
-        "label_zh": "受控于企业手册",
-        "domain": [
-          "ProductFamily"
-        ],
-        "range": [
-          "EnterpriseStandard"
-        ],
-        "category": "governance",
-        "description": "产品系列受控于企业 DRB 设计手册"
-      },
-      {
-        "id": "hasVersion",
-        "label_zh": "包含版本",
-        "domain": [
-          "Standard"
-        ],
-        "range": [
-          "StandardVersion"
-        ],
-        "category": "document",
-        "description": "标准族到具体发布版本"
-      },
-      {
-        "id": "containsClause",
-        "label_zh": "包含条款",
-        "domain": [
-          "StandardVersion",
-          "EnterpriseStandard"
-        ],
-        "range": [
-          "Clause"
-        ],
-        "category": "document",
-        "description": "文档到条款章节"
-      },
-      {
-        "id": "containsSubclause",
-        "label_zh": "包含子条款",
-        "domain": [
-          "Clause"
-        ],
-        "range": [
-          "Clause"
-        ],
-        "category": "document",
-        "description": "条款章节层级"
-      },
-      {
-        "id": "definesConcept",
-        "label_zh": "定义术语",
-        "domain": [
-          "Clause"
-        ],
-        "range": [
-          "Concept"
-        ],
-        "category": "document",
-        "description": "条款定义的标准术语"
-      },
-      {
-        "id": "indexesReferenceTable",
-        "label_zh": "包含附表",
-        "domain": [
-          "StandardVersion",
-          "EnterpriseStandard"
-        ],
-        "range": [
-          "ReferenceTable"
-        ],
-        "category": "document",
-        "description": "文档包含的规范附表"
       },
       {
         "id": "assemblyForFamily",
         "label_zh": "所属系列总成",
+        "reuse_level": "L1",
         "domain": [
           "Assembly"
         ],
@@ -485,11 +1022,13 @@
           "ProductFamily"
         ],
         "category": "product",
-        "description": "减速箱总成对应的产品系列"
+        "iof_uri": "iof-core:isMemberOf",
+        "description": "总成对应的产品系列"
       },
       {
         "id": "belongsToFamily",
         "label_zh": "隶属产品系列",
+        "reuse_level": "L1",
         "domain": [
           "Part",
           "PartRevision",
@@ -499,11 +1038,13 @@
           "ProductFamily"
         ],
         "category": "product",
+        "iof_uri": "iof-core:isMemberOf",
         "description": "零件/版本/案例所属的产品系列"
       },
       {
         "id": "hasPart",
         "label_zh": "总成包含部件位",
+        "reuse_level": "L1",
         "domain": [
           "Assembly"
         ],
@@ -511,11 +1052,13 @@
           "PartOccurrence"
         ],
         "category": "product",
-        "description": "总成 BOM 包含的零件实例位"
+        "iof_uri": "iof-core:hasComponentPartAtAllTimes",
+        "description": "总成 BOM 包含的零件实例位（IOF Core 装配组成关系）"
       },
       {
         "id": "instanceOfPart",
         "label_zh": "实例化零件主类",
+        "reuse_level": "L1",
         "domain": [
           "PartOccurrence"
         ],
@@ -523,11 +1066,13 @@
           "Part"
         ],
         "category": "product",
+        "iof_uri": "iof-core:isSpecifiedBy",
         "description": "装配位实例归属的标准零件主类"
       },
       {
         "id": "hasVariant",
         "label_zh": "包含料号变体",
+        "reuse_level": "L1",
         "domain": [
           "Part",
           "PartRevision"
@@ -536,11 +1081,13 @@
           "PartVariant"
         ],
         "category": "product",
+        "iof_uri": "iof-core:hasContinuantPart",
         "description": "一图多料号拆分出的具体料号变体"
       },
       {
         "id": "hasPartRevision",
         "label_zh": "包含零件版本",
+        "reuse_level": "L1",
         "domain": [
           "Part"
         ],
@@ -548,11 +1095,144 @@
           "PartRevision"
         ],
         "category": "product",
+        "iof_uri": "iof-core:isPrescribedBy",
         "description": "零件到特定图纸受控版本"
+      },
+      {
+        "id": "hasQuantityValue",
+        "label_zh": "绑定QUDT量值",
+        "reuse_level": "L1",
+        "domain": [
+          "Specification"
+        ],
+        "range": [
+          "QuantityValue"
+        ],
+        "category": "spec",
+        "qudt_uri": "qudt:quantityValue",
+        "iof_uri": "iof-core:hasValueExpressionAtAllTimes",
+        "description": "规格关联 QUDT 标准物理量值"
+      },
+      {
+        "id": "hasUnit",
+        "label_zh": "采用QUDT单位",
+        "reuse_level": "L1",
+        "domain": [
+          "QuantityValue",
+          "Specification"
+        ],
+        "range": [
+          "Unit"
+        ],
+        "category": "spec",
+        "qudt_uri": "qudt:unit",
+        "iof_uri": "iof-core:usesMeasurementUnit",
+        "description": "物理量或规格采用的 QUDT 计量单位"
+      },
+      {
+        "id": "hasRequirement",
+        "label_zh": "包含安全需求",
+        "reuse_level": "L2",
+        "domain": [
+          "Project"
+        ],
+        "range": [
+          "CustomerRequirement"
+        ],
+        "category": "governance",
+        "iof_uri": "iof-core:isPrescribedBy",
+        "description": "项目关联的客户安全与工程需求"
+      },
+      {
+        "id": "referencesStandard",
+        "label_zh": "引用国家标准",
+        "reuse_level": "L2",
+        "domain": [
+          "CustomerRequirement"
+        ],
+        "range": [
+          "StandardVersion"
+        ],
+        "category": "governance",
+        "iof_uri": "iof-core:isAbout",
+        "description": "客户需求引用的国标/国际标准版本"
+      },
+      {
+        "id": "hasVersion",
+        "label_zh": "包含版本",
+        "reuse_level": "L2",
+        "domain": [
+          "Standard"
+        ],
+        "range": [
+          "StandardVersion"
+        ],
+        "category": "document",
+        "iof_uri": "iof-core:hasContinuantPart",
+        "description": "标准族到具体发布版本"
+      },
+      {
+        "id": "containsClause",
+        "label_zh": "包含条款",
+        "reuse_level": "L2",
+        "domain": [
+          "StandardVersion",
+          "EnterpriseStandard"
+        ],
+        "range": [
+          "Clause"
+        ],
+        "category": "document",
+        "iof_uri": "iof-core:hasContinuantPart",
+        "description": "文档到条款章节"
+      },
+      {
+        "id": "containsSubclause",
+        "label_zh": "包含子条款",
+        "reuse_level": "L2",
+        "domain": [
+          "Clause"
+        ],
+        "range": [
+          "Clause"
+        ],
+        "category": "document",
+        "iof_uri": "iof-core:hasContinuantPart",
+        "description": "条款章节层级"
+      },
+      {
+        "id": "definesConcept",
+        "label_zh": "定义术语",
+        "reuse_level": "L2",
+        "domain": [
+          "Clause"
+        ],
+        "range": [
+          "Concept"
+        ],
+        "category": "document",
+        "iof_uri": "iof-core:isAbout",
+        "description": "条款定义的标准术语"
+      },
+      {
+        "id": "indexesReferenceTable",
+        "label_zh": "包含附表",
+        "reuse_level": "L2",
+        "domain": [
+          "StandardVersion",
+          "EnterpriseStandard"
+        ],
+        "range": [
+          "ReferenceTable"
+        ],
+        "category": "document",
+        "iof_uri": "iof-core:hasContinuantPart",
+        "description": "文档包含的规范附表"
       },
       {
         "id": "hasDrawingRevision",
         "label_zh": "包含图纸版本",
+        "reuse_level": "L2",
         "domain": [
           "Drawing"
         ],
@@ -560,11 +1240,13 @@
           "DrawingRevision"
         ],
         "category": "drawing",
+        "iof_uri": "iof-core:hasContinuantPart",
         "description": "图号到具体受控版次"
       },
       {
         "id": "describes",
         "label_zh": "描述零件版本",
+        "reuse_level": "L2",
         "domain": [
           "DrawingRevision"
         ],
@@ -572,11 +1254,13 @@
           "PartRevision"
         ],
         "category": "drawing",
-        "description": "图纸版本描述的零件版本"
+        "iof_uri": "iof-core:describes",
+        "description": "图纸版本描述的零件版本（IOF Core describes）"
       },
       {
         "id": "hasSheet",
         "label_zh": "包含图页",
+        "reuse_level": "L2",
         "domain": [
           "DrawingRevision"
         ],
@@ -584,11 +1268,13 @@
           "Sheet"
         ],
         "category": "drawing",
+        "iof_uri": "iof-core:hasContinuantPart",
         "description": "图纸包含的物理图页"
       },
       {
         "id": "hasAnnotation",
         "label_zh": "包含图面标注",
+        "reuse_level": "L2",
         "domain": [
           "Sheet"
         ],
@@ -596,11 +1282,13 @@
           "Annotation"
         ],
         "category": "drawing",
+        "iof_uri": "iof-core:hasContinuantPart",
         "description": "图页承载的图栏/注记标注"
       },
       {
         "id": "evidencesSpec",
         "label_zh": "标注支撑规格",
+        "reuse_level": "L2",
         "domain": [
           "Annotation"
         ],
@@ -608,11 +1296,13 @@
           "Specification"
         ],
         "category": "drawing",
-        "description": "原始图面标注支撑的规范化工程规格"
+        "iof_uri": "prov:wasDerivedFrom",
+        "description": "原始图面标注支撑的规范化工程规格（PROV-O 证据溯源）"
       },
       {
         "id": "hasFeature",
         "label_zh": "包含几何特征",
+        "reuse_level": "L2",
         "domain": [
           "Part",
           "PartRevision"
@@ -621,11 +1311,13 @@
           "FeatureOccurrence"
         ],
         "category": "drawing",
+        "iof_uri": "iof-core:hasContinuantPart",
         "description": "零件/版本包含的功能几何面"
       },
       {
         "id": "playsRole",
         "label_zh": "承担功能角色",
+        "reuse_level": "L2",
         "domain": [
           "FeatureOccurrence"
         ],
@@ -633,11 +1325,13 @@
           "FunctionalRole"
         ],
         "category": "drawing",
-        "description": "几何特征承担的功能角色（如动态密封面）"
+        "iof_uri": "iof-core:hasRole",
+        "description": "几何特征承担的功能角色（IOF Core / BFO hasRole）"
       },
       {
         "id": "matesWith",
         "label_zh": "装配配合",
+        "reuse_level": "L2",
         "domain": [
           "FeatureOccurrence",
           "Part"
@@ -647,11 +1341,13 @@
           "Part"
         ],
         "category": "drawing",
+        "iof_uri": "iof-core:isConnectedTo",
         "description": "零件或特征之间的装配接触/配合关系"
       },
       {
         "id": "hasMaterialSpecification",
         "label_zh": "适用材料规范",
+        "reuse_level": "L2",
         "domain": [
           "Part",
           "PartOccurrence",
@@ -661,11 +1357,13 @@
           "MaterialSpecification"
         ],
         "category": "spec",
+        "iof_uri": "iof-core:isPrescribedBy",
         "description": "零件/装配位/版本绑定的材料规范"
       },
       {
         "id": "specifiesGrade",
         "label_zh": "规定材料牌号",
+        "reuse_level": "L2",
         "domain": [
           "MaterialSpecification"
         ],
@@ -673,11 +1371,13 @@
           "MaterialGrade"
         ],
         "category": "spec",
+        "iof_uri": "iof-core:prescribes",
         "description": "材料规范指向的受控牌号"
       },
       {
         "id": "specificationForFamily",
         "label_zh": "规范适用系列",
+        "reuse_level": "L2",
         "domain": [
           "MaterialSpecification"
         ],
@@ -685,11 +1385,13 @@
           "ProductFamily"
         ],
         "category": "spec",
-        "description": "企业规范规定的适用产品系列"
+        "iof_uri": "iof-core:isAbout",
+        "description": "规范适用的产品系列范围"
       },
       {
         "id": "hasDimensionSpecification",
         "label_zh": "包含尺寸规格",
+        "reuse_level": "L2",
         "domain": [
           "PartRevision",
           "PartVariant",
@@ -699,11 +1401,13 @@
           "DimensionSpecification"
         ],
         "category": "spec",
+        "iof_uri": "iof-core:isPrescribedBy",
         "description": "零件/变体/特征上的尺寸规格"
       },
       {
         "id": "appliesToDimension",
         "label_zh": "约束尺寸公差",
+        "reuse_level": "L2",
         "domain": [
           "DimensionalTolerance"
         ],
@@ -711,11 +1415,13 @@
           "DimensionSpecification"
         ],
         "category": "spec",
+        "iof_uri": "iof-core:isAbout",
         "description": "公差作用于具体尺寸规格"
       },
       {
         "id": "hasSurfaceSpecification",
         "label_zh": "规定表面粗糙度",
+        "reuse_level": "L2",
         "domain": [
           "FeatureOccurrence",
           "PartRevision"
@@ -724,11 +1430,13 @@
           "SurfaceSpecification"
         ],
         "category": "spec",
+        "iof_uri": "iof-core:isPrescribedBy",
         "description": "特征面或零件的表面粗糙度/镀层要求"
       },
       {
         "id": "requiresProcess",
         "label_zh": "要求工艺/试验",
+        "reuse_level": "L2",
         "domain": [
           "PartRevision",
           "Part"
@@ -737,11 +1445,115 @@
           "ProcessRequirement"
         ],
         "category": "spec",
+        "iof_uri": "iof-core:isPrescribedBy",
         "description": "零件必须满足的工艺或验证试验要求"
+      },
+      {
+        "id": "documents",
+        "label_zh": "记录失效模式",
+        "reuse_level": "L2",
+        "domain": [
+          "HistoricalCase"
+        ],
+        "range": [
+          "FailureMode"
+        ],
+        "category": "quality",
+        "iof_uri": "iof-maint:hasFailureMode",
+        "description": "历史案例对应的标准化失效模式"
+      },
+      {
+        "id": "hasCause",
+        "label_zh": "失效根因",
+        "reuse_level": "L2",
+        "domain": [
+          "FailureMode"
+        ],
+        "range": [
+          "FailureCause"
+        ],
+        "category": "quality",
+        "iof_uri": "iof-maint:hasCause",
+        "description": "失效模式对应的根本原因"
+      },
+      {
+        "id": "mitigates",
+        "label_zh": "对策缓解失效",
+        "reuse_level": "L2",
+        "domain": [
+          "Control"
+        ],
+        "range": [
+          "FailureMode"
+        ],
+        "category": "quality",
+        "iof_uri": "iof-maint:mitigates",
+        "description": "工程对策缓解的失效模式"
+      },
+      {
+        "id": "affectsPart",
+        "label_zh": "影响零件",
+        "reuse_level": "L2",
+        "domain": [
+          "HistoricalCase",
+          "FailureCause"
+        ],
+        "range": [
+          "Part",
+          "FeatureOccurrence"
+        ],
+        "category": "quality",
+        "iof_uri": "iof-core:hasParticipantAtSomeTime",
+        "description": "失效涉及的零件或功能面"
+      },
+      {
+        "id": "relatesToMaterial",
+        "label_zh": "涉及失效材料",
+        "reuse_level": "L2",
+        "domain": [
+          "FailureCause",
+          "Control"
+        ],
+        "range": [
+          "MaterialGrade"
+        ],
+        "category": "quality",
+        "iof_uri": "iof-core:isAbout",
+        "description": "根因或整改措施涉及的材料牌号"
+      },
+      {
+        "id": "verifiedByECN",
+        "label_zh": "变更单闭环",
+        "reuse_level": "L2",
+        "domain": [
+          "HistoricalCase",
+          "Control"
+        ],
+        "range": [
+          "ECN"
+        ],
+        "category": "quality",
+        "iof_uri": "prov:wasInformedBy",
+        "description": "由工程变更单 ECN 固化整改"
+      },
+      {
+        "id": "governedByStandard",
+        "label_zh": "受控于企业手册",
+        "reuse_level": "L4",
+        "domain": [
+          "ProductFamily"
+        ],
+        "range": [
+          "EnterpriseStandard"
+        ],
+        "category": "governance",
+        "iof_uri": "iof-core:isPrescribedBy",
+        "description": "企业产品系列受控于内部 DRB 设计手册"
       },
       {
         "id": "derivedFrom",
         "label_zh": "源自依据条款",
+        "reuse_level": "L4",
         "domain": [
           "ReviewRule"
         ],
@@ -752,11 +1564,13 @@
           "ProcessRequirement"
         ],
         "category": "rule",
-        "description": "评审规则的知识出处"
+        "iof_uri": "prov:wasDerivedFrom",
+        "description": "评审规则的知识出处（PROV-O 证据溯源）"
       },
       {
         "id": "appliesToFamily",
         "label_zh": "规则适用系列",
+        "reuse_level": "L4",
         "domain": [
           "ReviewRule"
         ],
@@ -764,11 +1578,13 @@
           "ProductFamily"
         ],
         "category": "rule",
-        "description": "规则适用的产品系列"
+        "iof_uri": "iof-core:isAbout",
+        "description": "规则适用的企业产品系列"
       },
       {
         "id": "appliesToPart",
         "label_zh": "规则约束零件",
+        "reuse_level": "L4",
         "domain": [
           "ReviewRule"
         ],
@@ -777,11 +1593,13 @@
           "FeatureOccurrence"
         ],
         "category": "rule",
+        "iof_uri": "iof-core:prescribes",
         "description": "规则约束的目标零件类或功能面"
       },
       {
         "id": "checksMaterialGrade",
         "label_zh": "规则校验牌号",
+        "reuse_level": "L4",
         "domain": [
           "ReviewRule"
         ],
@@ -789,11 +1607,13 @@
           "MaterialGrade"
         ],
         "category": "rule",
+        "iof_uri": "iof-core:isAbout",
         "description": "材料规则期望的受控材料牌号"
       },
       {
         "id": "verifiedPass",
         "label_zh": "推理评审通过",
+        "reuse_level": "L4",
         "domain": [
           "ReviewRule"
         ],
@@ -801,11 +1621,13 @@
           "PartRevision"
         ],
         "category": "inference",
+        "iof_uri": "prov:generated",
         "description": "本体图模式推理自动判定通过（PASS）"
       },
       {
         "id": "verifiedNotApplicable",
         "label_zh": "推理判定不适用",
+        "reuse_level": "L4",
         "domain": [
           "ReviewRule"
         ],
@@ -813,11 +1635,13 @@
           "PartRevision"
         ],
         "category": "inference",
-        "description": "本体类推理判定不适用"
+        "iof_uri": "prov:generated",
+        "description": "本体类推理判定不适用（NOT_APPLICABLE）"
       },
       {
         "id": "blockedMissingEvidence",
         "label_zh": "缺证阻断待补",
+        "reuse_level": "L4",
         "domain": [
           "ReviewRule"
         ],
@@ -827,11 +1651,13 @@
           "FeatureOccurrence"
         ],
         "category": "inference",
+        "iof_uri": "prov:generated",
         "description": "缺少实图/装配/试验报告，保守阻断为 UNKNOWN"
       },
       {
         "id": "prohibitsMaterial",
         "label_zh": "历史失效禁用材料",
+        "reuse_level": "L4",
         "domain": [
           "Part"
         ],
@@ -839,83 +1665,8 @@
           "MaterialGrade"
         ],
         "category": "inference",
+        "iof_uri": "iof-core:isPrescribedBy",
         "description": "由历史失效案例推理出的材料禁忌警告"
-      },
-      {
-        "id": "documents",
-        "label_zh": "记录失效模式",
-        "domain": [
-          "HistoricalCase"
-        ],
-        "range": [
-          "FailureMode"
-        ],
-        "category": "quality",
-        "description": "历史案例对应的标准化失效模式"
-      },
-      {
-        "id": "hasCause",
-        "label_zh": "失效根因",
-        "domain": [
-          "FailureMode"
-        ],
-        "range": [
-          "FailureCause"
-        ],
-        "category": "quality",
-        "description": "失效模式对应的根本原因"
-      },
-      {
-        "id": "mitigates",
-        "label_zh": "对策缓解失效",
-        "domain": [
-          "Control"
-        ],
-        "range": [
-          "FailureMode"
-        ],
-        "category": "quality",
-        "description": "工程对策缓解的失效模式"
-      },
-      {
-        "id": "affectsPart",
-        "label_zh": "影响零件",
-        "domain": [
-          "HistoricalCase",
-          "FailureCause"
-        ],
-        "range": [
-          "Part",
-          "FeatureOccurrence"
-        ],
-        "category": "quality",
-        "description": "失效涉及的零件或功能面"
-      },
-      {
-        "id": "relatesToMaterial",
-        "label_zh": "涉及失效材料",
-        "domain": [
-          "FailureCause",
-          "Control"
-        ],
-        "range": [
-          "MaterialGrade"
-        ],
-        "category": "quality",
-        "description": "根因或整改措施涉及的材料牌号"
-      },
-      {
-        "id": "verifiedByECN",
-        "label_zh": "变更单闭环",
-        "domain": [
-          "HistoricalCase",
-          "Control"
-        ],
-        "range": [
-          "ECN"
-        ],
-        "category": "quality",
-        "description": "由工程变更单 ECN 固化整改"
       }
     ]
   },
@@ -932,7 +1683,8 @@
       },
       "evidence_refs": [
         "JC-EV-SAFETY-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FAMILY-578",
@@ -946,7 +1698,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FAMILY-V28",
@@ -960,7 +1713,8 @@
       "evidence_refs": [
         "JC-EV-DRB-MATERIAL",
         "JC-EV-SMALL-ID"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FAMILY-V29",
@@ -973,7 +1727,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-10"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FAMILY-V30",
@@ -986,7 +1741,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-ESTD-DRB",
@@ -1007,7 +1763,8 @@
       "evidence_refs": [
         "JC-EV-DRB-VERSION",
         "JC-EV-DRB-COVER"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-STD-EMC",
@@ -1020,7 +1777,8 @@
       },
       "evidence_refs": [
         "JC-EV-EMC-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SRC-EMC",
@@ -1036,7 +1794,8 @@
       },
       "evidence_refs": [
         "JC-EV-EMC-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-REQ-EMC",
@@ -1050,7 +1809,8 @@
       },
       "evidence_refs": [
         "JC-EV-SAFETY-EMC"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-STD-TOX",
@@ -1063,7 +1823,8 @@
       },
       "evidence_refs": [
         "JC-EV-TOX-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SRC-TOX",
@@ -1079,7 +1840,8 @@
       },
       "evidence_refs": [
         "JC-EV-TOX-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-REQ-TOX",
@@ -1093,7 +1855,8 @@
       },
       "evidence_refs": [
         "JC-EV-SAFETY-TOX"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-STD-IP",
@@ -1106,7 +1869,8 @@
       },
       "evidence_refs": [
         "JC-EV-IP-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SRC-IP",
@@ -1122,7 +1886,8 @@
       },
       "evidence_refs": [
         "JC-EV-IP-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-REQ-IP",
@@ -1136,7 +1901,8 @@
       },
       "evidence_refs": [
         "JC-EV-SAFETY-IP"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-STD-PINCH",
@@ -1149,7 +1915,8 @@
       },
       "evidence_refs": [
         "JC-EV-PINCH-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SRC-PINCH",
@@ -1165,7 +1932,8 @@
       },
       "evidence_refs": [
         "JC-EV-PINCH-SCOPE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-REQ-PINCH",
@@ -1179,7 +1947,8 @@
       },
       "evidence_refs": [
         "JC-EV-SAFETY-PINCH"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-DRB-5.1.3.1",
@@ -1192,7 +1961,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-GEARBOX"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-DRB-5.1.5.3",
@@ -1205,7 +1975,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-CENTER"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-DRB-5.2.12",
@@ -1218,7 +1989,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-GEAR-FIT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-DRB-5.2.14.2",
@@ -1231,7 +2003,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-GEAR-FIT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-DRB-5.7.2.2",
@@ -1245,7 +2018,8 @@
       "evidence_refs": [
         "JC-EV-DRB-MATERIAL",
         "JC-EV-DRB-NBR"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-DRB-5.7.4",
@@ -1259,7 +2033,8 @@
       "evidence_refs": [
         "JC-EV-DRB-STRETCH",
         "JC-EV-DRB-COMPRESSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-EMC-5.5",
@@ -1274,7 +2049,8 @@
         "JC-EV-EMC-TX",
         "JC-EV-EMC-RX",
         "JC-EV-EMC-TRANSIENT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-TOX-4.2",
@@ -1287,7 +2063,8 @@
       },
       "evidence_refs": [
         "JC-EV-TOX-LIMIT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-TOX-ANNEXA",
@@ -1301,7 +2078,8 @@
       "evidence_refs": [
         "JC-EV-TOX-ANNEX",
         "JC-EV-TOX-ANNEX-NOTE"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-IP-4-6-14",
@@ -1316,7 +2094,8 @@
         "JC-EV-IP-CODE",
         "JC-EV-IP-WATER",
         "JC-EV-IP-ACCEPT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-PINCH-4.8.3",
@@ -1331,7 +2110,8 @@
         "JC-EV-PINCH-FORCE",
         "JC-EV-PINCH-RETURN",
         "JC-EV-PINCH-METHOD"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MAT-NBR",
@@ -1351,7 +2131,8 @@
         "JC-EV-DRB-NBR",
         "JC-EV-SMALL-MAT",
         "JC-EV-MID-MAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MAT-BDJ3-ZM",
@@ -1369,14 +2150,17 @@
       "evidence_refs": [
         "JC-EV-HOUSING-MAT",
         "JC-EV-HOUSING-COAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MAT-PBT-GF30",
       "class_id": "MaterialGrade",
       "label": "PBT+GF30% (玻纤增强PBT)",
       "aliases": [
-        "PBT+GF30%"
+        "PBT+GF30%",
+        "PBT GF30",
+        "PBT+30%GF"
       ],
       "origin": "confirmed",
       "attributes": {
@@ -1385,7 +2169,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-GEARBOX"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MAT-POM",
@@ -1401,7 +2186,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-GEAR-FIT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MAT-PA66-GF15",
@@ -1418,7 +2204,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MAT-S20C",
@@ -1434,7 +2221,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MAT-EPDM",
@@ -1450,7 +2238,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-11"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-PART-GEARBOX-HOUSING",
@@ -1465,7 +2254,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-PART-WORM",
@@ -1480,7 +2270,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-PART-HELICAL-GEAR",
@@ -1496,7 +2287,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-PART-SEALING-RING",
@@ -1513,7 +2305,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-PART-SMALL",
@@ -1533,7 +2326,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-PART-MID",
@@ -1552,7 +2346,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-PART-HOUSING",
@@ -1573,7 +2368,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-PART-BEARING-HOLDER",
@@ -1586,7 +2382,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-BUFFER",
@@ -1602,7 +2399,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-BRAKE",
@@ -1615,7 +2413,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-COVER",
@@ -1628,7 +2427,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-MEMBRANE",
@@ -1641,7 +2441,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-OUTPUT-PLATE",
@@ -1654,7 +2455,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-OUTPUT-SHAFT",
@@ -1667,7 +2469,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-BEARING",
@@ -1681,7 +2484,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-SMALL-HOUSING",
@@ -1695,7 +2499,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION"
-      ]
+      ],
+      "reuse_level": "L3"
     },
     {
       "id": "JC-ASM-GEARBOX-578",
@@ -1706,7 +2511,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P01",
@@ -1720,7 +2526,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P02",
@@ -1734,7 +2541,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P03",
@@ -1748,7 +2556,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P04",
@@ -1762,7 +2571,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P05",
@@ -1776,7 +2586,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P06",
@@ -1790,7 +2601,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P07",
@@ -1804,7 +2616,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P08",
@@ -1818,7 +2631,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-STD-滚珠",
@@ -1829,7 +2643,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P09",
@@ -1843,7 +2658,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P10",
@@ -1857,7 +2673,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-STD-垫片",
@@ -1868,7 +2685,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P11",
@@ -1882,7 +2700,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P12",
@@ -1896,7 +2715,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-PART-STD-轴衬套",
@@ -1907,7 +2727,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P13",
@@ -1921,7 +2742,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-578-P14",
@@ -1935,7 +2757,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-ASM-GEARBOX-V28",
@@ -1946,7 +2769,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P01",
@@ -1960,7 +2784,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P02",
@@ -1974,7 +2799,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P03",
@@ -1988,7 +2814,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P04",
@@ -2002,7 +2829,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P05",
@@ -2016,7 +2844,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P06",
@@ -2030,7 +2859,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P07",
@@ -2044,7 +2874,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P08",
@@ -2058,7 +2889,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P09",
@@ -2072,7 +2904,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V28-P10",
@@ -2086,7 +2919,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-ASM-GEARBOX-V30",
@@ -2097,7 +2931,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P01",
@@ -2111,7 +2946,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P02",
@@ -2125,7 +2961,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P03",
@@ -2139,7 +2976,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P04",
@@ -2153,7 +2991,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P05",
@@ -2167,7 +3006,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P06",
@@ -2181,7 +3021,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P07",
@@ -2195,7 +3036,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P08",
@@ -2209,7 +3051,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-OCC-V30-P09",
@@ -2223,7 +3066,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-SPEC-DRB-578-GEARBOX",
@@ -2234,7 +3078,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-GEARBOX"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-V28-GEARBOX",
@@ -2245,7 +3090,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-GEARBOX"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-V30-GEARBOX",
@@ -2256,7 +3102,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-GEARBOX"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-578-GEAR",
@@ -2267,7 +3114,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-V28-GEAR",
@@ -2278,7 +3126,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-V30-GEAR",
@@ -2289,7 +3138,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-ALL-WORM",
@@ -2300,7 +3150,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-578-SEAL",
@@ -2311,7 +3162,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-MATERIAL"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SPEC-DRB-V28-SEAL",
@@ -2322,7 +3174,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-MATERIAL"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DRAW-SMALL",
@@ -2335,7 +3188,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DWREV-SMALL",
@@ -2352,7 +3206,8 @@
       "evidence_refs": [
         "JC-EV-SMALL-ID",
         "JC-EV-SMALL-REV"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SHEET-SMALL",
@@ -2366,7 +3221,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-PARTREV-SMALL",
@@ -2379,7 +3235,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-ID"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-VAR-206105AA",
@@ -2394,7 +3251,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-CODES"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-VAR-206105BA",
@@ -2409,7 +3267,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-CODES"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-SPEC-SMALL",
@@ -2420,7 +3279,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-SMALL-MAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ANN-SMALL",
@@ -2439,7 +3299,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-MAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-FEAT-SMALL-SECTION",
@@ -2452,7 +3313,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-DIM"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-FEAT-SMALL-INNER",
@@ -2466,7 +3328,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-DIM"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DIM-SMALL-SECTION",
@@ -2477,11 +3340,23 @@
       "attributes": {
         "nominal": 2.0,
         "unit": "mm",
-        "type": "diameter"
+        "type": "diameter",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 0.002
       },
       "evidence_refs": [
         "JC-EV-SMALL-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 2.0,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Diameter",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 0.002
+      }
     },
     {
       "id": "JC-TOL-SMALL-SECTION",
@@ -2492,11 +3367,23 @@
       "attributes": {
         "upper": "+0.05",
         "lower": "-0.05",
-        "unit": "mm"
+        "unit": "mm",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 5e-05
       },
       "evidence_refs": [
         "JC-EV-SMALL-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 0.05,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Length",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 5e-05
+      }
     },
     {
       "id": "JC-DIM-SMALL-SPAN",
@@ -2507,11 +3394,23 @@
       "attributes": {
         "nominal": 7.4,
         "unit": "mm",
-        "type": "nominal_span"
+        "type": "nominal_span",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 0.0074
       },
       "evidence_refs": [
         "JC-EV-SMALL-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 7.4,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Length",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 0.0074
+      }
     },
     {
       "id": "JC-TOL-SMALL-SPAN",
@@ -2522,11 +3421,23 @@
       "attributes": {
         "upper": "+0.15",
         "lower": "-0.15",
-        "unit": "mm"
+        "unit": "mm",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 0.00015
       },
       "evidence_refs": [
         "JC-EV-SMALL-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 0.15,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Length",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 0.00015
+      }
     },
     {
       "id": "JC-PROC-SMALL-MECH",
@@ -2541,7 +3452,8 @@
       },
       "evidence_refs": [
         "JC-EV-SMALL-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DRAW-MID",
@@ -2554,7 +3466,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DWREV-MID",
@@ -2569,7 +3482,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SHEET-MID",
@@ -2583,7 +3497,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-PARTREV-MID",
@@ -2597,7 +3512,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-ID"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-SPEC-MID",
@@ -2608,7 +3524,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-MID-MAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ANN-MID",
@@ -2627,7 +3544,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-MAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-FEAT-MID-SECTION",
@@ -2640,7 +3558,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-DIM"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-FEAT-MID-INNER",
@@ -2653,7 +3572,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-DIM"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DIM-MID-SECTION",
@@ -2663,11 +3583,23 @@
       "origin": "confirmed",
       "attributes": {
         "nominal": 2.0,
-        "unit": "mm"
+        "unit": "mm",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 0.002
       },
       "evidence_refs": [
         "JC-EV-MID-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 2.0,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Length",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 0.002
+      }
     },
     {
       "id": "JC-TOL-MID-SECTION",
@@ -2678,11 +3610,23 @@
       "attributes": {
         "upper": "+0.05",
         "lower": "-0.05",
-        "unit": "mm"
+        "unit": "mm",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 5e-05
       },
       "evidence_refs": [
         "JC-EV-MID-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 0.05,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Length",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 5e-05
+      }
     },
     {
       "id": "JC-DIM-MID-INNER",
@@ -2692,11 +3636,23 @@
       "origin": "confirmed",
       "attributes": {
         "nominal": 26.4,
-        "unit": "mm"
+        "unit": "mm",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 0.0264
       },
       "evidence_refs": [
         "JC-EV-MID-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 26.4,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Length",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 0.0264
+      }
     },
     {
       "id": "JC-TOL-MID-INNER",
@@ -2707,11 +3663,23 @@
       "attributes": {
         "upper": "+0.15",
         "lower": "-0.15",
-        "unit": "mm"
+        "unit": "mm",
+        "qudt_unit": "unit:MilliM",
+        "qudt_si_value": 0.00015
       },
       "evidence_refs": [
         "JC-EV-MID-DIM"
-      ]
+      ],
+      "reuse_level": "L2",
+      "qudt_quantity": {
+        "numericValue": 0.15,
+        "unitCurie": "unit:MilliM",
+        "unitUri": "http://qudt.org/vocab/unit/MilliM",
+        "unitSymbol": "mm",
+        "quantityKindCurie": "quantitykind:Length",
+        "dimensionVector": "A0E0L1I0M0H0T0D0",
+        "siValue": 0.00015
+      }
     },
     {
       "id": "JC-PROC-MID-COMPSET",
@@ -2725,7 +3693,8 @@
       },
       "evidence_refs": [
         "JC-EV-MID-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DRAW-HOUSING",
@@ -2738,7 +3707,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DWREV-HOUSING",
@@ -2753,7 +3723,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SHEET-HOUSING",
@@ -2767,7 +3738,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-PARTREV-HOUSING",
@@ -2781,7 +3753,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-VAR-303101A",
@@ -2802,7 +3775,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-VAR-303102A",
@@ -2823,7 +3797,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-SPEC-HOUSING",
@@ -2834,7 +3809,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HOUSING-MAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ANN-HOUSING",
@@ -2853,7 +3829,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-MAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-PROC-HOUSING-LEAK",
@@ -2867,7 +3844,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-LEAK"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SURF-HOUSING-COAT",
@@ -2881,7 +3859,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-COAT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-DIM-HOUSING-WALL",
@@ -2896,7 +3875,8 @@
       },
       "evidence_refs": [
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ROLE-SEALING",
@@ -2909,7 +3889,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-FEAT-GEAR-PHI27",
@@ -2923,7 +3904,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-FEAT-GEAR-BORE",
@@ -2936,7 +3918,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-GEAR-FIT"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-SURF-GEAR-RA",
@@ -2951,7 +3934,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CASE-06",
@@ -2967,7 +3951,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-6"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MODE-6",
@@ -2978,7 +3963,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-6"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CAUSE-6",
@@ -2989,7 +3975,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-6"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CONTROL-6",
@@ -3002,7 +3989,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-6"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ECN-ECN230725002",
@@ -3015,7 +4003,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-6"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CASE-07",
@@ -3031,7 +4020,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MODE-7",
@@ -3042,7 +4032,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CAUSE-7",
@@ -3053,7 +4044,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CONTROL-7",
@@ -3066,7 +4058,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ECN-ECN231030004",
@@ -3079,7 +4072,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-7"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CASE-08",
@@ -3095,7 +4089,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-8"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MODE-8",
@@ -3106,7 +4101,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-8"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CAUSE-8",
@@ -3117,7 +4113,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-8"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CONTROL-8",
@@ -3130,7 +4127,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-8"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ECN-ECN240402001",
@@ -3143,7 +4141,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-8"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CASE-09",
@@ -3159,7 +4158,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-9"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MODE-9",
@@ -3170,7 +4170,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-9"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CAUSE-9",
@@ -3181,7 +4182,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-9"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CONTROL-9",
@@ -3194,7 +4196,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-9"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ECN-ECN240624003",
@@ -3207,7 +4210,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-9"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CASE-10",
@@ -3223,7 +4227,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-10"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MODE-10",
@@ -3234,7 +4239,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-10"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CAUSE-10",
@@ -3245,7 +4251,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-10"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CONTROL-10",
@@ -3258,7 +4265,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-10"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ECN-ECN2250208001",
@@ -3271,7 +4279,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-10"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CASE-11",
@@ -3287,7 +4296,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-11"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MODE-11",
@@ -3298,7 +4308,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-11"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CAUSE-11",
@@ -3309,7 +4320,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-11"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CONTROL-11",
@@ -3322,7 +4334,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-11"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-ECN-ECN260702002",
@@ -3335,7 +4348,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-11"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CASE-578-PA66",
@@ -3349,7 +4363,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-HEADER"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-MODE-PA66",
@@ -3360,7 +4375,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-HEADER"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CAUSE-PA66",
@@ -3371,7 +4387,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-HEADER"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CONTROL-PA66",
@@ -3382,7 +4399,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-HISTORY-HEADER"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-R-SEAL-NBR",
@@ -3404,7 +4422,8 @@
         "JC-EV-SMALL-MAT",
         "JC-EV-SMALL-REV",
         "JC-EV-SMALL-CODES"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-GEARBOX-MATERIAL",
@@ -3421,7 +4440,8 @@
         "JC-EV-DRB-GEARBOX",
         "JC-EV-HOUSING-ID",
         "JC-EV-HOUSING-MAT"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-GEARBOX-CENTER",
@@ -3436,7 +4456,8 @@
       },
       "evidence_refs": [
         "JC-EV-DRB-CENTER"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-SEAL-FIT",
@@ -3455,7 +4476,8 @@
         "JC-EV-DRB-STRETCH",
         "JC-EV-DRB-COMPRESSION",
         "JC-EV-SMALL-DIM"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-DYNAMIC-SEAL-RA",
@@ -3472,7 +4494,8 @@
         "JC-EV-HISTORY-7",
         "JC-EV-MID-ID",
         "JC-EV-MID-DIM"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-HOUSING-LEAK",
@@ -3488,7 +4511,8 @@
       "evidence_refs": [
         "JC-EV-HOUSING-LEAK",
         "JC-EV-HOUSING-ID"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-SUBSTANCES",
@@ -3511,7 +4535,8 @@
         "JC-EV-SMALL-MAT",
         "JC-EV-MID-MAT",
         "JC-EV-HOUSING-MAT"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-IP",
@@ -3536,7 +4561,8 @@
         "JC-EV-HOUSING-LEAK",
         "JC-EV-IP-FIRST-ACCESS",
         "JC-EV-IP-FIRST-SOLID"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-PINCH-FORCE",
@@ -3556,7 +4582,8 @@
         "JC-EV-PINCH-METHOD",
         "JC-EV-PINCH-ALTERNATIVE",
         "JC-EV-SAFETY-PINCH"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-EMC-RADIATED",
@@ -3574,7 +4601,8 @@
         "JC-EV-SAFETY-EMC",
         "JC-EV-EMC-TX",
         "JC-EV-EMC-METHOD-TX"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-R-GREASE-RUBBER",
@@ -3589,7 +4617,8 @@
       },
       "evidence_refs": [
         "JC-EV-HISTORY-11"
-      ]
+      ],
+      "reuse_level": "L4"
     },
     {
       "id": "JC-CLAUSE-EMC-3",
@@ -3600,7 +4629,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-TOX-3",
@@ -3611,7 +4641,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-IP-3",
@@ -3622,7 +4653,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-PINCH-3",
@@ -3633,7 +4665,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-CLAUSE-DRB-TERMS",
@@ -3644,7 +4677,8 @@
       "attributes": {},
       "evidence_refs": [
         "JC-EV-DRB-VERSION"
-      ]
+      ],
+      "reuse_level": "L2"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-1",
@@ -3661,7 +4695,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-1"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-2",
@@ -3678,7 +4713,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-2"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-3",
@@ -3695,7 +4731,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-3"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-3-1",
@@ -3712,7 +4749,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-3-1"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-3-2",
@@ -3729,7 +4767,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-3-2"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-4",
@@ -3746,7 +4785,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-4"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-5",
@@ -3763,7 +4803,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-5"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-6",
@@ -3780,7 +4821,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-6"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-7",
@@ -3797,7 +4839,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-7"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-8",
@@ -3814,7 +4857,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-8"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-9",
@@ -3831,7 +4875,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-9"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-10",
@@ -3848,7 +4893,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-10"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-11",
@@ -3865,7 +4911,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-11"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-12",
@@ -3882,7 +4929,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-12"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-13",
@@ -3899,7 +4947,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-13"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-14",
@@ -3916,7 +4965,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-14"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-15",
@@ -3933,7 +4983,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-15"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-16",
@@ -3950,7 +5001,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-16"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-17",
@@ -3967,7 +5019,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-17"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-18",
@@ -3984,7 +5037,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-18"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-EMC-3-19",
@@ -4001,7 +5055,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-EMC-3-19"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-TOX-3-1",
@@ -4018,7 +5073,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-TOX-3-1"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-1",
@@ -4035,7 +5091,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-1"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-2",
@@ -4052,7 +5109,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-2"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-3",
@@ -4069,7 +5127,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-3"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-4",
@@ -4087,7 +5146,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-4"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-5",
@@ -4104,7 +5164,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-5"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-5-1",
@@ -4121,7 +5182,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-5-1"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-5-2",
@@ -4138,7 +5200,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-5-2"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-6",
@@ -4155,7 +5218,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-6"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-7",
@@ -4172,7 +5236,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-7"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-8",
@@ -4189,7 +5254,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-8"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-9",
@@ -4206,7 +5272,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-9"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-IP-3-10",
@@ -4224,7 +5291,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-IP-3-10"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-1",
@@ -4241,7 +5309,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-1"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-2",
@@ -4258,7 +5327,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-2"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-3",
@@ -4275,7 +5345,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-3"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-4",
@@ -4292,7 +5363,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-4"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-5",
@@ -4309,7 +5381,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-5"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-6",
@@ -4326,7 +5399,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-6"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-7",
@@ -4343,7 +5417,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-7"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-8",
@@ -4360,7 +5435,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-8"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-9",
@@ -4377,7 +5453,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-9"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-10",
@@ -4394,7 +5471,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-10"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-11",
@@ -4411,7 +5489,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-11"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-12",
@@ -4428,7 +5507,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-12"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-13",
@@ -4445,7 +5525,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-13"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-14",
@@ -4462,7 +5543,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-14"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-15",
@@ -4480,7 +5562,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-15"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-16",
@@ -4497,7 +5580,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-16"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-16-1",
@@ -4514,7 +5598,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-16-1"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-16-2",
@@ -4531,7 +5616,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-16-2"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-17",
@@ -4548,7 +5634,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-17"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-PINCH-3-18",
@@ -4565,7 +5652,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-PINCH-3-18"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-gearbox",
@@ -4582,7 +5670,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0163"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-worm",
@@ -4597,7 +5686,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0335"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-wheel",
@@ -4614,7 +5704,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0370"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-module",
@@ -4631,7 +5722,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0338"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-lead-angle",
@@ -4648,7 +5740,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0339"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-pressure-angle",
@@ -4665,7 +5758,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0342"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-ratio",
@@ -4682,7 +5776,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0341"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-reverse",
@@ -4699,7 +5794,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0355"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-addendum",
@@ -4714,7 +5810,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0374"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-pre-stretch",
@@ -4731,7 +5828,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0522"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-compression",
@@ -4748,7 +5846,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0539"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-nlgi",
@@ -4765,7 +5864,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0547"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-penetration",
@@ -4780,7 +5880,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0548"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-drop-point",
@@ -4795,7 +5896,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0581"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-oil-separation",
@@ -4812,7 +5914,8 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0587"
-      ]
+      ],
+      "reuse_level": "L1"
     },
     {
       "id": "JC-FULL-TERM-DRB-flow-pressure",
@@ -4827,7 +5930,50 @@
       },
       "evidence_refs": [
         "JC-FULL-C-DRB-W0603"
-      ]
+      ],
+      "reuse_level": "L1"
+    },
+    {
+      "id": "QUDT-UNIT-MILLIM",
+      "class_id": "Unit",
+      "label": "QUDT 单位 mm (unit:MilliM)",
+      "aliases": [
+        "mm",
+        "MM",
+        "毫米"
+      ],
+      "origin": "confirmed",
+      "attributes": {
+        "qudt_curie": "unit:MilliM",
+        "qudt_uri": "http://qudt.org/vocab/unit/MilliM",
+        "symbol": "mm",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "conversion_multiplier": 0.001
+      },
+      "evidence_refs": [],
+      "reuse_level": "L1"
+    },
+    {
+      "id": "QUDT-UNIT-MICROM",
+      "class_id": "Unit",
+      "label": "QUDT 单位 μm (unit:MicroM)",
+      "aliases": [
+        "μm",
+        "um",
+        "uM",
+        "µm",
+        "微米"
+      ],
+      "origin": "confirmed",
+      "attributes": {
+        "qudt_curie": "unit:MicroM",
+        "qudt_uri": "http://qudt.org/vocab/unit/MicroM",
+        "symbol": "μm",
+        "dimension_vector": "A0E0L1I0M0H0T0D0",
+        "conversion_multiplier": 1e-06
+      },
+      "evidence_refs": [],
+      "reuse_level": "L1"
     }
   ],
   "terms": [
@@ -10586,6 +11732,105 @@
       ],
       "rule_id": null,
       "note": ""
+    },
+    {
+      "id": "E-0374",
+      "subject_id": "JC-DIM-SMALL-SECTION",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0375",
+      "subject_id": "JC-TOL-SMALL-SECTION",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0376",
+      "subject_id": "JC-DIM-SMALL-SPAN",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0377",
+      "subject_id": "JC-TOL-SMALL-SPAN",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0378",
+      "subject_id": "JC-DIM-MID-SECTION",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0379",
+      "subject_id": "JC-TOL-MID-SECTION",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0380",
+      "subject_id": "JC-DIM-MID-INNER",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0381",
+      "subject_id": "JC-TOL-MID-INNER",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MILLIM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MilliM, A0E0L1I0M0H0T0D0)"
+    },
+    {
+      "id": "E-0382",
+      "subject_id": "JC-SURF-HOUSING-COAT",
+      "predicate_id": "hasUnit",
+      "object_id": "QUDT-UNIT-MICROM",
+      "origin": "ontology",
+      "validation_status": "CONFIRMED",
+      "evidence_refs": [],
+      "rule_id": null,
+      "note": "QUDT 标准量纲绑定 (unit:MicroM, A0E0L1I0M0H0T0D0)"
     }
   ],
   "rules": [

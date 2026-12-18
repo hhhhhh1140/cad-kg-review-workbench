@@ -52,6 +52,12 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
   const CLASS_MAP = Object.fromEntries(UNIFIED_KG_V2.tbox.classes.map(c => [c.id, c]));
   const REL_MAP = Object.fromEntries(UNIFIED_KG_V2.tbox.relations.map(r => [r.id, r]));
   const LAYERS = UNIFIED_KG_V2.tbox.layers;
+  const REUSE_LEVELS = UNIFIED_KG_V2.tbox.reuse_levels || {
+    L1: { label_zh: 'L1 · 工业基础', color: '#1d4ed8', order: 1 },
+    L2: { label_zh: 'L2 · 专业工程', color: '#0f766e', order: 2 },
+    L3: { label_zh: 'L3 · 行业本体', color: '#15803d', order: 3 },
+    L4: { label_zh: 'L4 · 企业应用', color: '#7e22ce', order: 4 }
+  };
 
   const state = {
     dark: false,
@@ -65,6 +71,7 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
     forceEdgeLabels: null,
     origins: new Set(Object.keys(ORIGIN_META)),
     layers: new Set(Object.keys(LAYERS)),
+    reuseLevels: new Set(['L1', 'L2', 'L3', 'L4']),
     relcats: new Set(Object.keys(RELCAT_META)),
     mergedEntities: [],
     mergedEdges: [],
@@ -82,7 +89,7 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
             <h4>工程本体与审图知识图谱</h4>
             <span class="kgx-live-tag" id="kgx-doc-tag">已融合当前图</span>
           </div>
-          <p class="kgx-sub">6 大语义本体层 · 底座 263 实体 + 当前图纸实时增量三元组多跳联通</p>
+          <p class="kgx-sub">L1–L4 模块化 · IOF Core + BFO + QUDT v2.1 · 底座 ${UNIFIED_KG_V2.entities.length} 实体 + 当前图实时三元组</p>
         </div>
 
         <div class="kgx-kpis">
@@ -105,6 +112,14 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
         <div class="kgx-sec">
           <div class="kgx-sec-head"><span>三元组来源</span></div>
           <div class="kgx-chklist" id="kgx-origins"></div>
+        </div>
+
+        <div class="kgx-sec">
+          <div class="kgx-sec-head">
+            <span>L1–L4 复用分层 (IOF / QUDT)</span>
+            <button type="button" class="kgx-link" id="kgx-toggle-reuse">全选/反选</button>
+          </div>
+          <div class="kgx-chklist" id="kgx-reuse"></div>
         </div>
 
         <div class="kgx-sec">
@@ -274,6 +289,25 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
       oBox.appendChild(lbl);
     }
 
+    const reuseCounts = state.mergedEntities.reduce((m, e) => {
+      const rl = e.reuse_level || CLASS_MAP[e.class_id]?.reuse_level || 'L2';
+      m[rl] = (m[rl] || 0) + 1;
+      return m;
+    }, {});
+    const ruBox = el('kgx-reuse');
+    if (ruBox) {
+      ruBox.innerHTML = '';
+      Object.entries(REUSE_LEVELS).sort((a, b) => a[1].order - b[1].order).forEach(([k, meta]) => {
+        const lbl = document.createElement('label');
+        lbl.innerHTML = `<input type="checkbox" ${state.reuseLevels.has(k) ? 'checked' : ''}> <span class="kgx-dot" style="background:${meta.color}"></span> <span>${esc(meta.label_zh)}</span> <span class="kgx-cnt">${reuseCounts[k] || 0}</span>`;
+        lbl.querySelector('input').onchange = e => {
+          e.target.checked ? state.reuseLevels.add(k) : state.reuseLevels.delete(k);
+          renderGraph();
+        };
+        ruBox.appendChild(lbl);
+      });
+    }
+
     const layerCounts = state.mergedEntities.reduce((m, e) => {
       const l = CLASS_MAP[e.class_id]?.layer || 'drawing';
       m[l] = (m[l] || 0) + 1;
@@ -333,7 +367,8 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
           if (frontier.has(ed.object_id)) keep.add(ed.subject_id);
         });
       }
-      shownEntities = state.mergedEntities.filter(e => keep.has(e.id) && state.layers.has(CLASS_MAP[e.class_id]?.layer));
+      const entityAllowed = e => state.layers.has(CLASS_MAP[e.class_id]?.layer) && state.reuseLevels.has(e.reuse_level || CLASS_MAP[e.class_id]?.reuse_level || 'L2');
+      shownEntities = state.mergedEntities.filter(e => keep.has(e.id) && entityAllowed(e));
       const keepLayered = new Set(shownEntities.map(e => e.id));
       shownEdges = allEdgesAllowed.filter(ed =>
         activeHops === 1
@@ -356,11 +391,13 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
           hopSeeds = nextSeeds;
         }
       }
-      shownEntities = state.mergedEntities.filter(e => keep.has(e.id) && state.layers.has(CLASS_MAP[e.class_id]?.layer));
+      const entityAllowed = e => state.layers.has(CLASS_MAP[e.class_id]?.layer) && state.reuseLevels.has(e.reuse_level || CLASS_MAP[e.class_id]?.reuse_level || 'L2');
+      shownEntities = state.mergedEntities.filter(e => keep.has(e.id) && entityAllowed(e));
       const keepSet = new Set(shownEntities.map(e => e.id));
       shownEdges = allEdgesAllowed.filter(ed => keepSet.has(ed.subject_id) && keepSet.has(ed.object_id));
     } else {
-      shownEntities = state.mergedEntities.filter(e => state.layers.has(CLASS_MAP[e.class_id]?.layer));
+      const entityAllowed = e => state.layers.has(CLASS_MAP[e.class_id]?.layer) && state.reuseLevels.has(e.reuse_level || CLASS_MAP[e.class_id]?.reuse_level || 'L2');
+      shownEntities = state.mergedEntities.filter(entityAllowed);
       const poolSet = new Set(shownEntities.map(e => e.id));
       shownEdges = allEdgesAllowed.filter(ed => poolSet.has(ed.subject_id) && poolSet.has(ed.object_id));
     }
@@ -471,13 +508,18 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
     const e = state.entityMap[entityId];
     if (!e) return;
     state.selectedId = entityId;
-    const cls = CLASS_MAP[e.class_id] || { label_zh: e.class_id, color: '#3a9a6b', layer: 'drawing' };
+    const cls = CLASS_MAP[e.class_id] || { label_zh: e.class_id, color: '#3a9a6b', layer: 'drawing', reuse_level: 'L2' };
     const layer = LAYERS[cls.layer] || { label_zh: cls.layer };
+    const rl = e.reuse_level || cls.reuse_level || 'L2';
+    const iofUri = e.iof_uri || cls.iof_uri || '';
+    const bfoUri = e.bfo_uri || cls.bfo_uri || '';
 
     el('kgx-insp-title').textContent = e.label;
     el('kgx-insp-meta').innerHTML =
       `<span class="kgx-badge"><span class="kgx-dot" style="background:${cls.color};width:8px;height:8px"></span>${esc(cls.label_zh)} (${esc(e.class_id)})</span>` +
-      `<span class="kgx-badge">${esc(layer.label_zh)}</span>` +
+      `<span class="kgx-badge">${esc(rl)} · ${esc(layer.label_zh)}</span>` +
+      (iofUri ? `<span class="kgx-badge" title="IOF Core / Maintenance 对齐">${esc(iofUri)}</span>` : '') +
+      (bfoUri ? `<span class="kgx-badge" title="BFO 2020 顶层本体对齐">${esc(bfoUri)}</span>` : '') +
       (e._isLiveCad ? `<span class="kgx-badge live">📍 当前图纸抽取</span>` : '') +
       (state.matchedBaseIds.has(e.id) ? `<span class="kgx-badge anchor">🔗 当前图对齐实体</span>` : '') +
       `<span class="kgx-badge">ID: ${esc(e.id)}</span>`;
@@ -495,6 +537,10 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
 
     const attrRows = [];
     if (e.aliases?.length) attrRows.push(['别名 / 关键词', e.aliases.join(' / ')]);
+    if (e.qudt_quantity) {
+      attrRows.push(['QUDT 规范量值', `${e.qudt_quantity.numericValue} ${e.qudt_quantity.unitSymbol} (${e.qudt_quantity.unitCurie})`]);
+      attrRows.push(['QUDT 量纲 / SI', `${e.qudt_quantity.quantityKindCurie} · SI=${e.qudt_quantity.siValue} · ${e.qudt_quantity.dimensionVector}`]);
+    }
     for (const [k, v] of Object.entries(e.attributes || {})) {
       if (k === 'box') continue;
       attrRows.push([k, typeof v === 'object' ? JSON.stringify(v) : String(v)]);
@@ -599,6 +645,14 @@ export function createKGExplorer(container, { onLocateBox, onAskAI } = {}) {
     if (network) setTimeout(() => { network.redraw(); network.fit({ animation: { duration: 220 } }); }, 230);
   };
 
+  if (el('kgx-toggle-reuse')) {
+    el('kgx-toggle-reuse').onclick = () => {
+      const allOn = state.reuseLevels.size === 4;
+      state.reuseLevels = allOn ? new Set() : new Set(['L1', 'L2', 'L3', 'L4']);
+      renderSideFilters();
+      renderGraph();
+    };
+  }
   el('kgx-toggle-layers').onclick = () => {
     const allOn = state.layers.size === Object.keys(LAYERS).length;
     state.layers = allOn ? new Set() : new Set(Object.keys(LAYERS));

@@ -1,0 +1,63 @@
+{
+  "module_id": "hz:l3:industry-motor-mold",
+  "reuse_level": "L3",
+  "version": "2.1.0",
+  "title": "L3 · 行业本体 (微特电机 + 精密注塑模具 DFM)",
+  "imports": ["hz:l2:engineering-domain"],
+  "industry_packs": ["motor", "injection_mold"],
+  "classes": [
+    {
+      "id": "Gear",
+      "label_zh": "齿轮/蜗杆",
+      "layer": "product",
+      "reuse_level": "L3",
+      "industry_pack": "motor",
+      "parent_ids": ["Part"],
+      "iof_uri": "iof-core:MaterialArtifact",
+      "bfo_uri": "bfo:BFO_0000030",
+      "alignment_type": "subClassOf",
+      "color": "#2e8b5c",
+      "description": "蜗杆、蜗轮/斜齿轮等电机减速传动零件"
+    },
+    {
+      "id": "Housing",
+      "label_zh": "外壳/大壳/齿轮盒",
+      "layer": "product",
+      "reuse_level": "L3",
+      "industry_pack": "motor",
+      "parent_ids": ["Part"],
+      "iof_uri": "iof-core:MaterialArtifact",
+      "bfo_uri": "bfo:BFO_0000030",
+      "alignment_type": "subClassOf",
+      "color": "#45a677",
+      "description": "电机金属冲压大壳或注塑塑料齿轮盒等壳体零件"
+    },
+    {
+      "id": "SealingRing",
+      "label_zh": "密封圈",
+      "layer": "product",
+      "reuse_level": "L3",
+      "industry_pack": "motor",
+      "parent_ids": ["Part"],
+      "iof_uri": "iof-core:MaterialArtifact",
+      "bfo_uri": "bfo:BFO_0000030",
+      "alignment_type": "subClassOf",
+      "color": "#52b384",
+      "description": "O 形圈、唇形密封圈等弹性体防水气密零件"
+    },
+    {
+      "id": "MoldedFeature",
+      "label_zh": "注塑成型特征 (拔模/壁厚/滑块)",
+      "layer": "drawing",
+      "reuse_level": "L3",
+      "industry_pack": "injection_mold",
+      "parent_ids": ["FeatureOccurrence"],
+      "iof_uri": "iof-core:MaterialArtifact",
+      "bfo_uri": "bfo:BFO_0000024",
+      "alignment_type": "subClassOf",
+      "color": "#1f7a8c",
+      "description": "3D STEP 注塑件上的拔模面、对置壁厚区、侧孔倒扣或细长中心柱特征"
+    }
+  ],
+  "relations": []
+}

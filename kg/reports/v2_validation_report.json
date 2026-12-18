@@ -1,22 +1,48 @@
 {
   "status": "PASS",
-  "timestamp": "2026-12-01T12:35:25+08:00",
+  "version": "2.1.0",
+  "timestamp": "2026-12-18T12:02:49+08:00",
+  "standards_aligned": [
+    "ISO/IEC 21838-2 (BFO 2020)",
+    "IOF Core & IOF Maintenance (Industrial Ontologies Foundry)",
+    "QUDT v2.1 (Quantities, Units, Dimensions & Data Types)",
+    "W3C PROV-O (Provenance Ontology)"
+  ],
   "checks": [
-    "json_schema_2020_12",
+    "json_schema_2020_12_and_contract",
+    "l1_l4_modular_dependency_direction",
+    "iof_core_bfo_qudt_prov_alignment_100pct",
+    "qudt_unit_and_si_conversion_integrity",
     "tbox_class_hierarchy_and_domain_range",
     "zero_duplicate_ids_and_triples",
     "zero_orphan_entities",
     "clean_standardized_terms",
-    "ontology_graph_pattern_inference"
+    "ontology_graph_pattern_inference",
+    "owl2_turtle_export_integrity"
   ],
   "summary": {
-    "entities": 263,
-    "edges": 373,
+    "classes": 40,
+    "relations": 46,
+    "entities": 265,
+    "edges": 382,
+    "qudt_bound_entities": 8,
     "terms": 70,
     "rules": 11,
     "orphans": 0,
+    "reuse_level_classes": {
+      "L1": 12,
+      "L2": 22,
+      "L3": 4,
+      "L4": 2
+    },
+    "reuse_level_entities": {
+      "L1": 131,
+      "L4": 12,
+      "L2": 114,
+      "L3": 8
+    },
     "edge_origins": {
-      "ontology": 142,
+      "ontology": 151,
       "fact": 187,
       "extracted": 34,
       "inferred": 10
@@ -55,7 +81,8 @@
       "Control": 7,
       "ECN": 6,
       "ReviewRule": 11,
-      "Concept": 70
+      "Concept": 70,
+      "Unit": 2
     }
   }
 }

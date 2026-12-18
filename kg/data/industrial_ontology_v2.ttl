@@ -1,0 +1,1488 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix bfo: <http://purl.obolibrary.org/obo/> .
+@prefix iof-core: <https://spec.industrialontologies.org/ontology/core/Core/> .
+@prefix iof-maint: <https://spec.industrialontologies.org/ontology/maintenance/Maintenance/> .
+@prefix qudt: <http://qudt.org/schema/qudt/> .
+@prefix unit: <http://qudt.org/vocab/unit/> .
+@prefix quantitykind: <http://qudt.org/vocab/quantitykind/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix hz: <https://haizhi.com/ontology/industrial/v2#> .
+
+hz:IndustrialOperationalOntology a owl:Ontology ;
+    rdfs:label "精成电机研发设计评审知识图谱 (L1-L4 模块化 · IOF Core + QUDT v2.1)"@zh ;
+    owl:versionInfo "2.1.0" ;
+    owl:imports <http://purl.obolibrary.org/obo/bfo/2020/bfo.owl> ,
+                <https://spec.industrialontologies.org/ontology/core/Core/> ,
+                <http://qudt.org/2.1/schema/qudt> ,
+                <http://www.w3.org/ns/prov#> .
+
+# === TBox Classes (L1-L4 Modular + IOF Core / BFO / QUDT Alignment) ===
+hz:Project a owl:Class ;
+    rdfs:label "项目"@zh ;
+    rdfs:comment "研发设计评审项目主体（IOF PlannedProcess / BFO Process）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:PlannedProcess ;
+    rdfs:subClassOf bfo:BFO_0000015 .
+hz:ProductFamily a owl:Class ;
+    rdfs:label "产品系列"@zh ;
+    rdfs:comment "产品平台系列（跨行业产品族抽象）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:seeAlso iof-core:MaterialProduct ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:Document a owl:Class ;
+    rdfs:label "技术文档"@zh ;
+    rdfs:comment "标准、图纸与企业规范的抽象信息内容基类（IOF InformationContentEntity）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:InformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Concept a owl:Class ;
+    rdfs:label "领域术语"@zh ;
+    rdfs:comment "经标准化清洗与消歧的受控工程术语（SKOS Concept / IOF Descriptive ICE）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:DescriptiveInformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Assembly a owl:Class ;
+    rdfs:label "总成"@zh ;
+    rdfs:comment "由多个零部件组成的装配总成（IOF Core Assembly）"@zh ;
+    hz:reuseLevel "L1" ;
+    owl:equivalentClass iof-core:Assembly ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:Part a owl:Class ;
+    rdfs:label "标准零件主类"@zh ;
+    rdfs:comment "跨系列复用的逻辑零件主定义（IOF Core MaterialArtifact）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:MaterialArtifact ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:PartOccurrence a owl:Class ;
+    rdfs:label "装配实例位"@zh ;
+    rdfs:comment "总成 BOM 中的具体零件位置实例（IOF Core MaterialComponent）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:MaterialComponent ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:PartRevision a owl:Class ;
+    rdfs:label "零件版本"@zh ;
+    rdfs:comment "特定受控版次的零件设计定义（区分设计版本与物理个体）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:DesignSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:PartVariant a owl:Class ;
+    rdfs:label "料号变体"@zh ;
+    rdfs:comment "一图多料号或配置派生出的受控料号变体"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:ProductProductionSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Specification a owl:Class ;
+    rdfs:label "工程规范基类"@zh ;
+    rdfs:comment "材料、尺寸、表面、工艺等工程规格要求的抽象基类（IOF RequirementSpecification）"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subClassOf iof-core:RequirementSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:QuantityValue a owl:Class ;
+    rdfs:label "物理量值 (QUDT)"@zh ;
+    rdfs:comment "带 QUDT 单位 URI、量纲向量与数值精度的受控物理量值"@zh ;
+    hz:reuseLevel "L1" ;
+    owl:equivalentClass iof-core:MeasuredValueExpression ;
+    owl:equivalentClass qudt:QuantityValue ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Unit a owl:Class ;
+    rdfs:label "计量单位 (QUDT)"@zh ;
+    rdfs:comment "QUDT 标准化计量单位节点（如 unit:MilliM、unit:MicroM、unit:DEG）"@zh ;
+    hz:reuseLevel "L1" ;
+    owl:equivalentClass iof-core:MeasurementUnit ;
+    owl:equivalentClass qudt:Unit ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:CustomerRequirement a owl:Class ;
+    rdfs:label "客户安全需求"@zh ;
+    rdfs:comment "客户产品安全与技术需求条款（IOF RequirementSpecification）"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Specification ;
+    rdfs:subClassOf iof-core:RequirementSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Standard a owl:Class ;
+    rdfs:label "国家标准"@zh ;
+    rdfs:comment "国家/国际/行业标准族（GB/T、ISO、ASME 等）"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:InformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:StandardVersion a owl:Class ;
+    rdfs:label "标准版本"@zh ;
+    rdfs:comment "带发布年号的具体标准受控版本"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:InformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Clause a owl:Class ;
+    rdfs:label "规范条款"@zh ;
+    rdfs:comment "标准或设计手册中的具体章节/条款"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:DirectiveInformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:ReferenceTable a owl:Class ;
+    rdfs:label "规范附表"@zh ;
+    rdfs:comment "标准或规范手册中的工程参数查表"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:DescriptiveInformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Drawing a owl:Class ;
+    rdfs:label "工程图号"@zh ;
+    rdfs:comment "2D 工程图纸主图号"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:DesignSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:DrawingRevision a owl:Class ;
+    rdfs:label "图纸版本"@zh ;
+    rdfs:comment "具体 2D/3D 版次的受控图纸快照"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:DesignSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Sheet a owl:Class ;
+    rdfs:label "图页"@zh ;
+    rdfs:comment "工程图纸中的物理页"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:InformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:FeatureOccurrence a owl:Class ;
+    rdfs:label "几何特征面"@zh ;
+    rdfs:comment "零件上的具体圆柱面、内孔、截面、卡扣或配合面（BFO Fiat Object Part）"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-core:MaterialArtifact ;
+    rdfs:subClassOf bfo:BFO_0000024 .
+hz:FunctionalRole a owl:Class ;
+    rdfs:label "功能角色"@zh ;
+    rdfs:comment "几何特征承担的工程功能定位（如轴承安装面、动态密封面、定位基准；BFO Role）"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-core:MaterialComponentRole ;
+    rdfs:subClassOf bfo:BFO_0000023 .
+hz:Annotation a owl:Class ;
+    rdfs:label "图面标注"@zh ;
+    rdfs:comment "图栏单元格、尺寸文字、GD&T 框或技术注记原始观测标注"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-core:DescriptiveInformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:MaterialSpecification a owl:Class ;
+    rdfs:label "材料规范"@zh ;
+    rdfs:comment "对零件规定的受控材料规范"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Specification ;
+    rdfs:subClassOf iof-core:MaterialSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:MaterialGrade a owl:Class ;
+    rdfs:label "材料牌号"@zh ;
+    rdfs:comment "受控工程材料牌号（金属、工程塑料、弹性体橡胶等）"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-core:RawMaterial ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:DimensionSpecification a owl:Class ;
+    rdfs:label "尺寸规格"@zh ;
+    rdfs:comment "绑定 QUDT 单位的名义尺寸、直径、跨距、壁厚或变体表尺寸"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Specification ;
+    rdfs:subClassOf iof-core:DesignSpecification ;
+    rdfs:subClassOf qudt:Quantity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:DimensionalTolerance a owl:Class ;
+    rdfs:label "尺寸公差"@zh ;
+    rdfs:comment "绑定 QUDT 单位的尺寸上下极限偏差或 ISO 公差带"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Specification ;
+    rdfs:subClassOf iof-core:RequirementSpecification ;
+    rdfs:subClassOf qudt:Quantity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:SurfaceSpecification a owl:Class ;
+    rdfs:label "表面粗糙度"@zh ;
+    rdfs:comment "绑定 QUDT (unit:MicroM) 的表面粗糙度 Ra/Rz 及涂镀层厚度规格"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Specification ;
+    rdfs:subClassOf iof-core:RequirementSpecification ;
+    rdfs:subClassOf qudt:Quantity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:ProcessRequirement a owl:Class ;
+    rdfs:label "工艺/试验要求"@zh ;
+    rdfs:comment "热处理、气密/盐雾/硬度/拉伸/永久变形等工艺与验证试验要求"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Specification ;
+    rdfs:subClassOf iof-core:PlanSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:HistoricalCase a owl:Class ;
+    rdfs:label "历史失效案例"@zh ;
+    rdfs:comment "失效分析经验库与质量客诉案例（IOF Maintenance FailureEvent）"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-maint:FailureEvent ;
+    rdfs:subClassOf bfo:BFO_0000015 .
+hz:FailureMode a owl:Class ;
+    rdfs:label "标准失效模式"@zh ;
+    rdfs:comment "标准化归类后的 FMEA 失效模式（IOF Maintenance FailureModeCode）"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-maint:FailureModeCode ;
+    rdfs:subClassOf bfo:BFO_0000016 .
+hz:FailureCause a owl:Class ;
+    rdfs:label "失效根因"@zh ;
+    rdfs:comment "导致失效的设计/材料/工艺/模具根本原因"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-maint:FailureProcess ;
+    rdfs:subClassOf bfo:BFO_0000015 .
+hz:Control a owl:Class ;
+    rdfs:label "预防/整改措施"@zh ;
+    rdfs:comment "针对失效模式的工程防呆对策与整改闭环措施"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf iof-maint:MaintenanceActivity ;
+    rdfs:subClassOf bfo:BFO_0000015 .
+hz:ECN a owl:Class ;
+    rdfs:label "工程变更单"@zh ;
+    rdfs:comment "受控工程变更单（ECR/ECO/ECN）记录实体"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:ActionSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:Gear a owl:Class ;
+    rdfs:label "齿轮/蜗杆"@zh ;
+    rdfs:comment "蜗杆、蜗轮/斜齿轮等电机减速传动零件"@zh ;
+    hz:reuseLevel "L3" ;
+    rdfs:subClassOf hz:Part ;
+    rdfs:subClassOf iof-core:MaterialArtifact ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:Housing a owl:Class ;
+    rdfs:label "外壳/大壳/齿轮盒"@zh ;
+    rdfs:comment "电机金属冲压大壳或注塑塑料齿轮盒等壳体零件"@zh ;
+    hz:reuseLevel "L3" ;
+    rdfs:subClassOf hz:Part ;
+    rdfs:subClassOf iof-core:MaterialArtifact ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:SealingRing a owl:Class ;
+    rdfs:label "密封圈"@zh ;
+    rdfs:comment "O 形圈、唇形密封圈等弹性体防水气密零件"@zh ;
+    hz:reuseLevel "L3" ;
+    rdfs:subClassOf hz:Part ;
+    rdfs:subClassOf iof-core:MaterialArtifact ;
+    rdfs:subClassOf bfo:BFO_0000030 .
+hz:MoldedFeature a owl:Class ;
+    rdfs:label "注塑成型特征 (拔模/壁厚/滑块)"@zh ;
+    rdfs:comment "3D STEP 注塑件上的拔模面、对置壁厚区、侧孔倒扣或细长中心柱特征"@zh ;
+    hz:reuseLevel "L3" ;
+    rdfs:subClassOf hz:FeatureOccurrence ;
+    rdfs:subClassOf iof-core:MaterialArtifact ;
+    rdfs:subClassOf bfo:BFO_0000024 .
+hz:EnterpriseStandard a owl:Class ;
+    rdfs:label "企业设计手册"@zh ;
+    rdfs:comment "企业内部专属设计规范手册（如精成 QMS-MI164-01 DRB-减速箱）"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subClassOf hz:Document ;
+    rdfs:subClassOf iof-core:DirectiveInformationContentEntity ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+hz:ReviewRule a owl:Class ;
+    rdfs:label "评审规则"@zh ;
+    rdfs:comment "基于本体图模式与受控适用范围的企业评审规则"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subClassOf hz:Specification ;
+    rdfs:subClassOf iof-core:ActionSpecification ;
+    rdfs:subClassOf bfo:BFO_0000031 .
+
+# === TBox Object Properties ===
+hz:governsFamily a owl:ObjectProperty ;
+    rdfs:label "覆盖产品系列"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:hasSpecifiedOutput .
+hz:assemblyForFamily a owl:ObjectProperty ;
+    rdfs:label "所属系列总成"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:isMemberOf .
+hz:belongsToFamily a owl:ObjectProperty ;
+    rdfs:label "隶属产品系列"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:isMemberOf .
+hz:hasPart a owl:ObjectProperty ;
+    rdfs:label "总成包含部件位"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:hasComponentPartAtAllTimes .
+hz:instanceOfPart a owl:ObjectProperty ;
+    rdfs:label "实例化零件主类"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:isSpecifiedBy .
+hz:hasVariant a owl:ObjectProperty ;
+    rdfs:label "包含料号变体"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:hasPartRevision a owl:ObjectProperty ;
+    rdfs:label "包含零件版本"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+hz:hasQuantityValue a owl:ObjectProperty ;
+    rdfs:label "绑定QUDT量值"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:hasValueExpressionAtAllTimes ;
+    rdfs:subPropertyOf qudt:quantityValue .
+hz:hasUnit a owl:ObjectProperty ;
+    rdfs:label "采用QUDT单位"@zh ;
+    hz:reuseLevel "L1" ;
+    rdfs:subPropertyOf iof-core:usesMeasurementUnit ;
+    rdfs:subPropertyOf qudt:unit .
+hz:hasRequirement a owl:ObjectProperty ;
+    rdfs:label "包含安全需求"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+hz:referencesStandard a owl:ObjectProperty ;
+    rdfs:label "引用国家标准"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isAbout .
+hz:hasVersion a owl:ObjectProperty ;
+    rdfs:label "包含版本"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:containsClause a owl:ObjectProperty ;
+    rdfs:label "包含条款"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:containsSubclause a owl:ObjectProperty ;
+    rdfs:label "包含子条款"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:definesConcept a owl:ObjectProperty ;
+    rdfs:label "定义术语"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isAbout .
+hz:indexesReferenceTable a owl:ObjectProperty ;
+    rdfs:label "包含附表"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:hasDrawingRevision a owl:ObjectProperty ;
+    rdfs:label "包含图纸版本"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:describes a owl:ObjectProperty ;
+    rdfs:label "描述零件版本"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:describes .
+hz:hasSheet a owl:ObjectProperty ;
+    rdfs:label "包含图页"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:hasAnnotation a owl:ObjectProperty ;
+    rdfs:label "包含图面标注"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:evidencesSpec a owl:ObjectProperty ;
+    rdfs:label "标注支撑规格"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf prov:wasDerivedFrom .
+hz:hasFeature a owl:ObjectProperty ;
+    rdfs:label "包含几何特征"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasContinuantPart .
+hz:playsRole a owl:ObjectProperty ;
+    rdfs:label "承担功能角色"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasRole .
+hz:matesWith a owl:ObjectProperty ;
+    rdfs:label "装配配合"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isConnectedTo .
+hz:hasMaterialSpecification a owl:ObjectProperty ;
+    rdfs:label "适用材料规范"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+hz:specifiesGrade a owl:ObjectProperty ;
+    rdfs:label "规定材料牌号"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:prescribes .
+hz:specificationForFamily a owl:ObjectProperty ;
+    rdfs:label "规范适用系列"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isAbout .
+hz:hasDimensionSpecification a owl:ObjectProperty ;
+    rdfs:label "包含尺寸规格"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+hz:appliesToDimension a owl:ObjectProperty ;
+    rdfs:label "约束尺寸公差"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isAbout .
+hz:hasSurfaceSpecification a owl:ObjectProperty ;
+    rdfs:label "规定表面粗糙度"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+hz:requiresProcess a owl:ObjectProperty ;
+    rdfs:label "要求工艺/试验"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+hz:documents a owl:ObjectProperty ;
+    rdfs:label "记录失效模式"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-maint:hasFailureMode .
+hz:hasCause a owl:ObjectProperty ;
+    rdfs:label "失效根因"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-maint:hasCause .
+hz:mitigates a owl:ObjectProperty ;
+    rdfs:label "对策缓解失效"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-maint:mitigates .
+hz:affectsPart a owl:ObjectProperty ;
+    rdfs:label "影响零件"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:hasParticipantAtSomeTime .
+hz:relatesToMaterial a owl:ObjectProperty ;
+    rdfs:label "涉及失效材料"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf iof-core:isAbout .
+hz:verifiedByECN a owl:ObjectProperty ;
+    rdfs:label "变更单闭环"@zh ;
+    hz:reuseLevel "L2" ;
+    rdfs:subPropertyOf prov:wasInformedBy .
+hz:governedByStandard a owl:ObjectProperty ;
+    rdfs:label "受控于企业手册"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+hz:derivedFrom a owl:ObjectProperty ;
+    rdfs:label "源自依据条款"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf prov:wasDerivedFrom .
+hz:appliesToFamily a owl:ObjectProperty ;
+    rdfs:label "规则适用系列"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf iof-core:isAbout .
+hz:appliesToPart a owl:ObjectProperty ;
+    rdfs:label "规则约束零件"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf iof-core:prescribes .
+hz:checksMaterialGrade a owl:ObjectProperty ;
+    rdfs:label "规则校验牌号"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf iof-core:isAbout .
+hz:verifiedPass a owl:ObjectProperty ;
+    rdfs:label "推理评审通过"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf prov:generated .
+hz:verifiedNotApplicable a owl:ObjectProperty ;
+    rdfs:label "推理判定不适用"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf prov:generated .
+hz:blockedMissingEvidence a owl:ObjectProperty ;
+    rdfs:label "缺证阻断待补"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf prov:generated .
+hz:prohibitsMaterial a owl:ObjectProperty ;
+    rdfs:label "历史失效禁用材料"@zh ;
+    hz:reuseLevel "L4" ;
+    rdfs:subPropertyOf iof-core:isPrescribedBy .
+
+# === QUDT Unit Individuals ===
+unit:MilliM a qudt:Unit, hz:Unit ;
+    rdfs:label "毫米"@zh , "Millimetre"@en ;
+    qudt:symbol "mm" ;
+    qudt:conversionMultiplier "0.001"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L1I0M0H0T0D0" .
+unit:MicroM a qudt:Unit, hz:Unit ;
+    rdfs:label "微米"@zh , "Micrometre"@en ;
+    qudt:symbol "μm" ;
+    qudt:conversionMultiplier "1e-06"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L1I0M0H0T0D0" .
+unit:M a qudt:Unit, hz:Unit ;
+    rdfs:label "米"@zh , "Metre"@en ;
+    qudt:symbol "m" ;
+    qudt:conversionMultiplier "1.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L1I0M0H0T0D0" .
+unit:DEG a qudt:Unit, hz:Unit ;
+    rdfs:label "度"@zh , "Degree"@en ;
+    qudt:symbol "°" ;
+    qudt:conversionMultiplier "0.017453292519943295"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M0H0T0D1" .
+unit:RAD a qudt:Unit, hz:Unit ;
+    rdfs:label "弧度"@zh , "Radian"@en ;
+    qudt:symbol "rad" ;
+    qudt:conversionMultiplier "1.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M0H0T0D1" .
+unit:PERCENT a qudt:Unit, hz:Unit ;
+    rdfs:label "百分比"@zh , "Percent"@en ;
+    qudt:symbol "%" ;
+    qudt:conversionMultiplier "0.01"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M0H0T0D1" .
+unit:N a qudt:Unit, hz:Unit ;
+    rdfs:label "牛顿"@zh , "Newton"@en ;
+    qudt:symbol "N" ;
+    qudt:conversionMultiplier "1.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L1I0M1H0T-2D0" .
+unit:N-M a qudt:Unit, hz:Unit ;
+    rdfs:label "牛·米"@zh , "Newton Metre"@en ;
+    qudt:symbol "N·m" ;
+    qudt:conversionMultiplier "1.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L2I0M1H0T-2D0" .
+unit:MegaPA a qudt:Unit, hz:Unit ;
+    rdfs:label "兆帕"@zh , "Megapascal"@en ;
+    qudt:symbol "MPa" ;
+    qudt:conversionMultiplier "1000000.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L-1I0M1H0T-2D0" .
+unit:HR a qudt:Unit, hz:Unit ;
+    rdfs:label "小时"@zh , "Hour"@en ;
+    qudt:symbol "h" ;
+    qudt:conversionMultiplier "3600.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M0H0T1D0" .
+unit:DEG_C a qudt:Unit, hz:Unit ;
+    rdfs:label "摄氏度"@zh , "Degree Celsius"@en ;
+    qudt:symbol "℃" ;
+    qudt:conversionMultiplier "1.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M0H1T0D0" .
+unit:KiloGM a qudt:Unit, hz:Unit ;
+    rdfs:label "千克"@zh , "Kilogram"@en ;
+    qudt:symbol "kg" ;
+    qudt:conversionMultiplier "1.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M1H0T0D0" .
+unit:GM a qudt:Unit, hz:Unit ;
+    rdfs:label "克"@zh , "Gram"@en ;
+    qudt:symbol "g" ;
+    qudt:conversionMultiplier "0.001"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M1H0T0D0" .
+unit:UNITLESS a qudt:Unit, hz:Unit ;
+    rdfs:label "无量纲"@zh , "Unitless"@en ;
+    qudt:symbol "1" ;
+    qudt:conversionMultiplier "1.0"^^xsd:double ;
+    qudt:hasDimensionVector "A0E0L0I0M0H0T0D1" .
+
+# === ABox Instances & QUDT Quantities ===
+hz:JC-PROJ-POC a owl:NamedIndividual, hz:Project ;
+    rdfs:label "精成电机研发设计评审项目"@zh .
+hz:JC-FAMILY-578 a owl:NamedIndividual, hz:ProductFamily ;
+    rdfs:label "578 系列"@zh .
+hz:JC-FAMILY-V28 a owl:NamedIndividual, hz:ProductFamily ;
+    rdfs:label "V28 系列"@zh .
+hz:JC-FAMILY-V29 a owl:NamedIndividual, hz:ProductFamily ;
+    rdfs:label "V29 系列"@zh .
+hz:JC-FAMILY-V30 a owl:NamedIndividual, hz:ProductFamily ;
+    rdfs:label "V30 系列"@zh .
+hz:JC-ESTD-DRB a owl:NamedIndividual, hz:EnterpriseStandard ;
+    rdfs:label "摇窗电机设计手册 DRB-减速箱"@zh .
+hz:JC-STD-EMC a owl:NamedIndividual, hz:Standard ;
+    rdfs:label "电动汽车用驱动电机系统"@zh .
+hz:JC-SRC-EMC a owl:NamedIndividual, hz:StandardVersion ;
+    rdfs:label "GB/T 18488-2024"@zh .
+hz:JC-REQ-EMC a owl:NamedIndividual, hz:CustomerRequirement ;
+    rdfs:label "客户安全项：电磁兼容 (EMC)"@zh .
+hz:JC-STD-TOX a owl:NamedIndividual, hz:Standard ;
+    rdfs:label "汽车禁用物质要求"@zh .
+hz:JC-SRC-TOX a owl:NamedIndividual, hz:StandardVersion ;
+    rdfs:label "GB/T 30512-2014"@zh .
+hz:JC-REQ-TOX a owl:NamedIndividual, hz:CustomerRequirement ;
+    rdfs:label "客户安全项：汽车禁用物质"@zh .
+hz:JC-STD-IP a owl:NamedIndividual, hz:Standard ;
+    rdfs:label "外壳防护等级 (IP 代码)"@zh .
+hz:JC-SRC-IP a owl:NamedIndividual, hz:StandardVersion ;
+    rdfs:label "GB/T 4208-2017"@zh .
+hz:JC-REQ-IP a owl:NamedIndividual, hz:CustomerRequirement ;
+    rdfs:label "客户安全项：外壳防护等级"@zh .
+hz:JC-STD-PINCH a owl:NamedIndividual, hz:Standard ;
+    rdfs:label "乘用车内部凸出物"@zh .
+hz:JC-SRC-PINCH a owl:NamedIndividual, hz:StandardVersion ;
+    rdfs:label "GB 11552-2009"@zh .
+hz:JC-REQ-PINCH a owl:NamedIndividual, hz:CustomerRequirement ;
+    rdfs:label "客户安全项：电动车窗防夹"@zh .
+hz:JC-CLAUSE-DRB-5_1_3_1 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "DRB §5.1.3.1 齿轮盒材料"@zh .
+hz:JC-CLAUSE-DRB-5_1_5_3 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "DRB §5.1.5.3 轴间中心距"@zh .
+hz:JC-CLAUSE-DRB-5_2_12 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "DRB §5.2.12 斜齿轮/蜗杆材料"@zh .
+hz:JC-CLAUSE-DRB-5_2_14_2 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "DRB §5.2.14.2 斜齿轮与小O环配合"@zh .
+hz:JC-CLAUSE-DRB-5_7_2_2 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "DRB §5.7.2.2 密封圈材料"@zh .
+hz:JC-CLAUSE-DRB-5_7_4 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "DRB §5.7.4 O形圈预拉伸与压缩率"@zh .
+hz:JC-CLAUSE-EMC-5_5 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB/T 18488 §5.5 电磁兼容"@zh .
+hz:JC-CLAUSE-TOX-4_2 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB/T 30512 §4.2 禁用物质限量"@zh .
+hz:JC-CLAUSE-TOX-ANNEXA a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB/T 30512 附录A 豁免表"@zh .
+hz:JC-CLAUSE-IP-4-6-14 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB/T 4208 §4/5/6/14 IP防护试验"@zh .
+hz:JC-CLAUSE-PINCH-4_8_3 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB 11552 §4.8.3 电动车窗防夹"@zh .
+hz:JC-MAT-NBR a owl:NamedIndividual, hz:MaterialGrade ;
+    rdfs:label "NBR (丁腈橡胶)"@zh .
+hz:JC-MAT-BDJ3-ZM a owl:NamedIndividual, hz:MaterialGrade ;
+    rdfs:label "BDJ3+ZM (镀锌铝镁钢板)"@zh .
+hz:JC-MAT-PBT-GF30 a owl:NamedIndividual, hz:MaterialGrade ;
+    rdfs:label "PBT+GF30% (玻纤增强PBT)"@zh .
+hz:JC-MAT-POM a owl:NamedIndividual, hz:MaterialGrade ;
+    rdfs:label "POM (聚甲醛)"@zh .
+hz:JC-MAT-PA66-GF15 a owl:NamedIndividual, hz:MaterialGrade ;
+    rdfs:label "PA66+GF15% (玻纤尼龙)"@zh .
+hz:JC-MAT-S20C a owl:NamedIndividual, hz:MaterialGrade ;
+    rdfs:label "S20C (碳素结构钢)"@zh .
+hz:JC-MAT-EPDM a owl:NamedIndividual, hz:MaterialGrade ;
+    rdfs:label "EPDM (三元乙丙橡胶)"@zh .
+hz:JC-PART-GEARBOX-HOUSING a owl:NamedIndividual, hz:Housing ;
+    rdfs:label "齿轮盒 (塑料壳体)"@zh .
+hz:JC-PART-WORM a owl:NamedIndividual, hz:Gear ;
+    rdfs:label "蜗杆"@zh .
+hz:JC-PART-HELICAL-GEAR a owl:NamedIndividual, hz:Gear ;
+    rdfs:label "斜齿轮 / 蜗轮"@zh .
+hz:JC-PART-SEALING-RING a owl:NamedIndividual, hz:SealingRing ;
+    rdfs:label "O形密封圈 (主类)"@zh .
+hz:JC-PART-SMALL a owl:NamedIndividual, hz:SealingRing ;
+    rdfs:label "V28 小 O 环"@zh .
+hz:JC-PART-MID a owl:NamedIndividual, hz:SealingRing ;
+    rdfs:label "中 O 环"@zh .
+hz:JC-PART-HOUSING a owl:NamedIndividual, hz:Housing ;
+    rdfs:label "V28 金属大壳"@zh .
+hz:JC-PART-BEARING-HOLDER a owl:NamedIndividual, hz:Part ;
+    rdfs:label "轴承固定座"@zh .
+hz:JC-PART-BUFFER a owl:NamedIndividual, hz:Part ;
+    rdfs:label "橡胶缓冲件 (缓冲柱/缓冲块)"@zh .
+hz:JC-PART-BRAKE a owl:NamedIndividual, hz:Part ;
+    rdfs:label "刹车片"@zh .
+hz:JC-PART-COVER a owl:NamedIndividual, hz:Part ;
+    rdfs:label "减速箱上盖"@zh .
+hz:JC-PART-MEMBRANE a owl:NamedIndividual, hz:Part ;
+    rdfs:label "半透膜"@zh .
+hz:JC-PART-OUTPUT-PLATE a owl:NamedIndividual, hz:Part ;
+    rdfs:label "出力板"@zh .
+hz:JC-PART-OUTPUT-SHAFT a owl:NamedIndividual, hz:Part ;
+    rdfs:label "出力轴"@zh .
+hz:JC-PART-BEARING a owl:NamedIndividual, hz:Part ;
+    rdfs:label "轴承 / 含油轴承"@zh .
+hz:JC-PART-SMALL-HOUSING a owl:NamedIndividual, hz:Housing ;
+    rdfs:label "K模小壳 (连接器壳)"@zh .
+hz:JC-ASM-GEARBOX-578 a owl:NamedIndividual, hz:Assembly ;
+    rdfs:label "578 系列减速箱总成"@zh .
+hz:JC-OCC-578-P01 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·齿轮盒"@zh .
+hz:JC-OCC-578-P02 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·蜗杆"@zh .
+hz:JC-OCC-578-P03 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·蜗轮"@zh .
+hz:JC-OCC-578-P04 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·出力板"@zh .
+hz:JC-OCC-578-P05 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·缓冲块"@zh .
+hz:JC-OCC-578-P06 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·上盖"@zh .
+hz:JC-OCC-578-P07 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·密封圈"@zh .
+hz:JC-OCC-578-P08 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·轴承固定座"@zh .
+hz:JC-PART-STD-滚珠 a owl:NamedIndividual, hz:Part ;
+    rdfs:label "滚珠"@zh .
+hz:JC-OCC-578-P09 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·滚珠"@zh .
+hz:JC-OCC-578-P10 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·轴承"@zh .
+hz:JC-PART-STD-垫片 a owl:NamedIndividual, hz:Part ;
+    rdfs:label "垫片"@zh .
+hz:JC-OCC-578-P11 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·垫片"@zh .
+hz:JC-OCC-578-P12 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·出力轴"@zh .
+hz:JC-PART-STD-轴衬套 a owl:NamedIndividual, hz:Part ;
+    rdfs:label "轴衬套"@zh .
+hz:JC-OCC-578-P13 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·轴衬套"@zh .
+hz:JC-OCC-578-P14 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "578·半透膜"@zh .
+hz:JC-ASM-GEARBOX-V28 a owl:NamedIndividual, hz:Assembly ;
+    rdfs:label "V28 系列减速箱总成"@zh .
+hz:JC-OCC-V28-P01 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·齿轮盒"@zh .
+hz:JC-OCC-V28-P02 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·蜗杆"@zh .
+hz:JC-OCC-V28-P03 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·蜗轮"@zh .
+hz:JC-OCC-V28-P04 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·缓冲柱"@zh .
+hz:JC-OCC-V28-P05 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·刹车片"@zh .
+hz:JC-OCC-V28-P06 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·含油轴承"@zh .
+hz:JC-OCC-V28-P07 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·轴承固定座"@zh .
+hz:JC-OCC-V28-P08 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·上盖"@zh .
+hz:JC-OCC-V28-P09 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·密封圈"@zh .
+hz:JC-OCC-V28-P10 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V28·半透膜"@zh .
+hz:JC-ASM-GEARBOX-V30 a owl:NamedIndividual, hz:Assembly ;
+    rdfs:label "V30 系列减速箱总成"@zh .
+hz:JC-OCC-V30-P01 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·齿轮盒"@zh .
+hz:JC-OCC-V30-P02 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·蜗杆"@zh .
+hz:JC-OCC-V30-P03 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·蜗轮"@zh .
+hz:JC-OCC-V30-P04 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·缓冲柱"@zh .
+hz:JC-OCC-V30-P05 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·刹车片"@zh .
+hz:JC-OCC-V30-P06 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·含油轴承"@zh .
+hz:JC-OCC-V30-P07 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·上盖"@zh .
+hz:JC-OCC-V30-P08 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·密封圈"@zh .
+hz:JC-OCC-V30-P09 a owl:NamedIndividual, hz:PartOccurrence ;
+    rdfs:label "V30·半透膜"@zh .
+hz:JC-SPEC-DRB-578-GEARBOX a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB 578齿轮盒材料规范"@zh .
+hz:JC-SPEC-DRB-V28-GEARBOX a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB V28齿轮盒材料规范"@zh .
+hz:JC-SPEC-DRB-V30-GEARBOX a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB V30齿轮盒材料规范"@zh .
+hz:JC-SPEC-DRB-578-GEAR a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB 578斜齿轮材料规范"@zh .
+hz:JC-SPEC-DRB-V28-GEAR a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB V28斜齿轮材料规范"@zh .
+hz:JC-SPEC-DRB-V30-GEAR a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB V30斜齿轮材料规范"@zh .
+hz:JC-SPEC-DRB-ALL-WORM a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB 578/V28/V30蜗杆材料规范"@zh .
+hz:JC-SPEC-DRB-578-SEAL a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB 578密封圈材料规范"@zh .
+hz:JC-SPEC-DRB-V28-SEAL a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DRB V28密封圈材料规范"@zh .
+hz:JC-DRAW-SMALL a owl:NamedIndividual, hz:Drawing ;
+    rdfs:label "图纸 DW206105"@zh .
+hz:JC-DWREV-SMALL a owl:NamedIndividual, hz:DrawingRevision ;
+    rdfs:label "DW206105 (2D 1.5)"@zh .
+hz:JC-SHEET-SMALL a owl:NamedIndividual, hz:Sheet ;
+    rdfs:label "DW206105 第1页"@zh .
+hz:JC-PARTREV-SMALL a owl:NamedIndividual, hz:PartRevision ;
+    rdfs:label "V28 小 O 环 · Rev 1.5"@zh .
+hz:JC-VAR-206105AA a owl:NamedIndividual, hz:PartVariant ;
+    rdfs:label "料号 206105AA (供方 L043)"@zh .
+hz:JC-VAR-206105BA a owl:NamedIndividual, hz:PartVariant ;
+    rdfs:label "料号 206105BA (供方 L088)"@zh .
+hz:JC-SPEC-SMALL a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DW206105 图栏材料规范"@zh .
+hz:JC-ANN-SMALL a owl:NamedIndividual, hz:Annotation ;
+    rdfs:label "图栏 MATERIAL: NBR"@zh .
+hz:JC-FEAT-SMALL-SECTION a owl:NamedIndividual, hz:FeatureOccurrence ;
+    rdfs:label "小O环圆截面 (A-A)"@zh .
+hz:JC-FEAT-SMALL-INNER a owl:NamedIndividual, hz:FeatureOccurrence ;
+    rdfs:label "小O环内径配合面"@zh .
+hz:JC-DIM-SMALL-SECTION a owl:NamedIndividual, hz:DimensionSpecification ;
+    rdfs:label "小O环线径 Ø2.00 mm"@zh ;
+    qudt:numericValue "2.0"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Diameter .
+hz:JC-TOL-SMALL-SECTION a owl:NamedIndividual, hz:DimensionalTolerance ;
+    rdfs:label "公差 ±0.05 mm"@zh ;
+    qudt:numericValue "0.05"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Length .
+hz:JC-DIM-SMALL-SPAN a owl:NamedIndividual, hz:DimensionSpecification ;
+    rdfs:label "小O环内侧跨距 7.40 mm"@zh ;
+    qudt:numericValue "7.4"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Length .
+hz:JC-TOL-SMALL-SPAN a owl:NamedIndividual, hz:DimensionalTolerance ;
+    rdfs:label "公差 ±0.15 mm"@zh ;
+    qudt:numericValue "0.15"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Length .
+hz:JC-PROC-SMALL-MECH a owl:NamedIndividual, hz:ProcessRequirement ;
+    rdfs:label "小O环硬度/拉伸性能要求"@zh .
+hz:JC-DRAW-MID a owl:NamedIndividual, hz:Drawing ;
+    rdfs:label "图纸 DW206126"@zh .
+hz:JC-DWREV-MID a owl:NamedIndividual, hz:DrawingRevision ;
+    rdfs:label "DW206126 (2D 1.0)"@zh .
+hz:JC-SHEET-MID a owl:NamedIndividual, hz:Sheet ;
+    rdfs:label "DW206126 第1页"@zh .
+hz:JC-PARTREV-MID a owl:NamedIndividual, hz:PartRevision ;
+    rdfs:label "中 O 环 · Rev 1.0 (206126A)"@zh .
+hz:JC-SPEC-MID a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DW206126 图栏材料规范"@zh .
+hz:JC-ANN-MID a owl:NamedIndividual, hz:Annotation ;
+    rdfs:label "图栏 MATERIAL: NBR"@zh .
+hz:JC-FEAT-MID-SECTION a owl:NamedIndividual, hz:FeatureOccurrence ;
+    rdfs:label "中O环圆截面 (A-A)"@zh .
+hz:JC-FEAT-MID-INNER a owl:NamedIndividual, hz:FeatureOccurrence ;
+    rdfs:label "中O环内径密封面 (Ø26.40)"@zh .
+hz:JC-DIM-MID-SECTION a owl:NamedIndividual, hz:DimensionSpecification ;
+    rdfs:label "中O环线径 Ø2.00 mm"@zh ;
+    qudt:numericValue "2.0"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Length .
+hz:JC-TOL-MID-SECTION a owl:NamedIndividual, hz:DimensionalTolerance ;
+    rdfs:label "公差 ±0.05 mm"@zh ;
+    qudt:numericValue "0.05"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Length .
+hz:JC-DIM-MID-INNER a owl:NamedIndividual, hz:DimensionSpecification ;
+    rdfs:label "中O环内径 Ø26.40 mm"@zh ;
+    qudt:numericValue "26.4"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Length .
+hz:JC-TOL-MID-INNER a owl:NamedIndividual, hz:DimensionalTolerance ;
+    rdfs:label "公差 ±0.15 mm"@zh ;
+    qudt:numericValue "0.15"^^xsd:double ;
+    qudt:unit unit:MilliM ;
+    qudt:hasQuantityKind quantitykind:Length .
+hz:JC-PROC-MID-COMPSET a owl:NamedIndividual, hz:ProcessRequirement ;
+    rdfs:label "中O环压缩永久变形与硬度要求"@zh .
+hz:JC-DRAW-HOUSING a owl:NamedIndividual, hz:Drawing ;
+    rdfs:label "图纸 DW303101"@zh .
+hz:JC-DWREV-HOUSING a owl:NamedIndividual, hz:DrawingRevision ;
+    rdfs:label "DW303101 (2D 1.7)"@zh .
+hz:JC-SHEET-HOUSING a owl:NamedIndividual, hz:Sheet ;
+    rdfs:label "DW303101 第1页"@zh .
+hz:JC-PARTREV-HOUSING a owl:NamedIndividual, hz:PartRevision ;
+    rdfs:label "V28 金属大壳 · Rev 1.7"@zh .
+hz:JC-VAR-303101A a owl:NamedIndividual, hz:PartVariant ;
+    rdfs:label "303101A 短款 (30叠厚)"@zh .
+hz:JC-VAR-303102A a owl:NamedIndividual, hz:PartVariant ;
+    rdfs:label "303102A 长款 (38叠厚)"@zh .
+hz:JC-SPEC-HOUSING a owl:NamedIndividual, hz:MaterialSpecification ;
+    rdfs:label "DW303101 图栏材料规范"@zh .
+hz:JC-ANN-HOUSING a owl:NamedIndividual, hz:Annotation ;
+    rdfs:label "图栏 MATERIAL: BDJ3+ZM"@zh .
+hz:JC-PROC-HOUSING-LEAK a owl:NamedIndividual, hz:ProcessRequirement ;
+    rdfs:label "大壳注记5 零件漏气试验"@zh .
+hz:JC-SURF-HOUSING-COAT a owl:NamedIndividual, hz:SurfaceSpecification ;
+    rdfs:label "大壳镀层 ≥7μm & 盐雾 216h"@zh .
+hz:JC-DIM-HOUSING-WALL a owl:NamedIndividual, hz:DimensionSpecification ;
+    rdfs:label "大壳壁厚最小要求 (1.45/1.35 min)"@zh .
+hz:JC-ROLE-SEALING a owl:NamedIndividual, hz:FunctionalRole ;
+    rdfs:label "动态密封面 (SealingSurface)"@zh .
+hz:JC-FEAT-GEAR-PHI27 a owl:NamedIndividual, hz:FeatureOccurrence ;
+    rdfs:label "V28斜齿轮 Ø27 密封配合面 [缺图占位]"@zh .
+hz:JC-FEAT-GEAR-BORE a owl:NamedIndividual, hz:FeatureOccurrence ;
+    rdfs:label "V28斜齿轮内孔 (小O环配合位) [缺图占位]"@zh .
+hz:JC-SURF-GEAR-RA a owl:NamedIndividual, hz:SurfaceSpecification ;
+    rdfs:label "动态密封面 Ra 0.3~2.5 μm (待核单位)"@zh .
+hz:JC-CASE-06 a owl:NamedIndividual, hz:HistoricalCase ;
+    rdfs:label "案例#1 连接器插入力过大 / 卡扣毛刺"@zh .
+hz:JC-MODE-6 a owl:NamedIndividual, hz:FailureMode ;
+    rdfs:label "连接器插入力过大 / 卡扣毛刺"@zh .
+hz:JC-CAUSE-6 a owl:NamedIndividual, hz:FailureCause ;
+    rdfs:label "产品设计不合理，卡扣部未加R0.3圆角过渡；；模具结构设计不合理，卡扣部入子分型线设计在棱角部"@zh .
+hz:JC-CONTROL-6 a owl:NamedIndividual, hz:Control ;
+    rdfs:label "连接器卡扣部增加R0.3圆角过渡；分型线位置变更"@zh .
+hz:JC-ECN-ECN230725002 a owl:NamedIndividual, hz:ECN ;
+    rdfs:label "ECN230725002"@zh .
+hz:JC-CASE-07 a owl:NamedIndividual, hz:HistoricalCase ;
+    rdfs:label "案例#2 中O环动态密封处运转异音"@zh .
+hz:JC-MODE-7 a owl:NamedIndividual, hz:FailureMode ;
+    rdfs:label "中O环动态密封处运转异音"@zh .
+hz:JC-CAUSE-7 a owl:NamedIndividual, hz:FailureCause ;
+    rdfs:label "斜齿轮中O环安装位置表面粗糙影响储油，造成运转异音"@zh .
+hz:JC-CONTROL-7 a owl:NamedIndividual, hz:Control ;
+    rdfs:label "斜齿轮动态密封处，规定φ27位置粗糙度Ra:0.3~2.5"@zh .
+hz:JC-ECN-ECN231030004 a owl:NamedIndividual, hz:ECN ;
+    rdfs:label "ECN231030004"@zh .
+hz:JC-CASE-08 a owl:NamedIndividual, hz:HistoricalCase ;
+    rdfs:label "案例#3 齿轮盒垂直度不良率高"@zh .
+hz:JC-MODE-8 a owl:NamedIndividual, hz:FailureMode ;
+    rdfs:label "齿轮盒垂直度不良率高"@zh .
+hz:JC-CAUSE-8 a owl:NamedIndividual, hz:FailureCause ;
+    rdfs:label "中心柱直径与模具配合间隙过大影响产品垂直度管控规格。"@zh .
+hz:JC-CONTROL-8 a owl:NamedIndividual, hz:Control ;
+    rdfs:label "中心柱直径由中心柱直径：7.95～8.0mm改为7.955～7.985mm"@zh .
+hz:JC-ECN-ECN240402001 a owl:NamedIndividual, hz:ECN ;
+    rdfs:label "ECN240402001"@zh .
+hz:JC-CASE-09 a owl:NamedIndividual, hz:HistoricalCase ;
+    rdfs:label "案例#4 电机轴卡滞"@zh .
+hz:JC-MODE-9 a owl:NamedIndividual, hz:FailureMode ;
+    rdfs:label "电机轴卡滞"@zh .
+hz:JC-CAUSE-9 a owl:NamedIndividual, hz:FailureCause ;
+    rdfs:label "组大调心过小"@zh .
+hz:JC-CONTROL-9 a owl:NamedIndividual, hz:Control ;
+    rdfs:label "组大调心力100~3000缩严到300~3000"@zh .
+hz:JC-ECN-ECN240624003 a owl:NamedIndividual, hz:ECN ;
+    rdfs:label "ECN240624003"@zh .
+hz:JC-CASE-10 a owl:NamedIndividual, hz:HistoricalCase ;
+    rdfs:label "案例#5 分体式电机堵转电流波动"@zh .
+hz:JC-MODE-10 a owl:NamedIndividual, hz:FailureMode ;
+    rdfs:label "分体式电机堵转电流波动"@zh .
+hz:JC-CAUSE-10 a owl:NamedIndividual, hz:FailureCause ;
+    rdfs:label "缓冲块在斜齿轮内腔间隙大，电机堵转容易产生回转"@zh .
+hz:JC-CONTROL-10 a owl:NamedIndividual, hz:Control ;
+    rdfs:label "1、出力板外径φ41mm改为41.45；2、出力板与缓冲块配合上间隙为0.9mm改为0.3mm；3、出力板与斜齿轮配合下间隙为0.9mm改为0.6mm"@zh .
+hz:JC-ECN-ECN2250208001 a owl:NamedIndividual, hz:ECN ;
+    rdfs:label "ECN2250208001"@zh .
+hz:JC-CASE-11 a owl:NamedIndividual, hz:HistoricalCase ;
+    rdfs:label "案例#6 橡胶件遇油膨胀致反向起动异常"@zh .
+hz:JC-MODE-11 a owl:NamedIndividual, hz:FailureMode ;
+    rdfs:label "橡胶件遇油膨胀致反向起动异常"@zh .
+hz:JC-CAUSE-11 a owl:NamedIndividual, hz:FailureCause ;
+    rdfs:label "缓冲块EPDM材料与油脂不兼容，缓冲柱遇油膨胀后导致电机轴向阻力大，无法起动"@zh .
+hz:JC-CONTROL-11 a owl:NamedIndividual, hz:Control ;
+    rdfs:label "材料由EPDM改为NBR，硬度由74±4改为80±4"@zh .
+hz:JC-ECN-ECN260702002 a owl:NamedIndividual, hz:ECN ;
+    rdfs:label "ECN-260702002"@zh .
+hz:JC-CASE-578-PA66 a owl:NamedIndividual, hz:HistoricalCase ;
+    rdfs:label "578高频客诉：PA66斜齿轮吸水异音"@zh .
+hz:JC-MODE-PA66 a owl:NamedIndividual, hz:FailureMode ;
+    rdfs:label "斜齿轮啮合异音"@zh .
+hz:JC-CAUSE-PA66 a owl:NamedIndividual, hz:FailureCause ;
+    rdfs:label "PA66尼龙吸水性致齿厚膨胀及节圆同心度超差"@zh .
+hz:JC-CONTROL-PA66 a owl:NamedIndividual, hz:Control ;
+    rdfs:label "修改斜齿轮齿套模具并实施齿厚 Xbar-R 过程管控"@zh .
+hz:JC-R-SEAL-NBR a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：V28 密封圈材料应为 NBR"@zh .
+hz:JC-R-GEARBOX-MATERIAL a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：V28 塑料齿轮盒材料应为 PBT+GF30%"@zh .
+hz:JC-R-GEARBOX-CENTER a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：V28 齿轮盒轴间中心距 33.6±0.05"@zh .
+hz:JC-R-SEAL-FIT a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：V28 小O环预拉伸与压缩率核对"@zh .
+hz:JC-R-DYNAMIC-SEAL-RA a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：V28 斜齿轮 Ø27 动态密封面 Ra 0.3~2.5"@zh .
+hz:JC-R-HOUSING-LEAK a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：V28 大壳注记5 浸水无冒泡试验"@zh .
+hz:JC-R-SUBSTANCES a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：均质材料六类禁用物质限量"@zh .
+hz:JC-R-IP a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：目标 IP 代码与外壳型式验证"@zh .
+hz:JC-R-PINCH-FORCE a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：电动车窗防夹力 ≤100N 与回缩"@zh .
+hz:JC-R-EMC-RADIATED a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：EMC 辐射发射与抗扰度核定"@zh .
+hz:JC-R-GREASE-RUBBER a owl:NamedIndividual, hz:ReviewRule ;
+    rdfs:label "规则：橡胶件与油脂兼容性 (禁用 EPDM)"@zh .
+hz:JC-CLAUSE-EMC-3 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB/T 18488 第3章 术语和定义"@zh .
+hz:JC-CLAUSE-TOX-3 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB/T 30512 第3章 术语和定义"@zh .
+hz:JC-CLAUSE-IP-3 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB/T 4208 第3章 术语和定义"@zh .
+hz:JC-CLAUSE-PINCH-3 a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "GB 11552 第3章 术语和定义"@zh .
+hz:JC-CLAUSE-DRB-TERMS a owl:NamedIndividual, hz:Clause ;
+    rdfs:label "DRB 减速箱核心工程术语"@zh .
+hz:JC-FULL-TERM-EMC-3-1 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "驱动电机"@zh .
+hz:JC-FULL-TERM-EMC-3-2 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "驱动电机控制器"@zh .
+hz:JC-FULL-TERM-EMC-3-3 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "驱动电机系统"@zh .
+hz:JC-FULL-TERM-EMC-3-3-1 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "集成式驱动电机系统"@zh .
+hz:JC-FULL-TERM-EMC-3-3-2 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "分体式驱动电机系统"@zh .
+hz:JC-FULL-TERM-EMC-3-4 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "直流母线电压"@zh .
+hz:JC-FULL-TERM-EMC-3-5 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "额定电压"@zh .
+hz:JC-FULL-TERM-EMC-3-6 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "输入输出特性"@zh .
+hz:JC-FULL-TERM-EMC-3-7 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "持续转矩"@zh .
+hz:JC-FULL-TERM-EMC-3-8 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "持续功率"@zh .
+hz:JC-FULL-TERM-EMC-3-9 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "30 分钟持续转矩"@zh .
+hz:JC-FULL-TERM-EMC-3-10 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "30 分钟持续功率"@zh .
+hz:JC-FULL-TERM-EMC-3-11 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "额定转速"@zh .
+hz:JC-FULL-TERM-EMC-3-12 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "最高工作转速"@zh .
+hz:JC-FULL-TERM-EMC-3-13 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "转速控制精度"@zh .
+hz:JC-FULL-TERM-EMC-3-14 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "转矩控制精度"@zh .
+hz:JC-FULL-TERM-EMC-3-15 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "主动放电"@zh .
+hz:JC-FULL-TERM-EMC-3-16 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "被动放电"@zh .
+hz:JC-FULL-TERM-EMC-3-17 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "驱动电机系统效率"@zh .
+hz:JC-FULL-TERM-EMC-3-18 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "驱动电机控制器工作电流"@zh .
+hz:JC-FULL-TERM-EMC-3-19 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "驱动电机控制器最大工作电流"@zh .
+hz:JC-FULL-TERM-TOX-3-1 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "均质材料"@zh .
+hz:JC-FULL-TERM-IP-3-1 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "外壳"@zh .
+hz:JC-FULL-TERM-IP-3-2 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "直接接触"@zh .
+hz:JC-FULL-TERM-IP-3-3 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "防护等级"@zh .
+hz:JC-FULL-TERM-IP-3-4 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "IP 代码"@zh .
+hz:JC-FULL-TERM-IP-3-5 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "危险部件"@zh .
+hz:JC-FULL-TERM-IP-3-5-1 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "危险带电部分"@zh .
+hz:JC-FULL-TERM-IP-3-5-2 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "危险机械部件"@zh .
+hz:JC-FULL-TERM-IP-3-6 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "外壳对接近危险部件的防护"@zh .
+hz:JC-FULL-TERM-IP-3-7 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "防止接近危险部件的足够间隙"@zh .
+hz:JC-FULL-TERM-IP-3-8 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "触及试具"@zh .
+hz:JC-FULL-TERM-IP-3-9 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "物体试具"@zh .
+hz:JC-FULL-TERM-IP-3-10 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "外壳开口 (GB/T 4208)"@zh .
+hz:JC-FULL-TERM-PINCH-3-1 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "内部构件"@zh .
+hz:JC-FULL-TERM-PINCH-3-2 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "车辆型式"@zh .
+hz:JC-FULL-TERM-PINCH-3-3 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "基准区"@zh .
+hz:JC-FULL-TERM-PINCH-3-4 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "仪表板上下分界线"@zh .
+hz:JC-FULL-TERM-PINCH-3-5 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "顶盖"@zh .
+hz:JC-FULL-TERM-PINCH-3-6 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "腰线"@zh .
+hz:JC-FULL-TERM-PINCH-3-7 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "敞篷车"@zh .
+hz:JC-FULL-TERM-PINCH-3-8 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "活顶汽车"@zh .
+hz:JC-FULL-TERM-PINCH-3-9 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "折叠座椅"@zh .
+hz:JC-FULL-TERM-PINCH-3-10 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "保护系统"@zh .
+hz:JC-FULL-TERM-PINCH-3-11 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "保护系统的型式"@zh .
+hz:JC-FULL-TERM-PINCH-3-12 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "电动车窗"@zh .
+hz:JC-FULL-TERM-PINCH-3-13 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "电动天窗"@zh .
+hz:JC-FULL-TERM-PINCH-3-14 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "电动隔断系统"@zh .
+hz:JC-FULL-TERM-PINCH-3-15 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "车窗开口 (GB 11552)"@zh .
+hz:JC-FULL-TERM-PINCH-3-16 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "钥匙"@zh .
+hz:JC-FULL-TERM-PINCH-3-16-1 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "点火钥匙"@zh .
+hz:JC-FULL-TERM-PINCH-3-16-2 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "电源钥匙"@zh .
+hz:JC-FULL-TERM-PINCH-3-17 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "气囊"@zh .
+hz:JC-FULL-TERM-PINCH-3-18 a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "尖棱"@zh .
+hz:JC-FULL-TERM-DRB-gearbox a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "减速箱"@zh .
+hz:JC-FULL-TERM-DRB-worm a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "蜗杆"@zh .
+hz:JC-FULL-TERM-DRB-wheel a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "蜗轮"@zh .
+hz:JC-FULL-TERM-DRB-module a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "模数"@zh .
+hz:JC-FULL-TERM-DRB-lead-angle a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "导程角"@zh .
+hz:JC-FULL-TERM-DRB-pressure-angle a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "压力角"@zh .
+hz:JC-FULL-TERM-DRB-ratio a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "传动比"@zh .
+hz:JC-FULL-TERM-DRB-reverse a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "反向自锁"@zh .
+hz:JC-FULL-TERM-DRB-addendum a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "齿顶修缘"@zh .
+hz:JC-FULL-TERM-DRB-pre-stretch a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "O 形圈预拉伸率"@zh .
+hz:JC-FULL-TERM-DRB-compression a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "O 形圈压缩率"@zh .
+hz:JC-FULL-TERM-DRB-nlgi a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "NLGI 稠度等级"@zh .
+hz:JC-FULL-TERM-DRB-penetration a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "锥入度"@zh .
+hz:JC-FULL-TERM-DRB-drop-point a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "滴点"@zh .
+hz:JC-FULL-TERM-DRB-oil-separation a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "油分离"@zh .
+hz:JC-FULL-TERM-DRB-flow-pressure a owl:NamedIndividual, hz:Concept ;
+    rdfs:label "流动压力"@zh .
+hz:QUDT-UNIT-MILLIM a owl:NamedIndividual, hz:Unit ;
+    rdfs:label "QUDT 单位 mm (unit:MilliM)"@zh .
+hz:QUDT-UNIT-MICROM a owl:NamedIndividual, hz:Unit ;
+    rdfs:label "QUDT 单位 μm (unit:MicroM)"@zh .
+
+# === ABox Typed Triples ===
+hz:JC-PROJ-POC hz:governsFamily hz:JC-FAMILY-578 .
+hz:JC-PROJ-POC hz:governsFamily hz:JC-FAMILY-V28 .
+hz:JC-PROJ-POC hz:governsFamily hz:JC-FAMILY-V29 .
+hz:JC-PROJ-POC hz:governsFamily hz:JC-FAMILY-V30 .
+hz:JC-FAMILY-578 hz:governedByStandard hz:JC-ESTD-DRB .
+hz:JC-FAMILY-V28 hz:governedByStandard hz:JC-ESTD-DRB .
+hz:JC-FAMILY-V30 hz:governedByStandard hz:JC-ESTD-DRB .
+hz:JC-STD-EMC hz:hasVersion hz:JC-SRC-EMC .
+hz:JC-PROJ-POC hz:hasRequirement hz:JC-REQ-EMC .
+hz:JC-REQ-EMC hz:referencesStandard hz:JC-SRC-EMC .
+hz:JC-STD-TOX hz:hasVersion hz:JC-SRC-TOX .
+hz:JC-PROJ-POC hz:hasRequirement hz:JC-REQ-TOX .
+hz:JC-REQ-TOX hz:referencesStandard hz:JC-SRC-TOX .
+hz:JC-STD-IP hz:hasVersion hz:JC-SRC-IP .
+hz:JC-PROJ-POC hz:hasRequirement hz:JC-REQ-IP .
+hz:JC-REQ-IP hz:referencesStandard hz:JC-SRC-IP .
+hz:JC-STD-PINCH hz:hasVersion hz:JC-SRC-PINCH .
+hz:JC-PROJ-POC hz:hasRequirement hz:JC-REQ-PINCH .
+hz:JC-REQ-PINCH hz:referencesStandard hz:JC-SRC-PINCH .
+hz:JC-ESTD-DRB hz:containsClause hz:JC-CLAUSE-DRB-5_1_3_1 .
+hz:JC-ESTD-DRB hz:containsClause hz:JC-CLAUSE-DRB-5_1_5_3 .
+hz:JC-ESTD-DRB hz:containsClause hz:JC-CLAUSE-DRB-5_2_12 .
+hz:JC-ESTD-DRB hz:containsClause hz:JC-CLAUSE-DRB-5_2_14_2 .
+hz:JC-ESTD-DRB hz:containsClause hz:JC-CLAUSE-DRB-5_7_2_2 .
+hz:JC-ESTD-DRB hz:containsClause hz:JC-CLAUSE-DRB-5_7_4 .
+hz:JC-SRC-EMC hz:containsClause hz:JC-CLAUSE-EMC-5_5 .
+hz:JC-SRC-TOX hz:containsClause hz:JC-CLAUSE-TOX-4_2 .
+hz:JC-SRC-TOX hz:containsClause hz:JC-CLAUSE-TOX-ANNEXA .
+hz:JC-SRC-IP hz:containsClause hz:JC-CLAUSE-IP-4-6-14 .
+hz:JC-SRC-PINCH hz:containsClause hz:JC-CLAUSE-PINCH-4_8_3 .
+hz:JC-PART-SMALL hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-PART-MID hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-PART-HOUSING hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-PART-SMALL-HOUSING hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-ASM-GEARBOX-578 hz:assemblyForFamily hz:JC-FAMILY-578 .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P01 .
+hz:JC-OCC-578-P01 hz:instanceOfPart hz:JC-PART-GEARBOX-HOUSING .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P02 .
+hz:JC-OCC-578-P02 hz:instanceOfPart hz:JC-PART-WORM .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P03 .
+hz:JC-OCC-578-P03 hz:instanceOfPart hz:JC-PART-HELICAL-GEAR .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P04 .
+hz:JC-OCC-578-P04 hz:instanceOfPart hz:JC-PART-OUTPUT-PLATE .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P05 .
+hz:JC-OCC-578-P05 hz:instanceOfPart hz:JC-PART-BUFFER .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P06 .
+hz:JC-OCC-578-P06 hz:instanceOfPart hz:JC-PART-COVER .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P07 .
+hz:JC-OCC-578-P07 hz:instanceOfPart hz:JC-PART-SEALING-RING .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P08 .
+hz:JC-OCC-578-P08 hz:instanceOfPart hz:JC-PART-BEARING-HOLDER .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P09 .
+hz:JC-OCC-578-P09 hz:instanceOfPart hz:JC-PART-STD-滚珠 .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P10 .
+hz:JC-OCC-578-P10 hz:instanceOfPart hz:JC-PART-BEARING .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P11 .
+hz:JC-OCC-578-P11 hz:instanceOfPart hz:JC-PART-STD-垫片 .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P12 .
+hz:JC-OCC-578-P12 hz:instanceOfPart hz:JC-PART-OUTPUT-SHAFT .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P13 .
+hz:JC-OCC-578-P13 hz:instanceOfPart hz:JC-PART-STD-轴衬套 .
+hz:JC-ASM-GEARBOX-578 hz:hasPart hz:JC-OCC-578-P14 .
+hz:JC-OCC-578-P14 hz:instanceOfPart hz:JC-PART-MEMBRANE .
+hz:JC-ASM-GEARBOX-V28 hz:assemblyForFamily hz:JC-FAMILY-V28 .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P01 .
+hz:JC-OCC-V28-P01 hz:instanceOfPart hz:JC-PART-GEARBOX-HOUSING .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P02 .
+hz:JC-OCC-V28-P02 hz:instanceOfPart hz:JC-PART-WORM .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P03 .
+hz:JC-OCC-V28-P03 hz:instanceOfPart hz:JC-PART-HELICAL-GEAR .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P04 .
+hz:JC-OCC-V28-P04 hz:instanceOfPart hz:JC-PART-BUFFER .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P05 .
+hz:JC-OCC-V28-P05 hz:instanceOfPart hz:JC-PART-BRAKE .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P06 .
+hz:JC-OCC-V28-P06 hz:instanceOfPart hz:JC-PART-BEARING .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P07 .
+hz:JC-OCC-V28-P07 hz:instanceOfPart hz:JC-PART-BEARING-HOLDER .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P08 .
+hz:JC-OCC-V28-P08 hz:instanceOfPart hz:JC-PART-COVER .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P09 .
+hz:JC-OCC-V28-P09 hz:instanceOfPart hz:JC-PART-SEALING-RING .
+hz:JC-ASM-GEARBOX-V28 hz:hasPart hz:JC-OCC-V28-P10 .
+hz:JC-OCC-V28-P10 hz:instanceOfPart hz:JC-PART-MEMBRANE .
+hz:JC-ASM-GEARBOX-V30 hz:assemblyForFamily hz:JC-FAMILY-V30 .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P01 .
+hz:JC-OCC-V30-P01 hz:instanceOfPart hz:JC-PART-GEARBOX-HOUSING .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P02 .
+hz:JC-OCC-V30-P02 hz:instanceOfPart hz:JC-PART-WORM .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P03 .
+hz:JC-OCC-V30-P03 hz:instanceOfPart hz:JC-PART-HELICAL-GEAR .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P04 .
+hz:JC-OCC-V30-P04 hz:instanceOfPart hz:JC-PART-BUFFER .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P05 .
+hz:JC-OCC-V30-P05 hz:instanceOfPart hz:JC-PART-BRAKE .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P06 .
+hz:JC-OCC-V30-P06 hz:instanceOfPart hz:JC-PART-BEARING .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P07 .
+hz:JC-OCC-V30-P07 hz:instanceOfPart hz:JC-PART-COVER .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P08 .
+hz:JC-OCC-V30-P08 hz:instanceOfPart hz:JC-PART-SEALING-RING .
+hz:JC-ASM-GEARBOX-V30 hz:hasPart hz:JC-OCC-V30-P09 .
+hz:JC-OCC-V30-P09 hz:instanceOfPart hz:JC-PART-MEMBRANE .
+hz:JC-OCC-V28-P09 hz:instanceOfPart hz:JC-PART-SMALL .
+hz:JC-OCC-V28-P09 hz:instanceOfPart hz:JC-PART-MID .
+hz:JC-SPEC-DRB-578-GEARBOX hz:specifiesGrade hz:JC-MAT-PBT-GF30 .
+hz:JC-SPEC-DRB-578-GEARBOX hz:specificationForFamily hz:JC-FAMILY-578 .
+hz:JC-PART-GEARBOX-HOUSING hz:hasMaterialSpecification hz:JC-SPEC-DRB-578-GEARBOX .
+hz:JC-OCC-578-P01 hz:hasMaterialSpecification hz:JC-SPEC-DRB-578-GEARBOX .
+hz:JC-SPEC-DRB-V28-GEARBOX hz:specifiesGrade hz:JC-MAT-PBT-GF30 .
+hz:JC-SPEC-DRB-V28-GEARBOX hz:specificationForFamily hz:JC-FAMILY-V28 .
+hz:JC-PART-GEARBOX-HOUSING hz:hasMaterialSpecification hz:JC-SPEC-DRB-V28-GEARBOX .
+hz:JC-OCC-V28-P01 hz:hasMaterialSpecification hz:JC-SPEC-DRB-V28-GEARBOX .
+hz:JC-SPEC-DRB-V30-GEARBOX hz:specifiesGrade hz:JC-MAT-PBT-GF30 .
+hz:JC-SPEC-DRB-V30-GEARBOX hz:specificationForFamily hz:JC-FAMILY-V30 .
+hz:JC-PART-GEARBOX-HOUSING hz:hasMaterialSpecification hz:JC-SPEC-DRB-V30-GEARBOX .
+hz:JC-OCC-V30-P01 hz:hasMaterialSpecification hz:JC-SPEC-DRB-V30-GEARBOX .
+hz:JC-SPEC-DRB-578-GEAR hz:specifiesGrade hz:JC-MAT-PA66-GF15 .
+hz:JC-SPEC-DRB-578-GEAR hz:specificationForFamily hz:JC-FAMILY-578 .
+hz:JC-PART-HELICAL-GEAR hz:hasMaterialSpecification hz:JC-SPEC-DRB-578-GEAR .
+hz:JC-OCC-578-P03 hz:hasMaterialSpecification hz:JC-SPEC-DRB-578-GEAR .
+hz:JC-SPEC-DRB-V28-GEAR hz:specifiesGrade hz:JC-MAT-POM .
+hz:JC-SPEC-DRB-V28-GEAR hz:specificationForFamily hz:JC-FAMILY-V28 .
+hz:JC-PART-HELICAL-GEAR hz:hasMaterialSpecification hz:JC-SPEC-DRB-V28-GEAR .
+hz:JC-OCC-V28-P03 hz:hasMaterialSpecification hz:JC-SPEC-DRB-V28-GEAR .
+hz:JC-SPEC-DRB-V30-GEAR hz:specifiesGrade hz:JC-MAT-POM .
+hz:JC-SPEC-DRB-V30-GEAR hz:specificationForFamily hz:JC-FAMILY-V30 .
+hz:JC-PART-HELICAL-GEAR hz:hasMaterialSpecification hz:JC-SPEC-DRB-V30-GEAR .
+hz:JC-OCC-V30-P03 hz:hasMaterialSpecification hz:JC-SPEC-DRB-V30-GEAR .
+hz:JC-SPEC-DRB-ALL-WORM hz:specifiesGrade hz:JC-MAT-S20C .
+hz:JC-SPEC-DRB-ALL-WORM hz:specificationForFamily hz:JC-FAMILY-578 .
+hz:JC-SPEC-DRB-ALL-WORM hz:specificationForFamily hz:JC-FAMILY-V28 .
+hz:JC-SPEC-DRB-ALL-WORM hz:specificationForFamily hz:JC-FAMILY-V30 .
+hz:JC-PART-WORM hz:hasMaterialSpecification hz:JC-SPEC-DRB-ALL-WORM .
+hz:JC-OCC-578-P02 hz:hasMaterialSpecification hz:JC-SPEC-DRB-ALL-WORM .
+hz:JC-OCC-V28-P02 hz:hasMaterialSpecification hz:JC-SPEC-DRB-ALL-WORM .
+hz:JC-OCC-V30-P02 hz:hasMaterialSpecification hz:JC-SPEC-DRB-ALL-WORM .
+hz:JC-SPEC-DRB-578-SEAL hz:specifiesGrade hz:JC-MAT-NBR .
+hz:JC-SPEC-DRB-578-SEAL hz:specificationForFamily hz:JC-FAMILY-578 .
+hz:JC-PART-SEALING-RING hz:hasMaterialSpecification hz:JC-SPEC-DRB-578-SEAL .
+hz:JC-OCC-578-P07 hz:hasMaterialSpecification hz:JC-SPEC-DRB-578-SEAL .
+hz:JC-SPEC-DRB-V28-SEAL hz:specifiesGrade hz:JC-MAT-NBR .
+hz:JC-SPEC-DRB-V28-SEAL hz:specificationForFamily hz:JC-FAMILY-V28 .
+hz:JC-PART-SEALING-RING hz:hasMaterialSpecification hz:JC-SPEC-DRB-V28-SEAL .
+hz:JC-OCC-V28-P09 hz:hasMaterialSpecification hz:JC-SPEC-DRB-V28-SEAL .
+hz:JC-DRAW-SMALL hz:hasDrawingRevision hz:JC-DWREV-SMALL .
+hz:JC-DWREV-SMALL hz:describes hz:JC-PARTREV-SMALL .
+hz:JC-DWREV-SMALL hz:hasSheet hz:JC-SHEET-SMALL .
+hz:JC-PART-SMALL hz:hasPartRevision hz:JC-PARTREV-SMALL .
+hz:JC-PARTREV-SMALL hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-PARTREV-SMALL hz:hasVariant hz:JC-VAR-206105AA .
+hz:JC-PARTREV-SMALL hz:hasVariant hz:JC-VAR-206105BA .
+hz:JC-PARTREV-SMALL hz:hasMaterialSpecification hz:JC-SPEC-SMALL .
+hz:JC-SPEC-SMALL hz:specifiesGrade hz:JC-MAT-NBR .
+hz:JC-SHEET-SMALL hz:hasAnnotation hz:JC-ANN-SMALL .
+hz:JC-ANN-SMALL hz:evidencesSpec hz:JC-SPEC-SMALL .
+hz:JC-PARTREV-SMALL hz:hasFeature hz:JC-FEAT-SMALL-SECTION .
+hz:JC-PARTREV-SMALL hz:hasFeature hz:JC-FEAT-SMALL-INNER .
+hz:JC-FEAT-SMALL-SECTION hz:hasDimensionSpecification hz:JC-DIM-SMALL-SECTION .
+hz:JC-TOL-SMALL-SECTION hz:appliesToDimension hz:JC-DIM-SMALL-SECTION .
+hz:JC-FEAT-SMALL-INNER hz:hasDimensionSpecification hz:JC-DIM-SMALL-SPAN .
+hz:JC-TOL-SMALL-SPAN hz:appliesToDimension hz:JC-DIM-SMALL-SPAN .
+hz:JC-PARTREV-SMALL hz:requiresProcess hz:JC-PROC-SMALL-MECH .
+hz:JC-DRAW-MID hz:hasDrawingRevision hz:JC-DWREV-MID .
+hz:JC-DWREV-MID hz:describes hz:JC-PARTREV-MID .
+hz:JC-DWREV-MID hz:hasSheet hz:JC-SHEET-MID .
+hz:JC-PART-MID hz:hasPartRevision hz:JC-PARTREV-MID .
+hz:JC-PARTREV-MID hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-PARTREV-MID hz:hasMaterialSpecification hz:JC-SPEC-MID .
+hz:JC-SPEC-MID hz:specifiesGrade hz:JC-MAT-NBR .
+hz:JC-SHEET-MID hz:hasAnnotation hz:JC-ANN-MID .
+hz:JC-ANN-MID hz:evidencesSpec hz:JC-SPEC-MID .
+hz:JC-PARTREV-MID hz:hasFeature hz:JC-FEAT-MID-SECTION .
+hz:JC-PARTREV-MID hz:hasFeature hz:JC-FEAT-MID-INNER .
+hz:JC-FEAT-MID-SECTION hz:hasDimensionSpecification hz:JC-DIM-MID-SECTION .
+hz:JC-TOL-MID-SECTION hz:appliesToDimension hz:JC-DIM-MID-SECTION .
+hz:JC-FEAT-MID-INNER hz:hasDimensionSpecification hz:JC-DIM-MID-INNER .
+hz:JC-TOL-MID-INNER hz:appliesToDimension hz:JC-DIM-MID-INNER .
+hz:JC-PARTREV-MID hz:requiresProcess hz:JC-PROC-MID-COMPSET .
+hz:JC-DRAW-HOUSING hz:hasDrawingRevision hz:JC-DWREV-HOUSING .
+hz:JC-DWREV-HOUSING hz:describes hz:JC-PARTREV-HOUSING .
+hz:JC-DWREV-HOUSING hz:hasSheet hz:JC-SHEET-HOUSING .
+hz:JC-PART-HOUSING hz:hasPartRevision hz:JC-PARTREV-HOUSING .
+hz:JC-PARTREV-HOUSING hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-PARTREV-HOUSING hz:hasVariant hz:JC-VAR-303101A .
+hz:JC-PARTREV-HOUSING hz:hasVariant hz:JC-VAR-303102A .
+hz:JC-PARTREV-HOUSING hz:hasMaterialSpecification hz:JC-SPEC-HOUSING .
+hz:JC-SPEC-HOUSING hz:specifiesGrade hz:JC-MAT-BDJ3-ZM .
+hz:JC-SHEET-HOUSING hz:hasAnnotation hz:JC-ANN-HOUSING .
+hz:JC-ANN-HOUSING hz:evidencesSpec hz:JC-SPEC-HOUSING .
+hz:JC-PARTREV-HOUSING hz:requiresProcess hz:JC-PROC-HOUSING-LEAK .
+hz:JC-PARTREV-HOUSING hz:hasSurfaceSpecification hz:JC-SURF-HOUSING-COAT .
+hz:JC-PARTREV-HOUSING hz:hasDimensionSpecification hz:JC-DIM-HOUSING-WALL .
+hz:JC-PART-HELICAL-GEAR hz:hasFeature hz:JC-FEAT-GEAR-PHI27 .
+hz:JC-PART-HELICAL-GEAR hz:hasFeature hz:JC-FEAT-GEAR-BORE .
+hz:JC-FEAT-GEAR-PHI27 hz:playsRole hz:JC-ROLE-SEALING .
+hz:JC-FEAT-MID-INNER hz:playsRole hz:JC-ROLE-SEALING .
+hz:JC-FEAT-MID-INNER hz:matesWith hz:JC-FEAT-GEAR-PHI27 .
+hz:JC-FEAT-SMALL-INNER hz:matesWith hz:JC-FEAT-GEAR-BORE .
+hz:JC-FEAT-GEAR-PHI27 hz:hasSurfaceSpecification hz:JC-SURF-GEAR-RA .
+hz:JC-CASE-06 hz:documents hz:JC-MODE-6 .
+hz:JC-MODE-6 hz:hasCause hz:JC-CAUSE-6 .
+hz:JC-CONTROL-6 hz:mitigates hz:JC-MODE-6 .
+hz:JC-CASE-06 hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-CASE-06 hz:verifiedByECN hz:JC-ECN-ECN230725002 .
+hz:JC-CONTROL-6 hz:verifiedByECN hz:JC-ECN-ECN230725002 .
+hz:JC-CASE-06 hz:affectsPart hz:JC-PART-SMALL-HOUSING .
+hz:JC-CASE-07 hz:documents hz:JC-MODE-7 .
+hz:JC-MODE-7 hz:hasCause hz:JC-CAUSE-7 .
+hz:JC-CONTROL-7 hz:mitigates hz:JC-MODE-7 .
+hz:JC-CASE-07 hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-CASE-07 hz:verifiedByECN hz:JC-ECN-ECN231030004 .
+hz:JC-CONTROL-7 hz:verifiedByECN hz:JC-ECN-ECN231030004 .
+hz:JC-CASE-07 hz:affectsPart hz:JC-PART-HELICAL-GEAR .
+hz:JC-CASE-07 hz:affectsPart hz:JC-PART-MID .
+hz:JC-CASE-07 hz:affectsPart hz:JC-FEAT-GEAR-PHI27 .
+hz:JC-CASE-08 hz:documents hz:JC-MODE-8 .
+hz:JC-MODE-8 hz:hasCause hz:JC-CAUSE-8 .
+hz:JC-CONTROL-8 hz:mitigates hz:JC-MODE-8 .
+hz:JC-CASE-08 hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-CASE-08 hz:verifiedByECN hz:JC-ECN-ECN240402001 .
+hz:JC-CONTROL-8 hz:verifiedByECN hz:JC-ECN-ECN240402001 .
+hz:JC-CASE-08 hz:affectsPart hz:JC-PART-GEARBOX-HOUSING .
+hz:JC-CASE-09 hz:documents hz:JC-MODE-9 .
+hz:JC-MODE-9 hz:hasCause hz:JC-CAUSE-9 .
+hz:JC-CONTROL-9 hz:mitigates hz:JC-MODE-9 .
+hz:JC-CASE-09 hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-CASE-09 hz:verifiedByECN hz:JC-ECN-ECN240624003 .
+hz:JC-CONTROL-9 hz:verifiedByECN hz:JC-ECN-ECN240624003 .
+hz:JC-CASE-09 hz:affectsPart hz:JC-PART-OUTPUT-SHAFT .
+hz:JC-CASE-10 hz:documents hz:JC-MODE-10 .
+hz:JC-MODE-10 hz:hasCause hz:JC-CAUSE-10 .
+hz:JC-CONTROL-10 hz:mitigates hz:JC-MODE-10 .
+hz:JC-CASE-10 hz:belongsToFamily hz:JC-FAMILY-V29 .
+hz:JC-CASE-10 hz:verifiedByECN hz:JC-ECN-ECN2250208001 .
+hz:JC-CONTROL-10 hz:verifiedByECN hz:JC-ECN-ECN2250208001 .
+hz:JC-CASE-10 hz:affectsPart hz:JC-PART-OUTPUT-PLATE .
+hz:JC-CASE-10 hz:affectsPart hz:JC-PART-BUFFER .
+hz:JC-CASE-10 hz:affectsPart hz:JC-PART-HELICAL-GEAR .
+hz:JC-CASE-11 hz:documents hz:JC-MODE-11 .
+hz:JC-MODE-11 hz:hasCause hz:JC-CAUSE-11 .
+hz:JC-CONTROL-11 hz:mitigates hz:JC-MODE-11 .
+hz:JC-CASE-11 hz:belongsToFamily hz:JC-FAMILY-V28 .
+hz:JC-CASE-11 hz:verifiedByECN hz:JC-ECN-ECN260702002 .
+hz:JC-CONTROL-11 hz:verifiedByECN hz:JC-ECN-ECN260702002 .
+hz:JC-CASE-11 hz:affectsPart hz:JC-PART-BUFFER .
+hz:JC-CAUSE-11 hz:relatesToMaterial hz:JC-MAT-EPDM .
+hz:JC-CONTROL-11 hz:relatesToMaterial hz:JC-MAT-NBR .
+hz:JC-CASE-578-PA66 hz:documents hz:JC-MODE-PA66 .
+hz:JC-MODE-PA66 hz:hasCause hz:JC-CAUSE-PA66 .
+hz:JC-CONTROL-PA66 hz:mitigates hz:JC-MODE-PA66 .
+hz:JC-CASE-578-PA66 hz:belongsToFamily hz:JC-FAMILY-578 .
+hz:JC-CASE-578-PA66 hz:affectsPart hz:JC-PART-HELICAL-GEAR .
+hz:JC-CAUSE-PA66 hz:relatesToMaterial hz:JC-MAT-PA66-GF15 .
+hz:JC-R-SEAL-NBR hz:derivedFrom hz:JC-CLAUSE-DRB-5_7_2_2 .
+hz:JC-R-SEAL-NBR hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-SEAL-NBR hz:appliesToPart hz:JC-PART-SEALING-RING .
+hz:JC-R-SEAL-NBR hz:checksMaterialGrade hz:JC-MAT-NBR .
+hz:JC-R-GEARBOX-MATERIAL hz:derivedFrom hz:JC-CLAUSE-DRB-5_1_3_1 .
+hz:JC-R-GEARBOX-MATERIAL hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-GEARBOX-MATERIAL hz:appliesToPart hz:JC-PART-GEARBOX-HOUSING .
+hz:JC-R-GEARBOX-MATERIAL hz:checksMaterialGrade hz:JC-MAT-PBT-GF30 .
+hz:JC-R-GEARBOX-CENTER hz:derivedFrom hz:JC-CLAUSE-DRB-5_1_5_3 .
+hz:JC-R-GEARBOX-CENTER hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-GEARBOX-CENTER hz:appliesToPart hz:JC-PART-GEARBOX-HOUSING .
+hz:JC-R-SEAL-FIT hz:derivedFrom hz:JC-CLAUSE-DRB-5_7_4 .
+hz:JC-R-SEAL-FIT hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-SEAL-FIT hz:appliesToPart hz:JC-FEAT-SMALL-INNER .
+hz:JC-R-DYNAMIC-SEAL-RA hz:derivedFrom hz:JC-CASE-07 .
+hz:JC-R-DYNAMIC-SEAL-RA hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-DYNAMIC-SEAL-RA hz:appliesToPart hz:JC-FEAT-GEAR-PHI27 .
+hz:JC-R-HOUSING-LEAK hz:derivedFrom hz:JC-PROC-HOUSING-LEAK .
+hz:JC-R-HOUSING-LEAK hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-HOUSING-LEAK hz:appliesToPart hz:JC-PART-HOUSING .
+hz:JC-R-SUBSTANCES hz:derivedFrom hz:JC-CLAUSE-TOX-4_2 .
+hz:JC-R-SUBSTANCES hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-SUBSTANCES hz:appliesToPart hz:JC-PART-HOUSING .
+hz:JC-R-IP hz:derivedFrom hz:JC-CLAUSE-IP-4-6-14 .
+hz:JC-R-IP hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-IP hz:appliesToPart hz:JC-PART-HOUSING .
+hz:JC-R-PINCH-FORCE hz:derivedFrom hz:JC-CLAUSE-PINCH-4_8_3 .
+hz:JC-R-PINCH-FORCE hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-EMC-RADIATED hz:derivedFrom hz:JC-CLAUSE-EMC-5_5 .
+hz:JC-R-EMC-RADIATED hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-GREASE-RUBBER hz:derivedFrom hz:JC-CASE-11 .
+hz:JC-R-GREASE-RUBBER hz:appliesToFamily hz:JC-FAMILY-V28 .
+hz:JC-R-GREASE-RUBBER hz:appliesToPart hz:JC-PART-BUFFER .
+hz:JC-R-GREASE-RUBBER hz:checksMaterialGrade hz:JC-MAT-NBR .
+hz:JC-R-SEAL-NBR hz:verifiedPass hz:JC-PARTREV-SMALL .
+hz:JC-R-SEAL-NBR hz:verifiedPass hz:JC-PARTREV-MID .
+hz:JC-R-GEARBOX-MATERIAL hz:verifiedNotApplicable hz:JC-PARTREV-HOUSING .
+hz:JC-R-DYNAMIC-SEAL-RA hz:blockedMissingEvidence hz:JC-FEAT-GEAR-PHI27 .
+hz:JC-R-SEAL-FIT hz:blockedMissingEvidence hz:JC-FEAT-GEAR-BORE .
+hz:JC-R-HOUSING-LEAK hz:blockedMissingEvidence hz:JC-PARTREV-HOUSING .
+hz:JC-R-IP hz:blockedMissingEvidence hz:JC-PARTREV-HOUSING .
+hz:JC-R-SUBSTANCES hz:blockedMissingEvidence hz:JC-PARTREV-HOUSING .
+hz:JC-PART-BUFFER hz:prohibitsMaterial hz:JC-MAT-EPDM .
+hz:JC-PART-SEALING-RING hz:prohibitsMaterial hz:JC-MAT-EPDM .
+hz:JC-SRC-EMC hz:containsClause hz:JC-CLAUSE-EMC-3 .
+hz:JC-SRC-TOX hz:containsClause hz:JC-CLAUSE-TOX-3 .
+hz:JC-SRC-IP hz:containsClause hz:JC-CLAUSE-IP-3 .
+hz:JC-SRC-PINCH hz:containsClause hz:JC-CLAUSE-PINCH-3 .
+hz:JC-ESTD-DRB hz:containsClause hz:JC-CLAUSE-DRB-TERMS .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-1 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-2 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-3 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-3-1 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-3-2 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-4 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-5 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-6 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-7 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-8 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-9 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-10 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-11 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-12 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-13 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-14 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-15 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-16 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-17 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-18 .
+hz:JC-CLAUSE-EMC-3 hz:definesConcept hz:JC-FULL-TERM-EMC-3-19 .
+hz:JC-CLAUSE-TOX-3 hz:definesConcept hz:JC-FULL-TERM-TOX-3-1 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-1 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-2 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-3 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-4 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-5 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-5-1 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-5-2 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-6 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-7 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-8 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-9 .
+hz:JC-CLAUSE-IP-3 hz:definesConcept hz:JC-FULL-TERM-IP-3-10 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-1 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-2 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-3 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-4 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-5 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-6 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-7 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-8 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-9 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-10 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-11 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-12 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-13 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-14 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-15 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-16 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-16-1 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-16-2 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-17 .
+hz:JC-CLAUSE-PINCH-3 hz:definesConcept hz:JC-FULL-TERM-PINCH-3-18 .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-gearbox .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-worm .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-wheel .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-module .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-lead-angle .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-pressure-angle .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-ratio .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-reverse .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-addendum .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-pre-stretch .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-compression .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-nlgi .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-penetration .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-drop-point .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-oil-separation .
+hz:JC-CLAUSE-DRB-TERMS hz:definesConcept hz:JC-FULL-TERM-DRB-flow-pressure .
+hz:JC-DIM-SMALL-SECTION hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-TOL-SMALL-SECTION hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-DIM-SMALL-SPAN hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-TOL-SMALL-SPAN hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-DIM-MID-SECTION hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-TOL-MID-SECTION hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-DIM-MID-INNER hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-TOL-MID-INNER hz:hasUnit hz:QUDT-UNIT-MILLIM .
+hz:JC-SURF-HOUSING-COAT hz:hasUnit hz:QUDT-UNIT-MICROM .

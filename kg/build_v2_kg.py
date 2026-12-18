@@ -9,7 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 WORKSPACE = ROOT.parent
-SRC_ROOT = WORKSPACE / "PoC知识库"
+SRC_ROOT = (WORKSPACE / "PoC知识库") if (WORKSPACE / "PoC知识库").exists() else (WORKSPACE.parent / "PoC知识库")
+MODULES_DIR = ROOT / "modules"
 DATA_DIR = ROOT / "data"
 
 
@@ -23,7 +24,7 @@ def save_json(path: Path, obj):
 
 
 # ---------------------------------------------------------------------------
-# 1. Self-Contained TBox (6 Semantic Layers, 37 Classes, 44 Typed Relations)
+# 1. Modular L1–L4 TBox Loader (IOF Core + BFO 2020 + QUDT v2.1 + PROV-O)
 # ---------------------------------------------------------------------------
 LAYERS = {
     "project": {"label_zh": "组织与项目", "color": "#2f5fa7", "order": 1},
@@ -34,92 +35,166 @@ LAYERS = {
     "quality": {"label_zh": "失效与变更", "color": "#c8553d", "order": 6},
 }
 
-CLASSES = [
-    {"id": "Project", "label_zh": "项目", "layer": "project", "parent_ids": [], "color": "#2f5fa7", "description": "研发设计评审项目主体"},
-    {"id": "ProductFamily", "label_zh": "产品系列", "layer": "project", "parent_ids": [], "color": "#3d74c7", "description": "摇窗电机产品平台系列（578 / V28 / V29 / V30）"},
-    {"id": "CustomerRequirement", "label_zh": "客户安全需求", "layer": "project", "parent_ids": [], "color": "#5b8ad6", "description": "客户产品安全标准清单条目"},
-    {"id": "Document", "label_zh": "技术文档", "layer": "standard", "parent_ids": [], "color": "#7b4fb5", "description": "标准与企业规范的抽象基类"},
-    {"id": "Standard", "label_zh": "国家标准", "layer": "standard", "parent_ids": ["Document"], "color": "#7b4fb5", "description": "国家/行业标准族"},
-    {"id": "StandardVersion", "label_zh": "标准版本", "layer": "standard", "parent_ids": ["Document"], "color": "#8a5cc2", "description": "带发布年号的具体标准版本"},
-    {"id": "EnterpriseStandard", "label_zh": "企业设计手册", "layer": "standard", "parent_ids": ["Document"], "color": "#9b6fd3", "description": "企业内部 DRB 设计规范手册"},
-    {"id": "Clause", "label_zh": "规范条款", "layer": "standard", "parent_ids": [], "color": "#a882db", "description": "标准或企业手册中的具体章节/条款"},
-    {"id": "ReferenceTable", "label_zh": "规范附表", "layer": "standard", "parent_ids": [], "color": "#b798e3", "description": "标准或 DRB 中的查表/参数表"},
-    {"id": "Concept", "label_zh": "领域术语", "layer": "standard", "parent_ids": [], "color": "#6d5bd0", "description": "经标准化清洗与消歧的工程与国标术语"},
-    {"id": "ReviewRule", "label_zh": "评审规则", "layer": "standard", "parent_ids": [], "color": "#6b3fa0", "description": "基于本体图模式的设计评审规则"},
-    {"id": "Assembly", "label_zh": "总成", "layer": "product", "parent_ids": [], "color": "#267d53", "description": "由多个零件组成的装配总成（如各系列减速箱）"},
-    {"id": "Part", "label_zh": "标准零件主类", "layer": "product", "parent_ids": [], "color": "#3a9a6b", "description": "跨系列复用的逻辑零件主定义"},
-    {"id": "Gear", "label_zh": "齿轮/蜗杆", "layer": "product", "parent_ids": ["Part"], "color": "#2e8b5c", "description": "蜗杆、蜗轮/斜齿轮等传动件"},
-    {"id": "Housing", "label_zh": "外壳/大壳", "layer": "product", "parent_ids": ["Part"], "color": "#45a677", "description": "电机金属大壳或塑料齿轮盒等壳体零件"},
-    {"id": "SealingRing", "label_zh": "密封圈", "layer": "product", "parent_ids": ["Part"], "color": "#52b384", "description": "小 O 环、中 O 环等弹性体密封件"},
-    {"id": "PartOccurrence", "label_zh": "装配实例位", "layer": "product", "parent_ids": [], "color": "#6ec29a", "description": "某系列总成 BOM 中的具体零件位置实例"},
-    {"id": "PartVariant", "label_zh": "料号变体", "layer": "product", "parent_ids": [], "color": "#2f9e66", "description": "一图多料号场景下的具体变体（如短款/长款、不同供应商料号）"},
-    {"id": "PartRevision", "label_zh": "零件版本", "layer": "product", "parent_ids": [], "color": "#4eb381", "description": "图纸描述的特定版本零件"},
-    {"id": "Drawing", "label_zh": "工程图号", "layer": "drawing", "parent_ids": [], "color": "#1e7a75", "description": "2D 工程图纸主图号"},
-    {"id": "DrawingRevision", "label_zh": "图纸版本", "layer": "drawing", "parent_ids": [], "color": "#2f8f8a", "description": "具体 2D/3D 版次的受控图纸快照"},
-    {"id": "Sheet", "label_zh": "图页", "layer": "drawing", "parent_ids": [], "color": "#4da6a1", "description": "工程图纸中的物理页"},
-    {"id": "FeatureOccurrence", "label_zh": "几何特征面", "layer": "drawing", "parent_ids": [], "color": "#2b8696", "description": "零件上的具体圆柱面、内孔、截面、卡扣或配合面"},
-    {"id": "FunctionalRole", "label_zh": "功能角色", "layer": "drawing", "parent_ids": [], "color": "#3d9bb0", "description": "几何特征承担的功能定位（如动态密封面）"},
-    {"id": "Annotation", "label_zh": "图面标注", "layer": "drawing", "parent_ids": [], "color": "#64b5c4", "description": "图栏单元格、尺寸文字或技术注记原始标注"},
-    {"id": "Specification", "label_zh": "工程规范基类", "layer": "spec", "parent_ids": [], "color": "#b07d1a", "description": "材料、尺寸、表面、工艺要求的抽象基类"},
-    {"id": "MaterialSpecification", "label_zh": "材料规范", "layer": "spec", "parent_ids": ["Specification"], "color": "#b07d1a", "description": "对零件规定的材料要求"},
-    {"id": "MaterialGrade", "label_zh": "材料牌号", "layer": "spec", "parent_ids": [], "color": "#d4941e", "description": "受控材料牌号（NBR、POM、PBT+GF30%、BDJ3+ZM 等）"},
-    {"id": "DimensionSpecification", "label_zh": "尺寸规格", "layer": "spec", "parent_ids": ["Specification"], "color": "#c78e22", "description": "名义尺寸、直径、跨距、壁厚或变体表尺寸"},
-    {"id": "DimensionalTolerance", "label_zh": "尺寸公差", "layer": "spec", "parent_ids": ["Specification"], "color": "#deaa47", "description": "尺寸对应的上下偏差"},
-    {"id": "SurfaceSpecification", "label_zh": "表面粗糙度", "layer": "spec", "parent_ids": ["Specification"], "color": "#a87014", "description": "表面粗糙度 Ra 及涂镀层厚度规格"},
-    {"id": "ProcessRequirement", "label_zh": "工艺/试验要求", "layer": "spec", "parent_ids": ["Specification"], "color": "#966310", "description": "漏气试验、盐雾试验、硬度/拉伸/永久变形等工艺试验要求"},
-    {"id": "HistoricalCase", "label_zh": "历史失效案例", "layer": "quality", "parent_ids": [], "color": "#c8553d", "description": "失效分析经验库与客诉案例"},
-    {"id": "FailureMode", "label_zh": "标准失效模式", "layer": "quality", "parent_ids": [], "color": "#d96b52", "description": "标准化归类后的失效模式"},
-    {"id": "FailureCause", "label_zh": "失效根因", "layer": "quality", "parent_ids": [], "color": "#e3846d", "description": "导致失效的设计/材料/工艺/模具原因"},
-    {"id": "Control", "label_zh": "预防/整改措施", "layer": "quality", "parent_ids": [], "color": "#b5422a", "description": "针对失效模式的工程对策与经验沉淀"},
-    {"id": "ECN", "label_zh": "工程变更单", "layer": "quality", "parent_ids": [], "color": "#993420", "description": "ECN 工程变更记录实体"},
-]
+REUSE_LEVELS = {
+    "L1": {"label_zh": "L1 · 工业基础 (IOF/BFO/QUDT)", "color": "#1d4ed8", "order": 1, "description": "跨行业共享的最小工业与量纲语义基础"},
+    "L2": {"label_zh": "L2 · 专业工程 (机械/材料/质量)", "color": "#0f766e", "order": 2, "description": "机械图纸、公差、材料与 FMEA 专业模型"},
+    "L3": {"label_zh": "L3 · 行业本体 (电机/注塑模具)", "color": "#15803d", "order": 3, "description": "行业可复用零件分类与工艺特征模型"},
+    "L4": {"label_zh": "L4 · 企业应用 (租户规范/规则)", "color": "#7e22ce", "order": 4, "description": "企业专属手册、阈值与租户隔离规则集"},
+}
 
-RELATIONS = [
-    {"id": "governsFamily", "label_zh": "覆盖产品系列", "domain": ["Project"], "range": ["ProductFamily"], "category": "governance", "description": "项目覆盖的产品系列"},
-    {"id": "hasRequirement", "label_zh": "包含安全需求", "domain": ["Project"], "range": ["CustomerRequirement"], "category": "governance", "description": "项目关联的客户安全需求"},
-    {"id": "referencesStandard", "label_zh": "引用国家标准", "domain": ["CustomerRequirement"], "range": ["StandardVersion"], "category": "governance", "description": "客户安全需求引用的国标版本"},
-    {"id": "governedByStandard", "label_zh": "受控于企业手册", "domain": ["ProductFamily"], "range": ["EnterpriseStandard"], "category": "governance", "description": "产品系列受控于企业 DRB 设计手册"},
-    {"id": "hasVersion", "label_zh": "包含版本", "domain": ["Standard"], "range": ["StandardVersion"], "category": "document", "description": "标准族到具体发布版本"},
-    {"id": "containsClause", "label_zh": "包含条款", "domain": ["StandardVersion", "EnterpriseStandard"], "range": ["Clause"], "category": "document", "description": "文档到条款章节"},
-    {"id": "containsSubclause", "label_zh": "包含子条款", "domain": ["Clause"], "range": ["Clause"], "category": "document", "description": "条款章节层级"},
-    {"id": "definesConcept", "label_zh": "定义术语", "domain": ["Clause"], "range": ["Concept"], "category": "document", "description": "条款定义的标准术语"},
-    {"id": "indexesReferenceTable", "label_zh": "包含附表", "domain": ["StandardVersion", "EnterpriseStandard"], "range": ["ReferenceTable"], "category": "document", "description": "文档包含的规范附表"},
-    {"id": "assemblyForFamily", "label_zh": "所属系列总成", "domain": ["Assembly"], "range": ["ProductFamily"], "category": "product", "description": "减速箱总成对应的产品系列"},
-    {"id": "belongsToFamily", "label_zh": "隶属产品系列", "domain": ["Part", "PartRevision", "HistoricalCase"], "range": ["ProductFamily"], "category": "product", "description": "零件/版本/案例所属的产品系列"},
-    {"id": "hasPart", "label_zh": "总成包含部件位", "domain": ["Assembly"], "range": ["PartOccurrence"], "category": "product", "description": "总成 BOM 包含的零件实例位"},
-    {"id": "instanceOfPart", "label_zh": "实例化零件主类", "domain": ["PartOccurrence"], "range": ["Part"], "category": "product", "description": "装配位实例归属的标准零件主类"},
-    {"id": "hasVariant", "label_zh": "包含料号变体", "domain": ["Part", "PartRevision"], "range": ["PartVariant"], "category": "product", "description": "一图多料号拆分出的具体料号变体"},
-    {"id": "hasPartRevision", "label_zh": "包含零件版本", "domain": ["Part"], "range": ["PartRevision"], "category": "product", "description": "零件到特定图纸受控版本"},
-    {"id": "hasDrawingRevision", "label_zh": "包含图纸版本", "domain": ["Drawing"], "range": ["DrawingRevision"], "category": "drawing", "description": "图号到具体受控版次"},
-    {"id": "describes", "label_zh": "描述零件版本", "domain": ["DrawingRevision"], "range": ["PartRevision"], "category": "drawing", "description": "图纸版本描述的零件版本"},
-    {"id": "hasSheet", "label_zh": "包含图页", "domain": ["DrawingRevision"], "range": ["Sheet"], "category": "drawing", "description": "图纸包含的物理图页"},
-    {"id": "hasAnnotation", "label_zh": "包含图面标注", "domain": ["Sheet"], "range": ["Annotation"], "category": "drawing", "description": "图页承载的图栏/注记标注"},
-    {"id": "evidencesSpec", "label_zh": "标注支撑规格", "domain": ["Annotation"], "range": ["Specification"], "category": "drawing", "description": "原始图面标注支撑的规范化工程规格"},
-    {"id": "hasFeature", "label_zh": "包含几何特征", "domain": ["Part", "PartRevision"], "range": ["FeatureOccurrence"], "category": "drawing", "description": "零件/版本包含的功能几何面"},
-    {"id": "playsRole", "label_zh": "承担功能角色", "domain": ["FeatureOccurrence"], "range": ["FunctionalRole"], "category": "drawing", "description": "几何特征承担的功能角色（如动态密封面）"},
-    {"id": "matesWith", "label_zh": "装配配合", "domain": ["FeatureOccurrence", "Part"], "range": ["FeatureOccurrence", "Part"], "category": "drawing", "description": "零件或特征之间的装配接触/配合关系"},
-    {"id": "hasMaterialSpecification", "label_zh": "适用材料规范", "domain": ["Part", "PartOccurrence", "PartRevision"], "range": ["MaterialSpecification"], "category": "spec", "description": "零件/装配位/版本绑定的材料规范"},
-    {"id": "specifiesGrade", "label_zh": "规定材料牌号", "domain": ["MaterialSpecification"], "range": ["MaterialGrade"], "category": "spec", "description": "材料规范指向的受控牌号"},
-    {"id": "specificationForFamily", "label_zh": "规范适用系列", "domain": ["MaterialSpecification"], "range": ["ProductFamily"], "category": "spec", "description": "企业规范规定的适用产品系列"},
-    {"id": "hasDimensionSpecification", "label_zh": "包含尺寸规格", "domain": ["PartRevision", "PartVariant", "FeatureOccurrence"], "range": ["DimensionSpecification"], "category": "spec", "description": "零件/变体/特征上的尺寸规格"},
-    {"id": "appliesToDimension", "label_zh": "约束尺寸公差", "domain": ["DimensionalTolerance"], "range": ["DimensionSpecification"], "category": "spec", "description": "公差作用于具体尺寸规格"},
-    {"id": "hasSurfaceSpecification", "label_zh": "规定表面粗糙度", "domain": ["FeatureOccurrence", "PartRevision"], "range": ["SurfaceSpecification"], "category": "spec", "description": "特征面或零件的表面粗糙度/镀层要求"},
-    {"id": "requiresProcess", "label_zh": "要求工艺/试验", "domain": ["PartRevision", "Part"], "range": ["ProcessRequirement"], "category": "spec", "description": "零件必须满足的工艺或验证试验要求"},
-    {"id": "derivedFrom", "label_zh": "源自依据条款", "domain": ["ReviewRule"], "range": ["Clause", "CustomerRequirement", "HistoricalCase", "ProcessRequirement"], "category": "rule", "description": "评审规则的知识出处"},
-    {"id": "appliesToFamily", "label_zh": "规则适用系列", "domain": ["ReviewRule"], "range": ["ProductFamily"], "category": "rule", "description": "规则适用的产品系列"},
-    {"id": "appliesToPart", "label_zh": "规则约束零件", "domain": ["ReviewRule"], "range": ["Part", "FeatureOccurrence"], "category": "rule", "description": "规则约束的目标零件类或功能面"},
-    {"id": "checksMaterialGrade", "label_zh": "规则校验牌号", "domain": ["ReviewRule"], "range": ["MaterialGrade"], "category": "rule", "description": "材料规则期望的受控材料牌号"},
-    {"id": "verifiedPass", "label_zh": "推理评审通过", "domain": ["ReviewRule"], "range": ["PartRevision"], "category": "inference", "description": "本体图模式推理自动判定通过（PASS）"},
-    {"id": "verifiedNotApplicable", "label_zh": "推理判定不适用", "domain": ["ReviewRule"], "range": ["PartRevision"], "category": "inference", "description": "本体类推理判定不适用"},
-    {"id": "blockedMissingEvidence", "label_zh": "缺证阻断待补", "domain": ["ReviewRule"], "range": ["Part", "PartRevision", "FeatureOccurrence"], "category": "inference", "description": "缺少实图/装配/试验报告，保守阻断为 UNKNOWN"},
-    {"id": "prohibitsMaterial", "label_zh": "历史失效禁用材料", "domain": ["Part"], "range": ["MaterialGrade"], "category": "inference", "description": "由历史失效案例推理出的材料禁忌警告"},
-    {"id": "documents", "label_zh": "记录失效模式", "domain": ["HistoricalCase"], "range": ["FailureMode"], "category": "quality", "description": "历史案例对应的标准化失效模式"},
-    {"id": "hasCause", "label_zh": "失效根因", "domain": ["FailureMode"], "range": ["FailureCause"], "category": "quality", "description": "失效模式对应的根本原因"},
-    {"id": "mitigates", "label_zh": "对策缓解失效", "domain": ["Control"], "range": ["FailureMode"], "category": "quality", "description": "工程对策缓解的失效模式"},
-    {"id": "affectsPart", "label_zh": "影响零件", "domain": ["HistoricalCase", "FailureCause"], "range": ["Part", "FeatureOccurrence"], "category": "quality", "description": "失效涉及的零件或功能面"},
-    {"id": "relatesToMaterial", "label_zh": "涉及失效材料", "domain": ["FailureCause", "Control"], "range": ["MaterialGrade"], "category": "quality", "description": "根因或整改措施涉及的材料牌号"},
-    {"id": "verifiedByECN", "label_zh": "变更单闭环", "domain": ["HistoricalCase", "Control"], "range": ["ECN"], "category": "quality", "description": "由工程变更单 ECN 固化整改"},
-]
+
+def load_modular_tbox():
+    mod_files = [
+        MODULES_DIR / "l1_industrial_core.json",
+        MODULES_DIR / "l2_engineering_domain.json",
+        MODULES_DIR / "l3_industry_motor_mold.json",
+        MODULES_DIR / "l4_enterprise_jingcheng.json",
+    ]
+    modules_meta = []
+    namespaces = {}
+    qudt_units = {}
+    qudt_qks = {}
+    classes = []
+    relations = []
+    seed_entities = []
+    seed_edges = []
+    for mf in mod_files:
+        m = load_json(mf)
+        modules_meta.append({
+            "module_id": m["module_id"],
+            "reuse_level": m["reuse_level"],
+            "version": m["version"],
+            "title": m["title"],
+            "imports": m.get("imports", []),
+        })
+        namespaces.update(m.get("namespaces", {}))
+        qudt_units.update(m.get("qudt_units", {}))
+        qudt_qks.update(m.get("qudt_quantity_kinds", {}))
+        classes.extend(m.get("classes", []))
+        relations.extend(m.get("relations", []))
+        seed_entities.extend(m.get("seed_entities", []))
+        seed_edges.extend(m.get("seed_edges", []))
+    return modules_meta, namespaces, qudt_units, qudt_qks, classes, relations, seed_entities, seed_edges
+
+
+MODULES_META, NAMESPACES, QUDT_UNITS, QUDT_QUANTITY_KINDS, CLASSES, RELATIONS, MODULE_SEED_ENTITIES, MODULE_SEED_EDGES = load_modular_tbox()
+
+
+def resolve_qudt_unit(raw_unit: str | None) -> dict | None:
+    if not raw_unit:
+        return None
+    tok = str(raw_unit).strip()
+    if tok in QUDT_UNITS:
+        return QUDT_UNITS[tok]
+    for u in QUDT_UNITS.values():
+        if tok == u["symbol"] or tok in u["aliases"] or tok.lower() in [a.lower() for a in u["aliases"]]:
+            return u
+    return None
+
+
+def make_qudt_quantity(val, raw_unit: str, qk_curie: str = "quantitykind:Length") -> dict | None:
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return None
+    u = resolve_qudt_unit(raw_unit)
+    if not u:
+        return None
+    si_val = num * u["conversion_multiplier"] + u["conversion_offset"]
+    return {
+        "numericValue": num,
+        "unitCurie": u["curie"],
+        "unitUri": u["uri"],
+        "unitSymbol": u["symbol"],
+        "quantityKindCurie": qk_curie if qk_curie in QUDT_QUANTITY_KINDS else u["quantity_kind"],
+        "dimensionVector": u["dimension_vector"],
+        "siValue": round(si_val, 9),
+    }
+
+
+def ttl_id(raw_id: str) -> str:
+    safe = "".join(ch if ch.isalnum() or ch in ("_", "-") else "_" for ch in str(raw_id))
+    return f"hz:{safe}"
+
+
+def ttl_str(text: str) -> str:
+    esc = str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "")
+    return f'"{esc}"'
+
+
+def export_owl_turtle(unified_kg: dict, out_path: Path):
+    lines = []
+    for pfx, iri in unified_kg["tbox"]["namespaces"].items():
+        lines.append(f"@prefix {pfx}: <{iri}> .")
+    lines.append("")
+    lines.append("hz:IndustrialOperationalOntology a owl:Ontology ;")
+    lines.append(f'    rdfs:label {ttl_str(unified_kg["meta"]["title"])}@zh ;')
+    lines.append(f'    owl:versionInfo {ttl_str(unified_kg["meta"]["version"])} ;')
+    lines.append("    owl:imports <http://purl.obolibrary.org/obo/bfo/2020/bfo.owl> ,")
+    lines.append("                <https://spec.industrialontologies.org/ontology/core/Core/> ,")
+    lines.append("                <http://qudt.org/2.1/schema/qudt> ,")
+    lines.append("                <http://www.w3.org/ns/prov#> .")
+    lines.append("")
+    lines.append("# === TBox Classes (L1-L4 Modular + IOF Core / BFO / QUDT Alignment) ===")
+    for c in unified_kg["tbox"]["classes"]:
+        cid = ttl_id(c["id"])
+        lines.append(f"{cid} a owl:Class ;")
+        lines.append(f'    rdfs:label {ttl_str(c["label_zh"])}@zh ;')
+        if c.get("description"):
+            lines.append(f'    rdfs:comment {ttl_str(c["description"])}@zh ;')
+        lines.append(f'    hz:reuseLevel {ttl_str(c["reuse_level"])} ;')
+        for p in c.get("parent_ids", []):
+            lines.append(f"    rdfs:subClassOf {ttl_id(p)} ;")
+        align_pred = (
+            "owl:equivalentClass" if c.get("alignment_type") == "equivalentClass"
+            else ("rdfs:seeAlso" if c.get("alignment_type") == "relatedTo" else "rdfs:subClassOf")
+        )
+        if c.get("iof_uri"):
+            lines.append(f"    {align_pred} {c['iof_uri']} ;")
+        if c.get("qudt_uri"):
+            lines.append(f"    {align_pred} {c['qudt_uri']} ;")
+        if c.get("bfo_uri"):
+            lines.append(f"    rdfs:subClassOf {c['bfo_uri']} ;")
+        lines[-1] = lines[-1].rstrip(" ;") + " ."
+    lines.append("")
+    lines.append("# === TBox Object Properties ===")
+    for r in unified_kg["tbox"]["relations"]:
+        rid = ttl_id(r["id"])
+        lines.append(f"{rid} a owl:ObjectProperty ;")
+        lines.append(f'    rdfs:label {ttl_str(r["label_zh"])}@zh ;')
+        lines.append(f'    hz:reuseLevel {ttl_str(r["reuse_level"])} ;')
+        if r.get("iof_uri"):
+            lines.append(f"    rdfs:subPropertyOf {r['iof_uri']} ;")
+        if r.get("qudt_uri"):
+            lines.append(f"    rdfs:subPropertyOf {r['qudt_uri']} ;")
+        lines[-1] = lines[-1].rstrip(" ;") + " ."
+    lines.append("")
+    lines.append("# === QUDT Unit Individuals ===")
+    for curie, u in unified_kg["tbox"]["qudt_units"].items():
+        lines.append(f"{curie} a qudt:Unit, hz:Unit ;")
+        lines.append(f'    rdfs:label {ttl_str(u["label_zh"])}@zh , {ttl_str(u["label_en"])}@en ;')
+        lines.append(f'    qudt:symbol {ttl_str(u["symbol"])} ;')
+        lines.append(f'    qudt:conversionMultiplier "{u["conversion_multiplier"]}"^^xsd:double ;')
+        lines.append(f'    qudt:hasDimensionVector {ttl_str(u["dimension_vector"])} .')
+    lines.append("")
+    lines.append("# === ABox Instances & QUDT Quantities ===")
+    for e in unified_kg["entities"]:
+        eid = ttl_id(e["id"])
+        cid = ttl_id(e["class_id"])
+        lines.append(f"{eid} a owl:NamedIndividual, {cid} ;")
+        lines.append(f'    rdfs:label {ttl_str(e["label"])}@zh ;')
+        qq = e.get("qudt_quantity")
+        if qq:
+            lines.append(f'    qudt:numericValue "{qq["numericValue"]}"^^xsd:double ;')
+            lines.append(f'    qudt:unit {qq["unitCurie"]} ;')
+            lines.append(f'    qudt:hasQuantityKind {qq["quantityKindCurie"]} ;')
+        lines[-1] = lines[-1].rstrip(" ;") + " ."
+    lines.append("")
+    lines.append("# === ABox Typed Triples ===")
+    for ed in unified_kg["edges"]:
+        lines.append(f'{ttl_id(ed["subject_id"])} {ttl_id(ed["predicate_id"])} {ttl_id(ed["object_id"])} .')
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 TERM_NORMALIZATIONS = {
     "JC-FULL-TERM-EMC-3-6": {"label": "输入输出特性", "aliases": ["input & output characteristics"]},
@@ -731,13 +806,108 @@ def build():
         )
         add_edge(clause_id, "definesConcept", tid, origin="fact", evidence_refs=[t["source_record_id"]])
 
+    # --- P2. Merge Approved L1-L4 Module Seed Entities & Semantic Material Aliases ---
+    for se in MODULE_SEED_ENTITIES:
+        add_entity(
+            se["id"], se["class_id"], se["label"],
+            origin=se.get("origin", "confirmed"),
+            aliases=se.get("aliases", []),
+            attributes=se.get("attributes", {}),
+            evidence_refs=se.get("evidence_refs", []),
+        )
+        if se.get("reuse_level"):
+            entities[se["id"]]["reuse_level"] = se["reuse_level"]
+    for sed in MODULE_SEED_EDGES:
+        if sed["subject_id"] in entities and sed["object_id"] in entities:
+            add_edge(
+                sed["subject_id"], sed["predicate_id"], sed["object_id"],
+                origin=sed.get("origin", "ontology"),
+                validation_status=sed.get("validation_status", "CONFIRMED"),
+                note=sed.get("note", "审批合入本体演进边"),
+            )
+    alias_mem_path = ROOT / "memory" / "semantic_aliases.json"
+    if alias_mem_path.exists():
+        alias_mem = load_json(alias_mem_path)
+        for ma in alias_mem.get("material_aliases", []):
+            cid = ma.get("canonical_id")
+            raw_a = ma.get("raw")
+            if cid in entities and raw_a and raw_a not in entities[cid]["aliases"]:
+                entities[cid]["aliases"].append(raw_a)
+
+    # --- Q. Bind QUDT Unit Nodes & Standardized QuantityValues to Specification Entities ---
+    cls_reuse_map = {c["id"]: c["reuse_level"] for c in CLASSES}
+    qudt_unit_entity_ids = {}
+    for ent in list(entities.values()):
+        ent["reuse_level"] = cls_reuse_map.get(ent["class_id"], "L2")
+        attrs = ent.get("attributes") or {}
+        cid = ent["class_id"]
+        if cid in ("DimensionSpecification", "DimensionalTolerance", "SurfaceSpecification"):
+            raw_unit = attrs.get("unit")
+            if not raw_unit and cid == "SurfaceSpecification":
+                raw_unit = "μm"
+            val = attrs.get("nominal")
+            if val is None and cid == "DimensionalTolerance":
+                val = attrs.get("upper") or attrs.get("lower")
+            if val is None and cid == "SurfaceSpecification":
+                val = attrs.get("ra_max") or attrs.get("value") or attrs.get("min_thickness_um")
+            qk = "quantitykind:SurfaceRoughness" if cid == "SurfaceSpecification" else (
+                "quantitykind:Diameter" if attrs.get("type") == "diameter" else "quantitykind:Length"
+            )
+            u_def = resolve_qudt_unit(raw_unit)
+            if u_def:
+                uid = f"QUDT-{u_def['curie'].replace(':', '-').upper()}"
+                if uid not in qudt_unit_entity_ids:
+                    qudt_unit_entity_ids[uid] = u_def
+                    add_entity(
+                        uid, "Unit", f"QUDT 单位 {u_def['symbol']} ({u_def['curie']})",
+                        origin="confirmed",
+                        aliases=list(u_def["aliases"]),
+                        attributes={
+                            "qudt_curie": u_def["curie"],
+                            "qudt_uri": u_def["uri"],
+                            "symbol": u_def["symbol"],
+                            "dimension_vector": u_def["dimension_vector"],
+                            "conversion_multiplier": u_def["conversion_multiplier"],
+                        },
+                        evidence_refs=[],
+                    )
+                    entities[uid]["reuse_level"] = "L1"
+                add_edge(
+                    ent["id"], "hasUnit", uid,
+                    origin="ontology", validation_status="CONFIRMED",
+                    note=f"QUDT 标准量纲绑定 ({u_def['curie']}, {u_def['dimension_vector']})",
+                )
+                if val is not None:
+                    qq = make_qudt_quantity(val, raw_unit, qk)
+                    if qq:
+                        ent["qudt_quantity"] = qq
+                        attrs["qudt_unit"] = u_def["curie"]
+                        attrs["qudt_si_value"] = qq["siValue"]
+
     now = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
     unified_kg = {
+        "@context": {
+            **NAMESPACES,
+            "id": "@id",
+            "class_id": "@type",
+            "label": "rdfs:label",
+        },
         "meta": {
-            "version": "2.0.0",
-            "title": "精成电机研发设计评审知识图谱",
+            "version": "2.1.0",
+            "title": "精成电机研发设计评审知识图谱 (L1-L4 模块化 · IOF Core + QUDT v2.1)",
             "generated_at": now,
+            "standards_aligned": [
+                "ISO/IEC 21838-2 (BFO 2020)",
+                "IOF Core & IOF Maintenance (Industrial Ontologies Foundry)",
+                "QUDT v2.1 (Quantities, Units, Dimensions & Data Types)",
+                "W3C PROV-O (Provenance Ontology)",
+            ],
+            "modules": MODULES_META,
             "sources": [
+                "kg/modules/l1_industrial_core.json (IOF Core + BFO + QUDT)",
+                "kg/modules/l2_engineering_domain.json (机械/材料/质量FMEA)",
+                "kg/modules/l3_industry_motor_mold.json (电机 + 注塑模具)",
+                "kg/modules/l4_enterprise_jingcheng.json (精成企业规范)",
                 "PBC/图纸/*.pdf (3张客户实图)",
                 "PBC/01-摇窗电机失效分析经验库.xlsx",
                 "PBC/02-产品安全标准规则要求清单.xlsx",
@@ -747,6 +917,10 @@ def build():
         },
         "tbox": {
             "layers": LAYERS,
+            "reuse_levels": REUSE_LEVELS,
+            "namespaces": NAMESPACES,
+            "qudt_units": QUDT_UNITS,
+            "qudt_quantity_kinds": QUDT_QUANTITY_KINDS,
             "classes": CLASSES,
             "relations": RELATIONS,
         },
@@ -769,21 +943,28 @@ def build():
     save_json(DATA_DIR / "unified_kg_v2.json", unified_kg)
     save_json(DATA_DIR / "terms_cleaned.json", {"count": len(cleaned_terms), "terms": cleaned_terms})
     save_json(DATA_DIR / "inference_results_v2.json", {"results": inference_results})
+    export_owl_turtle(unified_kg, DATA_DIR / "industrial_ontology_v2.ttl")
 
     cls_zh = {c["id"]: c["label_zh"] for c in CLASSES}
+    cls_iof = {c["id"]: c.get("iof_uri", "") for c in CLASSES}
     rel_zh = {r["id"]: r["label_zh"] for r in RELATIONS}
     with open(DATA_DIR / "kg_nodes.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["id", "label", "class_id", "class_zh", "origin", "aliases"])
+        w.writerow(["id", "label", "class_id", "class_zh", "reuse_level", "iof_uri", "qudt_unit", "origin", "aliases"])
         for e in entities.values():
-            w.writerow([e["id"], e["label"], e["class_id"], cls_zh[e["class_id"]], e["origin"], "|".join(e["aliases"])])
+            w.writerow([
+                e["id"], e["label"], e["class_id"], cls_zh[e["class_id"]],
+                e.get("reuse_level", ""), cls_iof.get(e["class_id"], ""),
+                (e.get("qudt_quantity") or {}).get("unitCurie", ""),
+                e["origin"], "|".join(e["aliases"]),
+            ])
     with open(DATA_DIR / "kg_edges.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(["id", "subject_id", "predicate_id", "predicate_zh", "object_id", "origin", "validation_status", "rule_id", "note"])
         for ed in edges:
             w.writerow([ed["id"], ed["subject_id"], ed["predicate_id"], rel_zh[ed["predicate_id"]], ed["object_id"], ed["origin"], ed["validation_status"], ed["rule_id"] or "", ed["note"]])
 
-    print(f"BUILT KG | entities={len(entities)} | edges={len(edges)} | terms={len(cleaned_terms)} | rules={len(rules)}")
+    print(f"BUILT KG V2.1 (L1-L4 + IOF + QUDT) | classes={len(CLASSES)} | rels={len(RELATIONS)} | entities={len(entities)} | edges={len(edges)} | terms={len(cleaned_terms)} | rules={len(rules)}")
 
 
 if __name__ == "__main__":
