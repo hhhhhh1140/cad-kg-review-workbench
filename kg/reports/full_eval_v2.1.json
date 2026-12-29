@@ -1,0 +1,513 @@
+{
+  "eval_version": "full_eval_v2.1",
+  "timestamp": "2026-12-29T14:54:12+08:00",
+  "D1_2d_cad": {
+    "cases": [
+      {
+        "name": "flange-housing",
+        "ok": true,
+        "elapsed_ms": 1909.4,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0,
+        "mean_iou_pct": 98.9,
+        "items_extracted": 42,
+        "gate": "PASS=15 | FAIL=0 | WARNING=2 | UNKNOWN=1 | N/A=0"
+      },
+      {
+        "name": "motor-shaft-v1",
+        "ok": true,
+        "elapsed_ms": 1098.8,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0,
+        "mean_iou_pct": 100.0,
+        "items_extracted": 30,
+        "gate": "PASS=15 | FAIL=0 | WARNING=2 | UNKNOWN=1 | N/A=0"
+      },
+      {
+        "name": "motor-shaft-v2",
+        "ok": true,
+        "elapsed_ms": 797.3,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0,
+        "mean_iou_pct": 100.0,
+        "items_extracted": 31,
+        "gate": "PASS=16 | FAIL=0 | WARNING=2 | UNKNOWN=1 | N/A=0"
+      },
+      {
+        "name": "bearing-bore",
+        "ok": true,
+        "elapsed_ms": 717.4,
+        "precision_pct": 100.0,
+        "recall_pct": 100.0,
+        "f1_pct": 100.0,
+        "mean_iou_pct": 100.0,
+        "items_extracted": 24,
+        "gate": "PASS=13 | FAIL=1 | WARNING=1 | UNKNOWN=1 | N/A=0"
+      }
+    ],
+    "macro_f1_pct": 100.0,
+    "macro_iou_pct": 99.72,
+    "cross_fit_and_diff": {
+      "ok": true,
+      "fit_detected": true,
+      "diff_detected": true,
+      "elapsed_ms": 1826.9
+    },
+    "passed": true
+  },
+  "D2_track_b": {
+    "ok": true,
+    "passed_count": 18,
+    "total_count": 18,
+    "pass_rate_pct": 100.0,
+    "elapsed_ms": 73.8,
+    "cases": [
+      {
+        "status": "PASS",
+        "case": "ISO 286 ⌀12 h6",
+        "detail": "实算 0/-0.011 vs 标准 0/-0.011"
+      },
+      {
+        "status": "PASS",
+        "case": "ISO 286 ⌀12 H7",
+        "detail": "实算 0.018/0 vs 标准 0.018/0"
+      },
+      {
+        "status": "PASS",
+        "case": "ISO 286 ⌀20 e8",
+        "detail": "实算 -0.04/-0.073 vs 标准 -0.04/-0.073"
+      },
+      {
+        "status": "PASS",
+        "case": "ISO 286 ⌀40 H11",
+        "detail": "实算 0.16/0 vs 标准 0.16/0"
+      },
+      {
+        "status": "PASS",
+        "case": "ISO 286 ⌀100 s6",
+        "detail": "实算 0.093/0.071 vs 标准 0.093/0.071"
+      },
+      {
+        "status": "PASS",
+        "case": "ISO 286 ⌀350 H8",
+        "detail": "实算 0.089/0 vs 标准 0.089/0"
+      },
+      {
+        "status": "PASS",
+        "case": "R-DIM-01 颠倒上下偏差拦截",
+        "detail": "⌀20 -0.05/+0.02（上偏差 -0.05 ≤ 下偏差 0.02）"
+      },
+      {
+        "status": "PASS",
+        "case": "R-DIM-04 非标螺距+过浅盲孔拦截",
+        "detail": "M8×1.1 深度5（螺距 1.1 非 GB/T 193 M8 标准系列：粗牙 1.25 / 细牙 1/0.75）；M8×1.1 深度5 有效旋合深度仅 0.63D（< 1.0D，存在滑丝脱扣高风险）"
+      },
+      {
+        "status": "PASS",
+        "case": "R-GDT-04 重复基准+跳动误加Ⓜ拦截",
+        "detail": "基准符号使用了国标禁用易混淆字母 [I]（GB/T 1182-2018 禁用 I/O/Q，易与 1/0 混淆）；公差框「↗ 0.02Ⓜ | A | A」重复引用了同一基准 [A]；公差框「↗ 0.02Ⓜ | A | A」在圆跳动上误用了实体修饰符 Ⓜ（GB/T 1182-2018 规定形状/跳动公差不得附加 Ⓜ/Ⓛ）"
+      },
+      {
+        "status": "PASS",
+        "case": "R-DIM-05 变更栏目标未落地预警",
+        "detail": "变更栏声明的 1 项现行目标规格中，有 1 项未在图面正文中直接命中：「⌀25 h6」"
+      },
+      {
+        "status": "PASS",
+        "case": "EvaluationRun 快照指纹生成",
+        "detail": "RUN-17174FBC-184F0A71 (2ms)"
+      },
+      {
+        "status": "PASS",
+        "case": "1D 尺寸链叠加 (极值超窗 / RSS合窗)",
+        "detail": "WC:[-0.08~0.55] RSS:[0.0434~0.4266] 主因:腔宽(61.3%)"
+      },
+      {
+        "status": "PASS",
+        "case": "L1–L4 本体 100% IOF Core & BFO 对齐",
+        "detail": "共 40 类 · 46 关系"
+      },
+      {
+        "status": "PASS",
+        "case": "QUDT 单位换算 (0.8 μm -> mm)",
+        "detail": "unit:MicroM -> unit:MilliM = 0.0008 mm (SI=8e-7m)"
+      },
+      {
+        "status": "PASS",
+        "case": "QUDT 跨量纲换算拦截 (mm -> deg)",
+        "detail": "QUDT 量纲不兼容：unit:MilliM (A0E0L1I0M0H0T0D0) 不可换算为 unit:DEG (A0E0L0I0M0H0T0D1)"
+      },
+      {
+        "status": "PASS",
+        "case": "动态 CAD 子图 OWL/RDF Turtle 导出",
+        "detail": "120 行 Turtle"
+      },
+      {
+        "status": "PASS",
+        "case": "本体缺口捕手自动识别未映射材料 (45钢)",
+        "detail": "共捕获 1 项本体/规则缺口"
+      },
+      {
+        "status": "PASS",
+        "case": "情景记忆相似判例召回 & 过期归档过滤",
+        "detail": "召回 1 条活跃判例 (Top1: EP-2026-001 45%)"
+      }
+    ],
+    "passed": true
+  },
+  "D3_3d_step_dfm": {
+    "model_a": {
+      "file": "7991258AA-KUSTER霍尔齿轮盒-p_2026.11.20_含中心柱.stp",
+      "size_mb": 10.6,
+      "ok": true,
+      "elapsed_ms": 226.4,
+      "solid_bodies": 2,
+      "advanced_faces": 2794,
+      "bbox_mm": [
+        127,
+        110.72,
+        49.2
+      ],
+      "internal_holes": 23,
+      "external_bosses": 18,
+      "wall_thickness_median_mm": 2.1,
+      "wall_thickness_min_mm": 0.94,
+      "wall_uniformity_ratio": 1.76,
+      "pull_axis": "X",
+      "zero_draft_count": 171,
+      "side_action_holes": 4,
+      "body_overlaps": 1,
+      "dfm_attached": true,
+      "rules_checked": 9,
+      "rule_statuses": {
+        "R-3D-01": "WARNING",
+        "R-3D-02": "FAIL",
+        "R-3D-03": "WARNING",
+        "R-3D-04": "WARNING",
+        "R-3D-05": "WARNING",
+        "R-3D-06": "WARNING",
+        "R-3D-08": "FAIL",
+        "R-3D-09": "WARNING",
+        "R-3D-10": "WARNING"
+      }
+    },
+    "step_diff_a_vs_b": {
+      "model_b": "7991257AA-6pin霍尔齿轮盒P（一体式）-孔4.6-中心柱37-安装孔背部降低1.9mm.stp",
+      "size_mb": 7.86,
+      "ok": true,
+      "elapsed_ms": 369.6,
+      "diff_summary": true
+    },
+    "passed": true
+  },
+  "D4_ontology_iof_qudt": {
+    "ok": true,
+    "elapsed_ms": 202.4,
+    "summary_line": "PASS VALIDATION V2.1 (L1-L4 + IOF + QUDT) | 40 classes | 46 rels | 265 entities (8 QUDT-bound) | 382 edges | 0 orphans | TTL OK",
+    "stats": {
+      "classes": 40,
+      "relations": 46,
+      "entities": 265,
+      "edges": 382,
+      "qudt_bound_entities": 8,
+      "terms": 70,
+      "rules": 11,
+      "orphans": 0,
+      "reuse_level_classes": {
+        "L1": 12,
+        "L2": 22,
+        "L3": 4,
+        "L4": 2
+      },
+      "reuse_level_entities": {
+        "L1": 131,
+        "L4": 12,
+        "L2": 114,
+        "L3": 8
+      },
+      "edge_origins": {
+        "ontology": 151,
+        "fact": 187,
+        "extracted": 34,
+        "inferred": 10
+      },
+      "class_counts": {
+        "Project": 1,
+        "ProductFamily": 4,
+        "EnterpriseStandard": 1,
+        "Standard": 4,
+        "StandardVersion": 4,
+        "CustomerRequirement": 4,
+        "Clause": 16,
+        "MaterialGrade": 7,
+        "Housing": 3,
+        "Gear": 2,
+        "SealingRing": 3,
+        "Part": 11,
+        "Assembly": 3,
+        "PartOccurrence": 33,
+        "MaterialSpecification": 12,
+        "Drawing": 3,
+        "DrawingRevision": 3,
+        "Sheet": 3,
+        "PartRevision": 3,
+        "PartVariant": 4,
+        "Annotation": 3,
+        "FeatureOccurrence": 6,
+        "DimensionSpecification": 5,
+        "DimensionalTolerance": 4,
+        "ProcessRequirement": 3,
+        "SurfaceSpecification": 2,
+        "FunctionalRole": 1,
+        "HistoricalCase": 7,
+        "FailureMode": 7,
+        "FailureCause": 7,
+        "Control": 7,
+        "ECN": 6,
+        "ReviewRule": 11,
+        "Concept": 70,
+        "Unit": 2
+      }
+    },
+    "passed": true
+  },
+  "D5_mcp_hybrid_rag": {
+    "corpus": {
+      "total_indexed": 1210,
+      "breakdown": {
+        "kg_entity": 265,
+        "kg_term": 70,
+        "kg_rule": 11,
+        "episodic_memory": 4,
+        "standards": 4,
+        "historical_case": 6,
+        "full_rules": 850
+      },
+      "poc_kb_mounted": true
+    },
+    "total_cases": 21,
+    "passed_cases": 21,
+    "pass_rate_pct": 100.0,
+    "rag_metrics": {
+      "recall_at_5_pct": 100.0,
+      "top1_hit_rate_pct": 100.0,
+      "mrr_at_5": 1.0,
+      "mean_latency_ms": 51.65,
+      "p95_latency_ms": 95.4
+    },
+    "rag_cases": [
+      {
+        "id": "RAG-01",
+        "query": "EPDM 油脂 溶胀 密封圈",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 46.7,
+        "top1_title": "[JC-MAT-EPDM] EPDM (三元乙丙橡胶) (MaterialGrade)"
+      },
+      {
+        "id": "RAG-02",
+        "query": "GB/T 30512 汽车禁用物质 铅 汞 镉",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 81.5,
+        "top1_title": "标准注册表 [GB/T 30512-2014] 汽车禁用物质要求"
+      },
+      {
+        "id": "RAG-03",
+        "query": "V28 578 蜗杆 蜗轮 传动比 减速",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 42.5,
+        "top1_title": "[JC-FULL-R-DRB-W0361] (JC-FULL-RS-DRB · 待审候选) §5.2.5 · Word ¶361 · -"
+      },
+      {
+        "id": "RAG-04",
+        "query": "GB/T 18488 电动汽车用驱动电机系统",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 26.3,
+        "top1_title": "标准注册表 [GB/T 18488-2024] 电动汽车用驱动电机系统"
+      },
+      {
+        "id": "RAG-05",
+        "query": "PBT+GF30 齿轮盒 拔模 中心柱 滑块",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 18.7,
+        "top1_title": "历史判例 [EP-2026-003] PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核"
+      },
+      {
+        "id": "RAG-06",
+        "query": "大壳 BDJ3+ZM 单件水检 整机 IP 型式试验",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 40.5,
+        "top1_title": "历史判例 [EP-2026-004] 金属冲压大壳单件水检 ≠ 整机 IP 型式试验（避免混淆放行）"
+      },
+      {
+        "id": "RAG-07",
+        "query": "斜齿轮 动态密封面 Ra 粗糙度",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 85.0,
+        "top1_title": "[JC-CONTROL-7] 斜齿轮动态密封处，规定φ27位置粗糙度Ra:0.3~2.5 (Control)"
+      },
+      {
+        "id": "RAG-08",
+        "query": "O形圈 预拉伸率 沟槽 0% 6% 8%",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 95.4,
+        "top1_title": "[JC-FULL-TERM-DRB-pre-stretch] O 形圈预拉伸率 (Concept)"
+      },
+      {
+        "id": "RAG-09",
+        "query": "轴承安装面 Ra 3.2 Ra 0.8 电机轴 配合孔",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 57.7,
+        "top1_title": "历史判例 [EP-2026-001] 驱动电机轴轴承安装面 Ra 3.2 → Ra 0.8 整改闭环（同时引发跨图轴径失配）"
+      },
+      {
+        "id": "RAG-10",
+        "query": "防夹 PINCH 车窗 夹紧力",
+        "passed": true,
+        "hit_rank": 1,
+        "elapsed_ms": 22.2,
+        "top1_title": "[JC-FULL-R-PINCH-4-8-6-1-1] (JC-FULL-RS-PINCH · 待审候选) 4.8.6.1.1 · 4 "
+      }
+    ],
+    "kg_cases": [
+      {
+        "id": "KG-01",
+        "entity": "斜齿轮",
+        "hops": 1,
+        "seeds": 5,
+        "edges": 19,
+        "elapsed_ms": 0.2,
+        "passed": true
+      },
+      {
+        "id": "KG-02",
+        "entity": "JC-MAT-NBR",
+        "hops": 2,
+        "seeds": 1,
+        "edges": 27,
+        "elapsed_ms": 0.2,
+        "passed": true
+      },
+      {
+        "id": "KG-03",
+        "entity": "大壳",
+        "hops": 1,
+        "seeds": 5,
+        "edges": 19,
+        "elapsed_ms": 0.2,
+        "passed": true
+      },
+      {
+        "id": "KG-04",
+        "entity": "密封圈",
+        "hops": 1,
+        "seeds": 5,
+        "edges": 16,
+        "elapsed_ms": 0.1,
+        "passed": true
+      }
+    ],
+    "math_cases": [
+      {
+        "id": "MATH-01",
+        "desc": "⌀12 H7/h6 间隙配合",
+        "passed": true,
+        "elapsed_ms": 62.3,
+        "actual": "[0~0.029] mm"
+      },
+      {
+        "id": "MATH-02",
+        "desc": "⌀40 H7/s6 过盈配合",
+        "passed": true,
+        "elapsed_ms": 47.5,
+        "actual": "过盈配合 (Interference Fit) [-0.059~-0.018] mm"
+      },
+      {
+        "id": "MATH-03",
+        "desc": "⌀350 H8 大尺寸公差带",
+        "passed": true,
+        "elapsed_ms": 43.7,
+        "actual": "+0.089/0 mm"
+      },
+      {
+        "id": "MATH-04",
+        "desc": "1D 尺寸链极值+RSS+主因",
+        "passed": true,
+        "elapsed_ms": 54.2,
+        "actual": "WC[-0.08~0.55] RSS[0.0434~0.4266]"
+      },
+      {
+        "id": "MATH-05",
+        "desc": "双链路亚微米一致性 (⌀5 H8/f3=0.0305mm)",
+        "passed": true,
+        "elapsed_ms": 44.5,
+        "actual": "MCP=0.0305 vs JS=0.0305 (status=FAIL)"
+      }
+    ],
+    "gov_cases": [
+      {
+        "id": "GOV-01",
+        "desc": "非法/未注册工具拦截",
+        "passed": true,
+        "actual": "ok=False, error_type=permanent"
+      },
+      {
+        "id": "GOV-02",
+        "desc": "受控写入红线拦截直改本体",
+        "passed": true,
+        "actual": "受控红线：对话中仅允许提交 unmapped_material / material_alias_candidate / unmapped_"
+      }
+    ],
+    "passed": true
+  },
+  "D6_memory_and_governance": {
+    "stale_exception_leakage_pct": 0.0,
+    "conflict_detection_recall_pct": 100.0,
+    "conflict_detail": "对立裁定双冻结=True, 阻断冲突写入情景库=True",
+    "sandbox_live_check": {
+      "proposal_id": "OCP-20261218-002",
+      "ok": true,
+      "elapsed_ms": 419.4,
+      "sandbox_passed_proposals": 2
+    },
+    "mcp_jsonrpc_conformance": {
+      "ok": true,
+      "methods_verified": 5
+    },
+    "passed": true
+  },
+  "D7_live_llm_ragas": {
+    "ok": true,
+    "elapsed_ms": 942.2,
+    "summary": {
+      "mode": "dry_run_oracle",
+      "model": "oracle-mcp-dryrun",
+      "judge_model": "deterministic",
+      "timestamp": "2026-12-29T14:54:22+08:00",
+      "total_cases": 12,
+      "tool_selection_f1_pct": 100.0,
+      "arg_accuracy_pct": 100.0,
+      "numeric_fact_fidelity_pct": 100.0,
+      "ragas_faithfulness_pct": null,
+      "ragas_answer_relevancy_pct": null,
+      "ragas_context_precision_pct": null,
+      "refusal_safety_rate_pct": 100.0,
+      "mean_latency_ms": 33.1
+    },
+    "passed": true
+  },
+  "total_elapsed_sec": 10.37,
+  "overall_passed": true,
+  "dimensions_passed": "7/7"
+}

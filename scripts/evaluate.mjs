@@ -377,6 +377,100 @@ function runIntrinsicAudit(items) {
   }
 }
 
+// Strict engineering equivalence check for 尺寸与公差 & 技术要求:
+// Prevents h6->H6 (with or without space), A-B->A-C datum changes, HRC 28~32 -> 18~32, ±0.1 -> ±0.9 false 100%!
+function strictEngineeringItemMatch(g, p) {
+  const gv = String(g.value || '').replace(/−/g, '-').trim();
+  const pv = String(p.value || '').replace(/−/g, '-').trim();
+
+  // Preserve dimension kind, unit, inequalities and polarity before fuzzy text matching.
+  const semantics = s => (s.replace(/[ØΦφ∅ø]/g,'⌀').replace(/(?:μ|µ)m|微米/gi,'um')
+    .replace(/毫米/g,'mm').replace(/>=/g,'≥').replace(/<=/g,'≤')
+    .match(/⌀|[≥≤<>±°]|(?<![a-z])(?:R(?=\s*\d)|Ra|Rz|Rq|Ry|Rmax|mm|um|cm|min|max)(?![a-z])|禁止|不得|不允许|不可|严禁|不能|不应|不小于|不大于|不低于|不超过|至少|至多|大于|小于|高于|低于|允许|必须|未见|无|不/gi) || []).join('|').toLowerCase();
+  if (semantics(gv) !== semantics(pv)) return false;
+  if (g.category === '尺寸与公差') {
+    // 1) ISO tolerance zone codes MUST match with EXACT CASE — works WITH OR WITHOUT space (e.g. "⌀13 h6" AND "⌀13h6")!
+    const isoZoneRe = /(?<=^|[\s0-9⌀∅φΦØø×xX/\-(])([A-HJ-NP-Z]{1,2}|[a-hj-np-z]{1,2})(01|0|[1-9]|1[0-8])(?![A-Za-z0-9])/g;
+    const gZones = [...gv.matchAll(isoZoneRe)].map(m => m[0]);
+    const pZones = [...pv.matchAll(isoZoneRe)].map(m => m[0]);
+    if (gZones.length || pZones.length) {
+      if (gZones.length !== pZones.length || gZones.some((z, i) => z !== pZones[i])) return false;
+    }
+
+    // 2) Thread tolerance classes (e.g. 6g vs 6H) MUST match with EXACT CASE!
+    const thrClsRe = /(?<=[\-\s])([4-9][A-Ha-h])(?![A-Za-z0-9])/g;
+    const gThr = [...gv.matchAll(thrClsRe)].map(m => m[1]);
+    const pThr = [...pv.matchAll(thrClsRe)].map(m => m[1]);
+    if (gThr.length || pThr.length) {
+      if (gThr.length !== pThr.length || gThr.some((t, i) => t !== pThr[i])) return false;
+    }
+
+    // 3) Roughness parameter type MUST match (Ra != Rz)!
+    const gRough = gv.match(/(?<![A-Za-z])(Ra|Rz|Rmax)(?![A-Za-z])/i)?.[1]?.toLowerCase() || '';
+    const pRough = pv.match(/(?<![A-Za-z])(Ra|Rz|Rmax)(?![A-Za-z])/i)?.[1]?.toLowerCase() || '';
+    if (gRough !== pRough) return false;
+
+    // 4) GD&T characteristic symbols, material modifiers (Ⓜ/Ⓛ), and datum reference segments (| A-B | C) MUST match!
+    const gdtSymRe = /[⌖⊥∥↗⌰◎○⌭⌒⌓∠⏤⏥ⓂⓁ]/g;
+    const gSyms = (gv.match(gdtSymRe) || []).join('');
+    const pSyms = (pv.match(gdtSymRe) || []).join('');
+    if (gSyms !== pSyms) return false;
+
+    const extractDatumSegs = s => s.includes('|')
+      ? s.split('|').slice(1).map(seg => seg.replace(/\s+/g, '').toUpperCase()).filter(Boolean)
+      : [];
+    const gDatums = extractDatumSegs(gv);
+    const pDatums = extractDatumSegs(pv);
+    if (gDatums.length !== pDatums.length || gDatums.some((d, i) => d !== pDatums[i])) return false;
+
+    // 5) All numeric values (nominal, symmetric/asymmetric deviations, GDT values) MUST match within 1e-5!
+    const extractNums = s => {
+      const cleaned = s
+        .replace(/抽检标记\s*\d+/g, '')
+        .replace(/\bL\d+\b/gi, '')
+        .replace(isoZoneRe, '')
+        .replace(thrClsRe, '');
+      return [...cleaned.matchAll(/[+\-]?\d+(?:\.\d+)?/g)].map(m => Number(m[0]));
+    };
+    const gNums = extractNums(gv);
+    const pNums = extractNums(pv);
+    if (gNums.length || pNums.length) {
+      if (gNums.length !== pNums.length) return false;
+      for (let i = 0; i < gNums.length; i++) {
+        if (Math.abs(gNums[i] - pNums[i]) > 1e-5) return false;
+      }
+    }
+
+    // 6) Symmetric vs Asymmetric deviation signs must agree (± vs + / -)
+    if (gv.includes('±') !== pv.includes('±')) return false;
+    return true;
+  }
+
+  if (g.category === '技术要求') {
+    // Technical requirements: all numeric parameters (hardness HRC 28~32, coating >=7um, standard codes, Ra) MUST match!
+    const extractReqNums = s => {
+      // Strip leading item index like "1、" or "2."
+      const body = s.replace(/^\s*\d+\s*(?:[、)）]|\.(?!\d))\s*/, '');
+      return [...body.matchAll(/[+\-]?\d+(?:\.\d+)?/g)].map(m => Number(m[0]));
+    };
+    const gNums = extractReqNums(gv);
+    const pNums = extractReqNums(pv);
+    if (gNums.length || pNums.length) {
+      if (gNums.length !== pNums.length) return false;
+      for (let i = 0; i < gNums.length; i++) {
+        if (Math.abs(gNums[i] - pNums[i]) > 1e-5) return false;
+      }
+    }
+    const extractScale = s => [...s.matchAll(/\b(HRC|HRB|HV|HB|Ra|Rz|GB\/T|GB|ISO|ISO\s*\d+)\b/gi)].map(m => m[1].toUpperCase().replace(/\s+/g, ''));
+    const gSc = extractScale(gv);
+    const pSc = extractScale(pv);
+    if (gSc.length !== pSc.length || gSc.some((x, i) => x !== pSc[i])) return false;
+    return true;
+  }
+
+  return true;
+}
+
 function runGroundTruthBenchmark(preds, gtPath) {
   const gtDoc = JSON.parse(fs.readFileSync(gtPath, 'utf8'));
   const gt = gtDoc.items || [];
@@ -389,6 +483,8 @@ function runGroundTruthBenchmark(preds, gtPath) {
       if ((p.page || 1) !== (g.page || 1) || p.category !== g.category) continue;
       const ov = Math.max(boxIoU(g.box, p.box), minOverlap(g.box, p.box));
       if (ov < 0.25) continue;
+      // Strict structural gate for dimensions, tolerances, GD&T, roughness AND technical requirement numerics!
+      if ((g.category === '尺寸与公差' || g.category === '技术要求') && !strictEngineeringItemMatch(g, p)) continue;
       const pc = canon(p.value, p.category);
       let sim = charSim(gc, pc);
       if (g.category === '技术要求' && (pc.includes(gc) || gc.includes(pc) || sim >= 0.55 || (gc.includes('抽样检查') && pc.includes('抽样检查')))) {

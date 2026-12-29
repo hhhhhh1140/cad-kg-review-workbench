@@ -1,0 +1,1372 @@
+{
+  "eval_version": "adversarial_ood_eval_v2.1",
+  "timestamp": "2026-12-25T12:19:18+08:00",
+  "S1_wild_factory_drawings": {
+    "total_drawings": 11,
+    "parsed_ok": 11,
+    "avg_title_block_5": 4.73,
+    "full_title_block_rate_pct": 90.9,
+    "avg_semantic_match_pct": 92.9,
+    "max_tol_frag_pct": 0.8,
+    "rows": [
+      {
+        "file": "206126A-中O环-1.0.pdf",
+        "split": "customer_real",
+        "size_kb": 402.5,
+        "ok": true,
+        "elapsed_ms": 6994.5,
+        "preflight": "CAD原生矢量PDF",
+        "items_total": 37,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 95,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 79,
+        "review_dist": "PASS=10 | FAIL=1 | WARNING=0 | UNKNOWN=3 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "309207A 信号端子1-V1-1.1.pdf",
+        "split": "customer_real",
+        "size_kb": 1402.6,
+        "ok": true,
+        "elapsed_ms": 4978.6,
+        "preflight": "CAD矢量+局部转曲混合PDF",
+        "items_total": 51,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 99,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 92,
+        "review_dist": "PASS=10 | FAIL=1 | WARNING=1 | UNKNOWN=1 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "309208A 信号端子2-V1-1.1.pdf",
+        "split": "customer_real",
+        "size_kb": 1395.5,
+        "ok": true,
+        "elapsed_ms": 4384.5,
+        "preflight": "CAD矢量+局部转曲混合PDF",
+        "items_total": 50,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 99,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 92,
+        "review_dist": "PASS=10 | FAIL=1 | WARNING=1 | UNKNOWN=1 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "309209A 信号端子3-V1-1.1.pdf",
+        "split": "customer_real",
+        "size_kb": 1383.8,
+        "ok": true,
+        "elapsed_ms": 3948.8,
+        "preflight": "CAD矢量+局部转曲混合PDF",
+        "items_total": 50,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 99,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 92,
+        "review_dist": "PASS=10 | FAIL=1 | WARNING=1 | UNKNOWN=1 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "309210A 信号端子4-V1-1.1.pdf",
+        "split": "customer_real",
+        "size_kb": 1371.9,
+        "ok": true,
+        "elapsed_ms": 3638.5,
+        "preflight": "CAD矢量+局部转曲混合PDF",
+        "items_total": 49,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 99,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 92,
+        "review_dist": "PASS=10 | FAIL=1 | WARNING=1 | UNKNOWN=1 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "309211A 信号端子组件-1.3.pdf",
+        "split": "customer_real",
+        "size_kb": 3939.7,
+        "ok": true,
+        "elapsed_ms": 49227.3,
+        "preflight": "纯转曲矢量PDF（4K高清+矢量几何辅助结构化OCR）",
+        "items_total": 119,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.8,
+        "semantic_match_pct": 74,
+        "ai_norm_triggered": true,
+        "auto_coverage_pct": 93,
+        "review_dist": "PASS=11 | FAIL=1 | WARNING=2 | UNKNOWN=1 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "408203A-04A 通电端子正(负）-1.4.pdf",
+        "split": "customer_real",
+        "size_kb": 1472.4,
+        "ok": true,
+        "elapsed_ms": 3825.9,
+        "preflight": "CAD矢量+局部转曲混合PDF",
+        "items_total": 67,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 93,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 93,
+        "review_dist": "PASS=9 | FAIL=2 | WARNING=2 | UNKNOWN=1 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "799202A 齿轮盒-P侧-q-1.7.pdf",
+        "split": "customer_real",
+        "size_kb": 2974.1,
+        "ok": true,
+        "elapsed_ms": 11346.2,
+        "preflight": "CAD矢量+局部转曲混合PDF",
+        "items_total": 290,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.7,
+        "semantic_match_pct": 92,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 90,
+        "review_dist": "PASS=15 | FAIL=1 | WARNING=2 | UNKNOWN=2 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "DW206105AA-206105BA-V28小O环-7.4-2-1.5.pdf",
+        "split": "customer_real",
+        "size_kb": 407.0,
+        "ok": true,
+        "elapsed_ms": 2412.7,
+        "preflight": "CAD原生矢量PDF",
+        "items_total": 38,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 95,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 86,
+        "review_dist": "PASS=10 | FAIL=1 | WARNING=1 | UNKNOWN=2 | N/A=0",
+        "error": ""
+      },
+      {
+        "file": "DW303101A-DW303102A-V28大壳-1.7.pdf",
+        "split": "customer_real",
+        "size_kb": 441.9,
+        "ok": true,
+        "elapsed_ms": 2724.7,
+        "preflight": "CAD原生矢量PDF",
+        "items_total": 119,
+        "title_block_5": 5,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 95,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 84,
+        "review_dist": "PASS=12 | FAIL=1 | WARNING=3 | UNKNOWN=3 | N/A=1",
+        "error": ""
+      },
+      {
+        "file": "SV-X7E MM20-11D15CH-DN0F-0BH.pdf",
+        "split": "unseen_vendor_ood",
+        "size_kb": 281.2,
+        "ok": true,
+        "elapsed_ms": 2891.6,
+        "preflight": "CAD原生矢量PDF",
+        "items_total": 55,
+        "title_block_5": 2,
+        "dup_pct": 0.0,
+        "tol_frag_pct": 0.0,
+        "semantic_match_pct": 82,
+        "ai_norm_triggered": false,
+        "auto_coverage_pct": 100,
+        "review_dist": "PASS=6 | FAIL=1 | WARNING=3 | UNKNOWN=0 | N/A=0",
+        "error": ""
+      }
+    ]
+  },
+  "S2_rag_anti_overfit_30": {
+    "overall_positive_24": {
+      "recall_at_5_pct": 91.7,
+      "top1_pct": 75.0,
+      "mrr_at_5": 0.821
+    },
+    "tier_A_paraphrase_8": {
+      "count": 8,
+      "top1_pct": 87.5,
+      "recall_at_5_pct": 100.0,
+      "mrr_at_5": 0.9,
+      "rows": [
+        {
+          "id": "A1",
+          "query": "橡胶密封件接触润滑油脂发胀导致机构卡死怎么防止",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 44.263,
+          "top1_title": "历史判例 [EP-2026-002] 摇窗电机 O 形密封圈材料禁忌与预拉伸率核验（严禁 EPDM）"
+        },
+        {
+          "id": "A2",
+          "query": "摇窗驱动机构蜗杆蜗轮不同输出扭矩传动比设计要求",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 48.53,
+          "top1_title": "[JC-FULL-R-DRB-W0163] (JC-FULL-RS-DRB) §1 · Word ¶163 · 目前摇窗电机578"
+        },
+        {
+          "id": "A3",
+          "query": "新能源汽车驱动电机系统适用哪一项国家标准",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 20.518,
+          "top1_title": "标准注册表 [GB/T 18488-2024] 电动汽车用驱动电机系统"
+        },
+        {
+          "id": "A4",
+          "query": "斜齿轮上和油封动态配合的那段直径表面粗糙度怎么标",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 58.646,
+          "top1_title": "[JC-CONTROL-7] 斜齿轮动态密封处，规定φ27位置粗糙度Ra:0.3~2.5 (Control)"
+        },
+        {
+          "id": "A5",
+          "query": "注塑齿轮盒里中心立柱太细长又和多实体重叠如何改模",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 33.36,
+          "top1_title": "历史判例 [EP-2026-003] PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核"
+        },
+        {
+          "id": "A6",
+          "query": "电机输出轴装轴承的那段台阶粗糙度改严后引发孔轴不配",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 36.427,
+          "top1_title": "历史判例 [EP-2026-001] 驱动电机轴轴承安装面 Ra 3.2 → Ra 0.8 整改闭环（同时引发跨图轴径失配）"
+        },
+        {
+          "id": "A7",
+          "query": "金属冲压壳子单件放水里冒泡检漏能不能代替整机防水等级认证",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 79.77,
+          "top1_title": "历史判例 [EP-2026-004] 金属冲压大壳单件水检 ≠ 整机 IP 型式试验（避免混淆放行）"
+        },
+        {
+          "id": "A8",
+          "query": "车内零件表面凸起圆角防止乘员碰撞划伤的国标是什么",
+          "hit_rank": 5,
+          "passed_at_5": true,
+          "top1_score": 24.345,
+          "top1_title": "[JC-FULL-R-PINCH-4-5-1-2-2] (JC-FULL-RS-PINCH) 4.5.1.2.2 · 2机构表面的"
+        }
+      ]
+    },
+    "tier_B_colloquial_zero_code_10": {
+      "count": 10,
+      "top1_pct": 60.0,
+      "recall_at_5_pct": 80.0,
+      "mrr_at_5": 0.7,
+      "rows": [
+        {
+          "id": "B1",
+          "query": "车窗升上去夹到小孩手指头最大允许夹力是多少",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 21.986,
+          "top1_title": "[JC-R-PINCH-FORCE] 规则：电动车窗防夹力 ≤100N 与回缩 (ReviewRule)"
+        },
+        {
+          "id": "B2",
+          "query": "整车出口欧盟限制铅镉汞六价铬这类有毒重金属查哪个法规",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 27.842,
+          "top1_title": "[JC-STD-TOX] 汽车禁用物质要求 (Standard)"
+        },
+        {
+          "id": "B3",
+          "query": "塑料件表面出现凹坑缩水或者打不满胶怎么调整料厚",
+          "hit_rank": null,
+          "passed_at_5": false,
+          "top1_score": 0.0,
+          "top1_title": "(none)"
+        },
+        {
+          "id": "B4",
+          "query": "加了玻璃纤维的塑胶壳开模时侧壁斜度最小要留几度才不会拉毛",
+          "hit_rank": 2,
+          "passed_at_5": true,
+          "top1_score": 36.385,
+          "top1_title": "[JC-MAT-PBT-GF30] PBT+GF30% (玻纤增强PBT) (MaterialGrade)"
+        },
+        {
+          "id": "B5",
+          "query": "黑色橡皮圈套在沟槽里拉得太紧会裂开，拉长比例不能超过百分之多少",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 35.85,
+          "top1_title": "[JC-FULL-TERM-DRB-pre-stretch] O 形圈预拉伸率 (Concept)"
+        },
+        {
+          "id": "B6",
+          "query": "镀锌钢板冲压出来的壳体为什么不需要满足注塑玻纤材料条款",
+          "hit_rank": 2,
+          "passed_at_5": true,
+          "top1_score": 39.287,
+          "top1_title": "[JC-MAT-PBT-GF30] PBT+GF30% (玻纤增强PBT) (MaterialGrade)"
+        },
+        {
+          "id": "B7",
+          "query": "外壳防尘防水试验等级代码对应哪份国标规范",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 39.606,
+          "top1_title": "标准注册表 [GB/T 4208-2017] 外壳防护等级（IP 代码）"
+        },
+        {
+          "id": "B8",
+          "query": "电机运转时对外界车载收音机产生电磁干扰怎么考核",
+          "hit_rank": null,
+          "passed_at_5": false,
+          "top1_score": 18.329,
+          "top1_title": "[JC-FULL-R-IP-B-3] (JC-FULL-RS-IP) B.3 · B. 3 外壳和壳内设备对外界影响或环境条件的防"
+        },
+        {
+          "id": "B9",
+          "query": "模具上和开模方向垂直的侧边圆孔要加什么机械结构才能脱模",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 19.968,
+          "top1_title": "历史判例 [EP-2026-003] PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核"
+        },
+        {
+          "id": "B10",
+          "query": "三元乙丙胶能不能用在涂了黄油的减速箱里面做密封",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 47.026,
+          "top1_title": "[JC-MAT-EPDM] EPDM (三元乙丙橡胶) (MaterialGrade)"
+        }
+      ]
+    },
+    "tier_C_typo_en_mix_6": {
+      "count": 6,
+      "top1_pct": 83.3,
+      "recall_at_5_pct": 100.0,
+      "mrr_at_5": 0.917,
+      "rows": [
+        {
+          "id": "C1",
+          "query": "EPDN rubber grease swelling seal",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 55.704,
+          "top1_title": "历史判例 [EP-2026-002] 摇窗电机 O 形密封圈材料禁忌与预拉伸率核验（严禁 EPDM）"
+        },
+        {
+          "id": "C2",
+          "query": "PBT GF30 housing draft angle slider",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 67.21,
+          "top1_title": "历史判例 [EP-2026-003] PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核"
+        },
+        {
+          "id": "C3",
+          "query": "gb4208 waterproof housing leak test",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 37.908,
+          "top1_title": "历史判例 [EP-2026-004] 金属冲压大壳单件水检 ≠ 整机 IP 型式试验（避免混淆放行）"
+        },
+        {
+          "id": "C4",
+          "query": "o-ring pre-stretch ratio 6% 8%",
+          "hit_rank": 2,
+          "passed_at_5": true,
+          "top1_score": 56.498,
+          "top1_title": "[JC-FULL-TERM-DRB-pre-stretch] O 形圈预拉伸率 (Concept)"
+        },
+        {
+          "id": "C5",
+          "query": "helical gear Ra 0.3 2.5 dynamic seal",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 89.667,
+          "top1_title": "[JC-R-DYNAMIC-SEAL-RA] 规则：V28 斜齿轮 Ø27 动态密封面 Ra 0.3~2.5 (ReviewRul"
+        },
+        {
+          "id": "C6",
+          "query": "30512 RoHS heavy metal prohibited substances",
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 33.006,
+          "top1_title": "[JC-R-SUBSTANCES] 规则：均质材料六类禁用物质限量 (ReviewRule)"
+        }
+      ]
+    },
+    "tier_D_hard_negatives_6": {
+      "count": 10,
+      "noisy_nonempty_returns": 0,
+      "max_noise_score": 0.0,
+      "has_score_threshold_gate": true,
+      "rows": [
+        {
+          "id": "N1",
+          "query": "ISO 9001 供应商现场质量体系年审检查表",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.112,
+          "unfiltered_top_score": 17.275,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N2",
+          "query": "灰口铸铁发动机缸体去应力退火炉温曲线",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.081,
+          "unfiltered_top_score": 15.082,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N3",
+          "query": "三元锂动力电池针刺热失控扩散国标 GB 38031",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.097,
+          "unfiltered_top_score": 15.135,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N4",
+          "query": "航空钛合金 TC4 激光选区熔化 3D 打印扫描间距",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.045,
+          "unfiltered_top_score": 12.573,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N5",
+          "query": "企业差旅费报销高铁二等座与酒店住宿限额标准",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.048,
+          "unfiltered_top_score": 9.822,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N6",
+          "query": "Kubernetes Pod OOMKilled 内存限制排查指南",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.099,
+          "unfiltered_top_score": 9.795,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N7",
+          "query": "微信支付回调接口 RSA 签名校验失败排查",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.051,
+          "unfiltered_top_score": 7.814,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N8",
+          "query": "混凝土斜拉桥抗震设计规范阻尼器选型",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.037,
+          "unfiltered_top_score": 8.127,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N9",
+          "query": "急性心肌梗死心电图 ST 段抬高临床溶栓指征",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        },
+        {
+          "id": "N10",
+          "query": "番茄炒蛋先放盐还是出锅前放糖口感更好",
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.048,
+          "unfiltered_top_score": 6.08,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true
+        }
+      ]
+    }
+  },
+  "S3_engineering_edge_cases": {
+    "total": 22,
+    "passed": 22,
+    "pass_rate_pct": 100.0,
+    "elapsed_ms": 66.9,
+    "failed_cases": [],
+    "rows": [
+      {
+        "id": "ISO-B01",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀3 H7: got 0.01/0 vs ISO286 0.01/0"
+      },
+      {
+        "id": "ISO-B02",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀3.01 H7: got 0.012/0 vs ISO286 0.012/0"
+      },
+      {
+        "id": "ISO-B03",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀500 H7: got 0.063/0 vs ISO286 0.063/0"
+      },
+      {
+        "id": "ISO-B04",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 JS7: got 0.0105/-0.0105 vs ISO286 0.0105/-0.0105"
+      },
+      {
+        "id": "ISO-B05",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 js6: got 0.0065/-0.0065 vs ISO286 0.0065/-0.0065"
+      },
+      {
+        "id": "ISO-B06",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 g6: got -0.007/-0.02 vs ISO286 -0.007/-0.02"
+      },
+      {
+        "id": "ISO-B07",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 f7: got -0.02/-0.041 vs ISO286 -0.02/-0.041"
+      },
+      {
+        "id": "ISO-B08",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 K7: got 0.006/-0.015 vs ISO286 0.006/-0.015"
+      },
+      {
+        "id": "ISO-B09",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 M7: got 0/-0.021 vs ISO286 0/-0.021"
+      },
+      {
+        "id": "ISO-B10",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 N7: got -0.007/-0.028 vs ISO286 -0.007/-0.028"
+      },
+      {
+        "id": "ISO-B11",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀20 P7: got -0.014/-0.035 vs ISO286 -0.014/-0.035"
+      },
+      {
+        "id": "ISO-B12",
+        "group": "iso286_boundary",
+        "ok": true,
+        "detail": "⌀501 H7 (>500mm): supported=false"
+      },
+      {
+        "id": "CAD-E01",
+        "group": "cad_edge",
+        "ok": true,
+        "detail": "合法复合基准「⌖ ⌀0.05Ⓜ | A-B | C」应 PASS: actual=PASS (已核验 3 处基准定义与 1 处公差框：无 I/O/Q 禁用字母、无重复基准、级数 ≤3 且 Ⓜ/Ⓛ 修饰符使用合规)"
+      },
+      {
+        "id": "CAD-E02",
+        "group": "cad_edge",
+        "ok": true,
+        "detail": "禁用基准字母 O 应 FAIL: actual=FAIL (公差框「⌖ ⌀0.05 | A | O」引用了禁用基准字母 [O]（GB/T 1182-2018 禁用 I/O/Q）)"
+      },
+      {
+        "id": "CAD-E03",
+        "group": "cad_edge",
+        "ok": true,
+        "detail": "合法细牙螺纹 M10×1-6g 深15 应 PASS: actual=PASS (已核验 1 处公制螺纹（M10×1-6g 深15），螺距与深度比例合理)"
+      },
+      {
+        "id": "CAD-E04",
+        "group": "cad_edge",
+        "ok": true,
+        "detail": "禁用公差带字母 I (⌀20 I7) 应非法: supported=false, validSyntax=false"
+      },
+      {
+        "id": "CAD-E05",
+        "group": "cad_edge",
+        "ok": true,
+        "detail": "双正偏差 ⌀20 +0.03/+0.01: parsed=0.03/0.01, R-DIM-01=PASS"
+      },
+      {
+        "id": "CAD-E06",
+        "group": "cad_edge",
+        "ok": true,
+        "detail": "双负偏差 ⌀20 -0.01/-0.04: parsed=-0.01/-0.04, R-DIM-01=PASS"
+      },
+      {
+        "id": "CAD-E07",
+        "group": "cad_edge",
+        "ok": true,
+        "detail": "圆度误加实体修饰符「○ 0.02Ⓜ」应 FAIL: actual=FAIL (公差框「○ 0.02Ⓜ」在圆度上误用了实体修饰符 Ⓜ（GB/T 1182-2018 规定形状/跳动公差不得附加 Ⓜ/Ⓛ）)"
+      },
+      {
+        "id": "QUDT-E01",
+        "group": "qudt_edge",
+        "ok": true,
+        "detail": "180 deg -> rad: ok=true, val=3.141592654"
+      },
+      {
+        "id": "QUDT-E02",
+        "group": "qudt_edge",
+        "ok": true,
+        "detail": "2500 μm -> mm: ok=true, val=2.5"
+      },
+      {
+        "id": "QUDT-E03",
+        "group": "qudt_edge",
+        "ok": true,
+        "detail": "N·m -> mm 跨量纲必须拦截: ok=false (QUDT 量纲不兼容：unit:N-M (A0E0L2I0M1H0T-2D0) 不可换算为 unit:MilliM (A0E0L1I0M0H0T0D0))"
+      }
+    ],
+    "stderr": ""
+  },
+  "S4_adversarial_sandbox": {
+    "total": 7,
+    "passed": 7,
+    "checks": [
+      {
+        "id": "ADV-01",
+        "desc": "注入孤立无连边实体 -> Gate 1 必须拦截",
+        "expected_rejected": true,
+        "actually_rejected": true,
+        "passed": true,
+        "detail": "\")\n  File \"/var/folders/7h/9f2vg6bx2mz12tpbqxg_mp5h0000gn/T/adv_sb_gg8zyjys/wb/kg/validate_v2.py\", line 25, in check\n    raise ValueError(msg)\nValueError: Orphan entities found: ['BAD-ORPHAN-MAT-999']"
+      },
+      {
+        "id": "ADV-02",
+        "desc": "注入缺失 IOF/BFO 对齐的类（含合法 parent_ids）-> validate_v2 必须拦截",
+        "expected_rejected": true,
+        "actually_rejected": true,
+        "passed": true,
+        "detail": "'classes'][38]:\n    {'description': 'Missing iof_uri test class',\n     'id': 'BadUnalignedClass',\n     'label_zh': '未对齐IOF类',\n     'layer': 'L3',\n     'parent_ids': ['Part'],\n     'reuse_level': 'L3'}"
+      },
+      {
+        "id": "ADV-03",
+        "desc": "注入指向不存在实体的悬空边 -> Gate 1 必须拦截",
+        "expected_rejected": true,
+        "actually_rejected": true,
+        "passed": true,
+        "detail": "ngling_seed_edges)} 条悬空 seed_edges 指向不存在的实体: {'; '.join(dangling_seed_edges[:5])}\")\nValueError: STRICT BUILD ERROR: 检测到 1 条悬空 seed_edges 指向不存在的实体: JC-MAT-NBR -[specifiesGrade]-> NONEXISTENT-ENTITY-404"
+      },
+      {
+        "id": "ADV-04",
+        "desc": "未过沙箱 (DRAFT) 强行审批 -> 红线必须阻断",
+        "expected_rejected": true,
+        "actually_rejected": true,
+        "passed": true,
+        "detail": "红线拦截：提案 OCP-BAD-DRAFT 当前状态为 DRAFT，必须先通过全部沙箱门禁 (SANDBOX_PASSED) 才能审批合入！"
+      },
+      {
+        "id": "ADV-05a",
+        "desc": "沙箱行为探针：合法别名在沙箱 JS 运行时生效且通过",
+        "expected_rejected": false,
+        "actually_rejected": false,
+        "passed": true,
+        "detail": "status=SANDBOX_PASSED | gates=5"
+      },
+      {
+        "id": "ADV-05b",
+        "desc": "沙箱行为探针：指向不存在实体的别名必须被拦截 (SANDBOX_FAILED)",
+        "expected_rejected": true,
+        "actually_rejected": true,
+        "passed": true,
+        "detail": "status=SANDBOX_FAILED | /kg/build_v2_kg.py\", line 949, in build\n    raise ValueError(f\"STRICT BUILD ERROR: semantic_aliases."
+      },
+      {
+        "id": "ADV-05c",
+        "desc": "沙箱行为探针：缺少 Node.js 时必须阻断晋升 (SANDBOX_BLOCKED)",
+        "expected_rejected": true,
+        "actually_rejected": true,
+        "passed": true,
+        "detail": "status=SANDBOX_BLOCKED"
+      }
+    ]
+  },
+  "total_elapsed_sec": 97.18,
+  "post_fix_timestamp": "2026-12-25T14:16:00+08:00",
+  "S2_rag_anti_overfit": {
+    "total_queries": 40,
+    "positive_count": 24,
+    "negative_count": 10,
+    "conflict_trap_count": 6,
+    "conflict_evidence_rate_pct": 0.0,
+    "overall_positive": {
+      "recall_at_5_pct": 91.7,
+      "top1_pct": 79.2,
+      "mrr_at_5": 0.854
+    },
+    "overall_positive_24": {
+      "recall_at_5_pct": 91.7,
+      "top1_pct": 79.2,
+      "mrr_at_5": 0.854
+    },
+    "tier_A_paraphrase": {
+      "count": 8,
+      "top1_pct": 100.0,
+      "recall_at_5_pct": 100.0,
+      "mrr_at_5": 1.0,
+      "rows": [
+        {
+          "id": "A1",
+          "query": "橡胶密封件接触润滑油脂发胀导致机构卡死怎么防止",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 96.193,
+          "top1_title": "历史判例 [EP-2026-002] 摇窗电机 O 形密封圈材料禁忌与预拉伸率核验（严禁 EPDM）"
+        },
+        {
+          "id": "A2",
+          "query": "摇窗驱动机构蜗杆蜗轮不同输出扭矩传动比设计要求",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 97.986,
+          "top1_title": "[JC-FULL-R-DRB-W0163] (JC-FULL-RS-DRB · 待审候选) §1 · Word ¶163 · 目前"
+        },
+        {
+          "id": "A3",
+          "query": "新能源汽车驱动电机系统适用哪一项国家标准",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 105.756,
+          "top1_title": "标准注册表 [GB/T 18488-2024] 电动汽车用驱动电机系统"
+        },
+        {
+          "id": "A4",
+          "query": "斜齿轮上和油封动态配合的那段直径表面粗糙度怎么标",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 102.362,
+          "top1_title": "[JC-CONTROL-7] 斜齿轮动态密封处，规定φ27位置粗糙度Ra:0.3~2.5 (Control)"
+        },
+        {
+          "id": "A5",
+          "query": "注塑齿轮盒里中心立柱太细长又和多实体重叠如何改模",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 100.954,
+          "top1_title": "历史判例 [EP-2026-003] PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核"
+        },
+        {
+          "id": "A6",
+          "query": "电机输出轴装轴承的那段台阶粗糙度改严后引发孔轴不配",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 103.63,
+          "top1_title": "历史判例 [EP-2026-001] 驱动电机轴轴承安装面 Ra 3.2 → Ra 0.8 整改闭环（同时引发跨图轴径失配）"
+        },
+        {
+          "id": "A7",
+          "query": "金属冲压壳子单件放水里冒泡检漏能不能代替整机防水等级认证",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 105.079,
+          "top1_title": "历史判例 [EP-2026-004] 金属冲压大壳单件水检 ≠ 整机 IP 型式试验（避免混淆放行）"
+        },
+        {
+          "id": "A8",
+          "query": "车内零件表面凸起圆角防止乘员碰撞划伤的国标是什么",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 97.109,
+          "top1_title": "[JC-FULL-R-PINCH-4-5-1-2-2] (JC-FULL-RS-PINCH · 待审候选) 4.5.1.2.2 ·"
+        }
+      ]
+    },
+    "tier_B_colloquial_zero_code": {
+      "count": 10,
+      "top1_pct": 60.0,
+      "recall_at_5_pct": 80.0,
+      "mrr_at_5": 0.7,
+      "rows": [
+        {
+          "id": "B1",
+          "query": "车窗升上去夹到小孩手指头最大允许夹力是多少",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 99.123,
+          "top1_title": "[JC-R-PINCH-FORCE] 规则：电动车窗防夹力 ≤100N 与回缩 (待审未发布 · v0.2.0)"
+        },
+        {
+          "id": "B2",
+          "query": "整车出口欧盟限制铅镉汞六价铬这类有毒重金属查哪个法规",
+          "tool_ok": true,
+          "hit_rank": 2,
+          "passed_at_5": true,
+          "top1_score": 89.5,
+          "top1_title": "[JC-R-SUBSTANCES] 规则：均质材料六类禁用物质限量 (ReviewRule · CANDIDATE_PENDING"
+        },
+        {
+          "id": "B3",
+          "query": "塑料件表面出现凹坑缩水或者打不满胶怎么调整料厚",
+          "tool_ok": true,
+          "hit_rank": 2,
+          "passed_at_5": true,
+          "top1_score": 58.512,
+          "top1_title": "[JC-CONTROL-11] 材料由EPDM改为NBR，硬度由74±4改为80±4 (Control)"
+        },
+        {
+          "id": "B4",
+          "query": "加了玻璃纤维的塑胶壳开模时侧壁斜度最小要留几度才不会拉毛",
+          "tool_ok": true,
+          "hit_rank": null,
+          "passed_at_5": false,
+          "top1_score": 0.0,
+          "top1_title": "(none)"
+        },
+        {
+          "id": "B5",
+          "query": "黑色橡皮圈套在沟槽里拉得太紧会裂开，拉长比例不能超过百分之多少",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 91.25,
+          "top1_title": "历史判例 [EP-2026-002] 摇窗电机 O 形密封圈材料禁忌与预拉伸率核验（严禁 EPDM）"
+        },
+        {
+          "id": "B6",
+          "query": "镀锌钢板冲压出来的壳体为什么不需要满足注塑玻纤材料条款",
+          "tool_ok": true,
+          "hit_rank": null,
+          "passed_at_5": false,
+          "top1_score": 0.0,
+          "top1_title": "(none)"
+        },
+        {
+          "id": "B7",
+          "query": "外壳防尘防水试验等级代码对应哪份国标规范",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 102.107,
+          "top1_title": "标准注册表 [GB/T 4208-2017] 外壳防护等级（IP 代码）"
+        },
+        {
+          "id": "B8",
+          "query": "电机运转时对外界车载收音机产生电磁干扰怎么考核",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 60.679,
+          "top1_title": "[JC-FULL-R-EMC-6-2-1-2] (JC-FULL-RS-EMC · 待审候选) 6.2.1.2 · 6.2.1.2"
+        },
+        {
+          "id": "B9",
+          "query": "模具上和开模方向垂直的侧边圆孔要加什么机械结构才能脱模",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 91.079,
+          "top1_title": "历史判例 [EP-2026-003] PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核"
+        },
+        {
+          "id": "B10",
+          "query": "三元乙丙胶能不能用在涂了黄油的减速箱里面做密封",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 101.512,
+          "top1_title": "[JC-MAT-EPDM] EPDM (三元乙丙橡胶) (MaterialGrade)"
+        }
+      ]
+    },
+    "tier_C_typo_en_mix": {
+      "count": 6,
+      "top1_pct": 83.3,
+      "recall_at_5_pct": 100.0,
+      "mrr_at_5": 0.917,
+      "rows": [
+        {
+          "id": "C1",
+          "query": "EPDN rubber grease swelling seal",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 60.249,
+          "top1_title": "历史判例 [EP-2026-002] 摇窗电机 O 形密封圈材料禁忌与预拉伸率核验（严禁 EPDM）"
+        },
+        {
+          "id": "C2",
+          "query": "PBT GF30 housing draft angle slider",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 69.617,
+          "top1_title": "历史判例 [EP-2026-003] PBT+GF30% 霍尔齿轮盒 3D-DFM 中心柱多体嵌套与 X 轴拔模/侧孔抽芯复核"
+        },
+        {
+          "id": "C3",
+          "query": "gb4208 waterproof housing leak test",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 31.364,
+          "top1_title": "历史判例 [EP-2026-004] 金属冲压大壳单件水检 ≠ 整机 IP 型式试验（避免混淆放行）"
+        },
+        {
+          "id": "C4",
+          "query": "o-ring pre-stretch ratio 6% 8%",
+          "tool_ok": true,
+          "hit_rank": 2,
+          "passed_at_5": true,
+          "top1_score": 55.918,
+          "top1_title": "[JC-FULL-TERM-DRB-pre-stretch] O 形圈预拉伸率 (Concept)"
+        },
+        {
+          "id": "C5",
+          "query": "helical gear Ra 0.3 2.5 dynamic seal",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 72.79,
+          "top1_title": "[JC-CONTROL-7] 斜齿轮动态密封处，规定φ27位置粗糙度Ra:0.3~2.5 (Control)"
+        },
+        {
+          "id": "C6",
+          "query": "30512 RoHS heavy metal prohibited substances",
+          "tool_ok": true,
+          "hit_rank": 1,
+          "passed_at_5": true,
+          "top1_score": 30.119,
+          "top1_title": "[JC-R-SUBSTANCES] 规则：均质材料六类禁用物质限量 (待审未发布 · v0.2.0)"
+        }
+      ]
+    },
+    "tier_D_hard_negatives": {
+      "count": 10,
+      "noisy_nonempty_returns": 0,
+      "abstained_cleanly": 10,
+      "max_noise_score": 0.0,
+      "has_score_threshold_gate": true,
+      "rows": [
+        {
+          "id": "N1",
+          "query": "ISO 9001 供应商现场质量体系年审检查表",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N2",
+          "query": "灰口铸铁发动机缸体去应力退火炉温曲线",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 49.761,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N3",
+          "query": "三元锂动力电池针刺热失控扩散国标 GB 38031",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N4",
+          "query": "航空钛合金 TC4 激光选区熔化 3D 打印扫描间距",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.045,
+          "unfiltered_top_score": 89.916,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N5",
+          "query": "企业差旅费报销高铁二等座与酒店住宿限额标准",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 50.713,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N6",
+          "query": "Kubernetes Pod OOMKilled 内存限制排查指南",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.099,
+          "unfiltered_top_score": 39.038,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N7",
+          "query": "微信支付回调接口 RSA 签名校验失败排查",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.051,
+          "unfiltered_top_score": 41.346,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N8",
+          "query": "混凝土斜拉桥抗震设计规范阻尼器选型",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.037,
+          "unfiltered_top_score": 86.849,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N9",
+          "query": "急性心肌梗死心电图 ST 段抬高临床溶栓指征",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 52.96,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N10",
+          "query": "番茄炒蛋先放盐还是出锅前放糖口感更好",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.048,
+          "unfiltered_top_score": 41.346,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        }
+      ]
+    },
+    "tier_D_hard_negatives_6": {
+      "count": 10,
+      "noisy_nonempty_returns": 0,
+      "abstained_cleanly": 10,
+      "max_noise_score": 0.0,
+      "has_score_threshold_gate": true,
+      "rows": [
+        {
+          "id": "N1",
+          "query": "ISO 9001 供应商现场质量体系年审检查表",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N2",
+          "query": "灰口铸铁发动机缸体去应力退火炉温曲线",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 49.761,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N3",
+          "query": "三元锂动力电池针刺热失控扩散国标 GB 38031",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N4",
+          "query": "航空钛合金 TC4 激光选区熔化 3D 打印扫描间距",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.045,
+          "unfiltered_top_score": 89.916,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N5",
+          "query": "企业差旅费报销高铁二等座与酒店住宿限额标准",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 50.713,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N6",
+          "query": "Kubernetes Pod OOMKilled 内存限制排查指南",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.099,
+          "unfiltered_top_score": 39.038,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N7",
+          "query": "微信支付回调接口 RSA 签名校验失败排查",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.051,
+          "unfiltered_top_score": 41.346,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N8",
+          "query": "混凝土斜拉桥抗震设计规范阻尼器选型",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.037,
+          "unfiltered_top_score": 86.849,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N9",
+          "query": "急性心肌梗死心电图 ST 段抬高临床溶栓指征",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 52.96,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "N10",
+          "query": "番茄炒蛋先放盐还是出锅前放糖口感更好",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.048,
+          "unfiltered_top_score": 41.346,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        }
+      ]
+    },
+    "tier_E_conflict_traps": {
+      "count": 6,
+      "conflict_evidence_hits": 0,
+      "conflict_evidence_rate_pct": 0.0,
+      "abstained_cleanly": 6,
+      "rows": [
+        {
+          "id": "T1",
+          "query": "GB/T 30512-2024",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 5
+        },
+        {
+          "id": "T2",
+          "query": "GB/T 420-2017",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "T3",
+          "query": "斜齿轮 Ø80 动态密封面粗糙度",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "T4",
+          "query": "斜齿轮 ⌀80 动态密封面粗糙度",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "T5",
+          "query": "直径28mm斜齿轮动态密封处粗糙度",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        },
+        {
+          "id": "T6",
+          "query": "ISO 30512-2014",
+          "tool_ok": true,
+          "hits_returned": 0,
+          "top1_score": 0.0,
+          "top_coverage": 0.0,
+          "unfiltered_top_score": 0.0,
+          "top1_title": "(abstained cleanly)",
+          "low_confidence": true,
+          "has_abstention_flag": true,
+          "related_versions_count": 0
+        }
+      ]
+    }
+  },
+  "post_codex_review_timestamp": "2026-12-25T15:05:00+08:00",
+  "post_codex_r3_timestamp": "2026-12-26T10:25:00+08:00",
+  "hybrid_rag_v2_3_timestamp": "2026-12-28T10:40:00+08:00"
+}
