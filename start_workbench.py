@@ -17,6 +17,7 @@ DEMO_CONFIG_PATH = REPO_ROOT / "kg" / "demo_config.json"
 sys.path.insert(0, str(REPO_ROOT / "kg"))
 
 import evolve_ontology as evo  # noqa: E402
+import mcp_server as mcp_srv  # noqa: E402
 
 
 def load_demo_config() -> dict:
@@ -68,6 +69,12 @@ class WorkbenchHandler(http.server.SimpleHTTPRequestHandler):
             except Exception as exc:
                 self._send_json({"ok": False, "error": str(exc)}, status=500)
             return
+        if parsed.path == "/api/mcp/tools":
+            try:
+                self._send_json({"ok": True, "mode": "mcp_server", **mcp_srv.list_tools_with_meta()})
+            except Exception as exc:
+                self._send_json({"ok": False, "error": str(exc)}, status=500)
+            return
         super().do_GET()
 
     def do_POST(self):
@@ -114,6 +121,23 @@ class WorkbenchHandler(http.server.SimpleHTTPRequestHandler):
                 saved = save_demo_config(body.get("config", body))
                 self._send_json({"ok": True, "config": saved})
                 return
+            if parsed.path == "/api/mcp/call":
+                tname = body.get("name") or body.get("tool")
+                if not tname:
+                    self._send_json({"ok": False, "error": "缺少 name 工具名"}, status=400)
+                    return
+                res = mcp_srv.invoke_tool(tname, body.get("arguments") or body.get("args") or {})
+                status = 200 if res.get("ok") else (404 if "Unknown MCP tool" in str(res.get("error", "")) else 400)
+                self._send_json(res, status=status)
+                return
+            if parsed.path == "/mcp":
+                if isinstance(body, list):
+                    responses = [r for r in (mcp_srv.handle_jsonrpc(item) for item in body) if r is not None]
+                    self._send_json(responses)
+                else:
+                    resp = mcp_srv.handle_jsonrpc(body)
+                    self._send_json(resp if resp is not None else {"jsonrpc": "2.0", "result": "ok"})
+                return
             self._send_json({"ok": False, "error": f"Unknown API endpoint: {parsed.path}"}, status=404)
         except Exception as exc:
             self._send_json({"ok": False, "error": str(exc)}, status=400)
@@ -132,7 +156,8 @@ def main() -> None:
 
     with ReusableTCPServer(("127.0.0.1", args.port), WorkbenchHandler) as httpd:
         url = f"http://127.0.0.1:{args.port}/"
-        print(f"🚀 图析工作台已启动 (含本地记忆与本体自迭代 API): {url}")
+        print(f"🚀 图析工作台已启动 (含本地记忆 / 本体自迭代 / MCP Server API): {url}")
+        print(f"🔌 MCP JSON-RPC 2.0 端点: {url}mcp | 工具清单: {url}api/mcp/tools")
         print(f"📂 静态目录: {WORKBENCH_DOCS}")
         print("💡 按 Ctrl+C 停止服务")
         if not args.no_open:

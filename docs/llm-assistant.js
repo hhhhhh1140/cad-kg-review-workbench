@@ -1,6 +1,9 @@
 // Pure-Browser API LLM Engineering Review Assistant & Multimodal VLM Fallback Parser
 // Supports OpenAI-Compatible (DeepSeek / Qwen / SiliconFlow / GLM / OpenRouter / OpenAI / Ollama), Gemini & Claude.
 import { renderPage, enhanceBlueprintCanvas, tidyText } from './recognition.js?v=20261202a';
+import { UNIFIED_KG_V2 } from './ontology-kg.js?v=20261227a';
+import { lookupISOTolerance, evaluateToleranceStackup } from './review-engine.js?v=20261227a';
+import { BUILTIN_EPISODIC_SEED } from './memory-engine.js?v=20261218a';
 
 const STORAGE_KEY = 'drawing_workbench_llm_config_v1';
 
@@ -122,12 +125,24 @@ function resolveOpenAIEndpoint(baseUrl) {
 }
 
 // Build Rich Grounded System Prompt from Active Parsed CAD Drawing + EDM + V2 Ontology + Audit Report + 3D STEP/DFM
-export function buildDrawingSystemPrompt({ data, edm, review, completeness, mateDoc, stepData, dfmData, threeSourceReport, recalledPrecedents = [] }) {
+export function buildDrawingSystemPrompt({ data, edm, review, completeness, mateDoc, stepData, dfmData, threeSourceReport, recalledPrecedents = [], mcpToolsEnabled = false, mcpToolNames = [] }) {
+  const mcpDirective = mcpToolsEnabled
+    ? [
+        '',
+        '=== 零幻觉 MCP 工具与全量知识库 RAG 调用准则 ===',
+        `当前会话已挂载 ${mcpToolNames.length || 5} 个确定性 MCP 工具（${mcpToolNames.join('、') || 'search_knowledge_base、query_kg_neighbors、lookup_iso286_tolerance、calc_tolerance_stackup、search_episodic_memory'}）：`,
+        '- 当用户询问【当前图纸以外】的零件、V28/578系列、国标（如 GB/T 30512 / GB 11552 / GB/T 4208）、DRB/EMC/IP/TOX/PINCH 条款或历史案例时，必须主动调用 `search_knowledge_base`（默认保持 `source_filter="all"` 全库检索，避免漏检已确认本体权威条款）或 `query_kg_neighbors`，切勿凭记忆臆造。',
+        '- 当涉及任何 ISO 286 公差带（如 ⌀12 H7/h6、⌀20 e8）、极限间隙/过盈或 1D 装配尺寸链计算时，必须调用 `lookup_iso286_tolerance`（计算轴孔配合时单次传入 `nominal_mm` + `hole_zone` + `shaft_zone` 或 `tolerance_zone="H7/h6"` 即可一步出结果）/ `calc_tolerance_stackup` 获取微米级精确结果，严禁心算。',
+        '- 当发现未收录材料牌号/别名/单位且用户要求记录时，可调用 `propose_ontology_gap` 写入候选池（受控治理，不直改本体）。'
+      ].join('\n')
+    : '';
+
   if (!data?.items?.length || !edm || !review) {
     return [
       '你是「图析」CAD 工程图智能审图与 V2 工程本体专家助手。',
-      '当前工作台尚未加载已解析的图纸条目，请引导用户先上传 PDF/图纸或选择示例图纸，也可直接解答机械制图 GB/T、公差配合与精成摇窗电机 DRB 规范问题。'
-    ].join('\n');
+      '当前工作台尚未加载已解析的图纸条目，请引导用户先上传 PDF/图纸或选择示例图纸，也可直接调用 MCP 工具检索全量知识库、查询 DRB/国标条款或执行 ISO 286 公差与尺寸链计算。',
+      mcpDirective
+    ].filter(Boolean).join('\n');
   }
 
   const obs = edm.L1_Observation || {};
@@ -168,10 +183,10 @@ export function buildDrawingSystemPrompt({ data, edm, review, completeness, mate
   lines.push(
     '',
     `=== 二、自动化与本体审核结论汇总（门禁：${review.overallGate}｜自动覆盖率 ${review.autoCoveragePct}%） ===`,
-    `- 统计：必改 FAIL=${c.FAIL || 0}｜风险预警 WARNING=${c.WARNING || 0}｜待确认 UNKNOWN=${c.UNKNOWN || 0}｜通过 PASS=${c.PASS || 0}｜不适用=${c.NOT_APPLICABLE || 0}${review.manualDecisionCount ? `（其中人工判定 ${review.manualDecisionCount} 项）` : ''}`
+    `- 统计：阻断=${review.blockingFailCount}｜未发布规则提示=${review.advisoryFailCount}｜风险预警 WARNING=${c.WARNING || 0}｜待确认 UNKNOWN=${c.UNKNOWN || 0}｜通过 PASS=${c.PASS || 0}｜不适用=${c.NOT_APPLICABLE || 0}${review.manualDecisionCount ? `（其中人工判定 ${review.manualDecisionCount} 项）` : ''}`
   );
   for (const r of review.results) {
-    const manualTag = r.manualDecision ? ` · 人工判定:${r.manualDecision.status}` : '';
+    const manualTag = (r.advisoryOnly ? ` · 仅供参考，未发布，不可直接判退 · ${r.ruleSourceFile} v${r.ruleSourceVersion}` : '') + (r.manualDecision ? ` · 人工判定:${r.manualDecision.status}` : '');
     lines.push(
       `- [${r.ruleId}] (${r.status}${manualTag} · ${r.dimension} · 依据:${r.standard?.code || ''}) ${r.title}：` +
       `发现="${r.actualValue}"；要求="${r.requiredValue}"` +
@@ -276,6 +291,8 @@ export function buildDrawingSystemPrompt({ data, edm, review, completeness, mate
       lines.push(`- [${p.case_id} · 匹配度${p.matchScore}% · ${p.reuse_level}] ${p.title}｜历史裁定:${p.decision}｜处置:${p.resolution}${p.ecn_ref ? ` (ECN:${p.ecn_ref})` : ''}`);
     }
   }
+
+  if (mcpDirective) lines.push(mcpDirective);
 
   return lines.filter(Boolean).join('\n');
 }
@@ -769,9 +786,15 @@ export function assessSemanticMatchHealth(items = [], edm = null) {
   const reasons = [];
   if (otherRatioPct >= 28) reasons.push(`未归类「其他标注」占比偏高 (${otherRatioPct}%，共 ${otherCount}/${total} 项)`);
   if (genericRatioPct >= 25) reasons.push(`泛化标签「图纸文字」占比 ${genericRatioPct}%`);
-  if (coreTitleHit <= coreTitleTotal - 2) reasons.push(`标题栏核心字段仅命中 ${coreTitleHit}/${coreTitleTotal} 项`);
+  if (isMotorAssy && coreTitleHit < coreTitleTotal) {
+    reasons.push(`整机外形图标题栏核心字段缺失（仅命中 ${coreTitleHit}/${coreTitleTotal} 项）`);
+  } else if (!isMotorAssy && coreTitleHit <= coreTitleTotal - 2) {
+    reasons.push(`零件图标题栏核心字段仅命中 ${coreTitleHit}/${coreTitleTotal} 项`);
+  }
 
-  const needsNormalization = reasons.length > 0 && matchScorePct < 82;
+  // Severe cross-vendor title-block gap MUST trigger AI semantic normalization
+  const severeTitleGap = coreTitleHit <= Math.max(2, coreTitleTotal - 3);
+  const needsNormalization = severeTitleGap || (reasons.length > 0 && matchScorePct <= 84);
   return {
     totalItems: total,
     otherCount,
@@ -1000,4 +1023,1014 @@ export async function runSemanticNormalizationWithLLM({ config, items, docMeta =
   }
   const res = applySemanticNormalizationPatch(items, patch, { saveAliases: true });
   return { ...res, sentCount, rawPatch: patch };
+}
+
+// ============================================================================
+// Enterprise M10-Style MCP Client + Browser Offline Fallback + Tri-Protocol Tool Calling
+// ============================================================================
+const MCP_TOOLS_CACHE_TTL_MS = 60_000;
+let _mcpDiscoveryCache = null;
+let _mcpDiscoveryTs = 0;
+
+const BROWSER_FALLBACK_TOOLS = [
+  {
+    name: 'search_knowledge_base',
+    description: '在本地 V2.1 IOF/QUDT 工程知识图谱（265 实体、70 标准术语、11 本体规则与情景判例）中检索相关条款、材料、标准与历史案例。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '检索关键词或问题' },
+        top_k: { type: 'integer', description: '返回结果数量（默认 6）' }
+      },
+      required: ['query']
+    }
+  },
+  {
+    name: 'query_kg_neighbors',
+    description: '在 V2.1 L1–L4 工程本体知识图谱中按实体 ID 或关键词执行 1~2 跳邻居遍历，返回 IOF/BFO/QUDT 属性与关系边。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        entity_or_keyword: { type: 'string', description: '实体 ID 或中文名称' },
+        hops: { type: 'integer', description: '跳数 1 或 2（默认 1）' }
+      },
+      required: ['entity_or_keyword']
+    }
+  },
+  {
+    name: 'lookup_iso286_tolerance',
+    description: '确定性 ISO 286-1 / GB/T 1800.1-1800.2 公差带查表与轴—孔配合间隙/过盈精确计算器。计算配合时单次传入 nominal_mm + hole_zone + shaft_zone（或 tolerance_zone="H7/h6"）即可一次返回完整结果。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        nominal_mm: { type: 'number', description: '基本尺寸 mm' },
+        tolerance_zone: { type: 'string', description: '单个公差带如 H7 / h6，或组合配合如 H7/h6' },
+        shaft_zone: { type: 'string', description: '轴公差带（小写）如 h6' },
+        hole_zone: { type: 'string', description: '孔公差带（大写）如 H7' }
+      },
+      required: ['nominal_mm']
+    }
+  },
+  {
+    name: 'calc_tolerance_stackup',
+    description: '确定性 1D 尺寸链叠加计算器（极值法 Worst-Case + RSS 3σ + 方差贡献占比）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        links: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              label: { type: 'string' },
+              sign: { type: 'integer', enum: [1, -1] },
+              nominalMm: { type: 'number' },
+              upperDevMm: { type: 'number' },
+              lowerDevMm: { type: 'number' }
+            },
+            required: ['label', 'sign', 'nominalMm', 'upperDevMm', 'lowerDevMm']
+          }
+        },
+        target_min_mm: { type: 'number' },
+        target_max_mm: { type: 'number' },
+        sigma: { type: 'number' }
+      },
+      required: ['links']
+    }
+  },
+  {
+    name: 'search_episodic_memory',
+    description: '检索情景记忆历史判例库中的相似工程案例与闭环处置结论。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        keyword: { type: 'string', description: '检索关键词' },
+        part_family: { type: 'string', description: '零件语义族' }
+      }
+    }
+  }
+];
+
+const _LOCAL_ZH_STOPS = new Set([
+  '什么', '怎么', '如何', '是否', '可以', '需要', '不能', '没有', '应该', '哪些',
+  '一下', '一个', '这个', '那个', '多少', '能否', '时候', '如果', '以及', '或者',
+  '进行', '处理', '使用', '通过', '属于', '里面', '上面', '下面', '之间', '产生',
+  '不会', '相关', '对应', '主要', '还是', '一般', '目前', '要求', '规定', '标准',
+  '国家', '行业', '测试', '方法', '问题', '企业', '产品', '材料', '系统', '控制', '设计', '限制'
+]);
+
+function normCompactLocal(s) {
+  return String(s || '').toLowerCase().replace(/[\s\-_()（）【】\[\]·:：,，/]+/g, '');
+}
+
+function tokenizeLocal(s, filterStops = false) {
+  const out = [];
+  const matches = String(s || '').match(/[A-Za-z0-9]+(?:[._/\-+][A-Za-z0-9]+)*|[\u4e00-\u9fff]+/g) || [];
+  for (const m of matches) {
+    if (/^[\u4e00-\u9fff]+$/.test(m)) {
+      if (m.length === 1) {
+        if (!filterStops) out.push(m);
+      } else {
+        for (let i = 0; i < m.length - 1; i++) {
+          const bg = m.slice(i, i + 2);
+          if (filterStops && _LOCAL_ZH_STOPS.has(bg)) continue;
+          out.push(bg);
+        }
+        if (m.length <= 4 && !(filterStops && _LOCAL_ZH_STOPS.has(m))) out.push(m);
+      }
+    } else {
+      const low = m.toLowerCase();
+      out.push(low);
+      for (const p of low.split(/[-_/+.]/) ) {
+        if (p && p !== low && p.length >= 2) out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+const _LOCAL_SYNONYM_RULES = [
+  [/三元乙丙|epdn|\bepdm\b/i, ['epdm', '三元乙丙']],
+  [/丁腈|丁晴|\bnbr\b/i, ['nbr', '丁腈']],
+  [/黄油|润滑脂|润滑油|grease/i, ['油脂', '润滑']],
+  [/发胀|swelling|swell|(?:油脂|橡胶|密封).*膨胀/i, ['溶胀']],
+  [/橡皮圈|胶圈|o圈|o-?ring|rubber.*seal/i, ['o形圈', '密封圈']],
+  [/拉长|pre-?stretch|stretch/i, ['预拉伸', '拉伸']],
+  [/斜度|拉毛|draft\s*angle|\bdraft\b/i, ['拔模', '脱模']],
+  [/侧边.*孔|垂直.*孔|侧向.*孔|\bslider\b|抽芯/i, ['滑块', '抽芯', '侧孔']],
+  [/缩水|凹坑|料厚|打不满/i, ['缩痕', '壁厚', '短射']],
+  [/内部凸起|乘员.*碰撞|碰撞.*划伤|凸出物/i, ['凸出物', '11552']],
+  [/夹手|夹伤|夹到|夹力|\bpinch\b/i, ['防夹', 'pinch']],
+  [/铅镉|六价铬|有毒重金属|\brohs\b|prohibited\s*substances/i, ['禁用物质', '30512', 'tox']],
+  [/防水|防尘|waterproof|冒泡|检漏|气泡/i, ['ip', '4208', '水检', '漏气']],
+  [/电磁干扰|电磁兼容|\bemc\b|收音机.*干扰/i, ['emc', '电磁']],
+  [/helical|斜齿/i, ['斜齿轮', '齿轮']],
+  [/dynamic\s*seal|油封.*动态/i, ['动态密封', '粗糙度']],
+  [/bearing\s*seat|光洁度/i, ['粗糙度', 'ra', '轴承']]
+];
+
+function expandLocalQuery(query) {
+  const prim = [...new Set(tokenizeLocal(query, true))];
+  const primary = prim.length ? prim : [...new Set(tokenizeLocal(query, false))];
+  const primSet = new Set(primary);
+  const exp = [];
+  for (const [pat, syns] of _LOCAL_SYNONYM_RULES) {
+    if (pat.test(query)) {
+      for (const s of syns) {
+        for (const t of tokenizeLocal(s, false)) {
+          if (!primSet.has(t) && !exp.includes(t)) exp.push(t);
+        }
+      }
+    }
+  }
+  return { primary, expanded: exp };
+}
+
+function runBrowserFallbackTool(name, args = {}) {
+  const t0 = performance.now();
+  const kg = UNIFIED_KG_V2 || { entities: [], edges: [], terms: [], rules: [] };
+  let data;
+
+  if (name === 'search_knowledge_base') {
+    const query = String(args.query || '').trim();
+    const topK = Math.max(1, Math.min(+(args.top_k || 6), 12));
+    const { primary: qToks, expanded: qExpToks } = expandLocalQuery(query);
+    const qLow = query.toLowerCase();
+    const qCompact = normCompactLocal(query);
+    const subject = qCompact.replace(/的?(?:材料|材质|牌号|图号|规格|尺寸|型号)[?？]?$/, '');
+    const glassFraction = query.match(/gf\s*(\d+(?:\.\d+)?)(?![\d.])/i)?.[1];
+
+    // Parse structured standard citations (system, main, part, year) & normalized mm diameters (parity with kg/mcp_server.py!)
+    const STD_RE = /(?:^|[^A-Za-z0-9])(GB\/T|GB|ISO|IEC|QC\/T|DIN)\s*([0-9]{3,6})(?:\s*[.\-]\s*([0-9]{1,2})(?![0-9]))?(?:(?:\s*[-—–‑－:：]\s*|\s+)((?:19|20)\d{2}))?(?![0-9])/gi;
+    const DIAM_RE = /(?:直径|外径|内径|孔径|轴径|[⌀∅φΦØø])\s*(?:为|是|[=：:])?\s*(\d+(?:\.\d+)?)\s*(cm|mm|μm|µm|um|厘米|毫米|微米)?/gi;
+    const normSys = s => { const u = String(s || '').toUpperCase(); return (u === 'GB' || u === 'GB/T') ? 'GB' : u; };
+    const extractStdRefsLocal = txt => {
+      const out = [];
+      for (const m of String(txt || '').matchAll(STD_RE)) {
+        out.push({ sys: normSys(m[1]), main: m[2], part: m[3] || '', year: m[4] || '' });
+      }
+      return out;
+    };
+    const extractDiamsLocal = txt => {
+      const vals = [];
+      const normalized = String(txt || '').replace(/(\d+(?:\.\d+)?)\s*(cm|mm|μm|µm|um|厘米|毫米|微米)\s*(直径|外径|内径|孔径|轴径)/gi,'$3$1$2');
+      for (const m of normalized.matchAll(DIAM_RE)) {
+        let v = +m[1];
+        if (!Number.isFinite(v)) continue;
+        const unit = (m[2] || 'mm').toLowerCase();
+        if (unit === 'cm' || unit === '厘米') v *= 10;
+        else if (unit === 'μm' || unit === 'µm' || unit === 'um' || unit === '微米') v /= 1000;
+        vals.push(Math.round(v * 10000) / 10000);
+      }
+      return vals;
+    };
+    const stdRefs = extractStdRefsLocal(query);
+    const stdYears = new Set(stdRefs.map(r => r.year).filter(Boolean));
+    const qDiams = extractDiamsLocal(query);
+    const queryCodes = new Set(qToks.filter(t => /[a-z0-9]{3,}/.test(t) && !['iso', 'gbt', 'gb/t'].includes(t) && !/^(?:19[7-9]\d|20[0-3]\d)$/.test(t) && !stdYears.has(t)));
+
+    // 1-hop KG edge summary map for graph-aware offline ranking (without mutating display content or structured guards)
+    const entLabelById = new Map((kg.entities || []).map(e => [e.id, e.label || e.id]));
+    const adjById = new Map();
+    for (const ed of (kg.edges || [])) {
+      if (ed.predicate_id === 'hasUnit' || ed.predicate_id === 'hasAnnotation' || ed.predicate_id === 'hasSheet') continue;
+      const sLbl = entLabelById.get(ed.subject_id) || ed.subject_id;
+      const oLbl = entLabelById.get(ed.object_id) || ed.object_id;
+      const note = ed.note ? ` ${ed.note.slice(0, 40)}` : '';
+      if (!adjById.has(ed.subject_id)) adjById.set(ed.subject_id, []);
+      if (!adjById.has(ed.object_id)) adjById.set(ed.object_id, []);
+      adjById.get(ed.subject_id).push(`${oLbl}${note}`);
+      adjById.get(ed.object_id).push(`${sLbl}${note}`);
+    }
+
+    const docs = [
+      ...(kg.entities || []).map(e => {
+        const isRule = e.class_id === 'ReviewRule';
+        const attrs = e.attributes || {};
+        const approval = isRule
+          ? (attrs.approval_status || 'CANDIDATE_PENDING_REVIEW')
+          : (e.origin === 'confirmed' ? 'CONFIRMED_ONTOLOGY_ENTITY' : 'EXTRACTED_ONTOLOGY_ENTITY');
+        const badge = (isRule && approval !== 'APPROVED_RELEASED_RULE') ? ` · ${approval} v${attrs.source_rule_version || '0.2.0'}` : '';
+        return {
+          id: `KG::${e.id}`,
+          source_type: 'kg_entity',
+          approval_status: approval,
+          title: `[${e.id}] ${e.label || e.id} (${e.class_id || ''}${badge})`,
+          content: `复用层=${e.reuse_level || 'L4'} | IOF=${e.iof_uri || ''} | 别名=${(e.aliases || []).join('/')} | 属性=${JSON.stringify(attrs)}`,
+          graphContext: (adjById.get(e.id) || []).slice(0, 5).join(' '),
+          compactKeys: [e.id, e.label, ...(e.aliases || [])].map(normCompactLocal).filter(k => k.length >= 2)
+        };
+      }),
+      ...(kg.terms || []).map(t => {
+        const tid = t.id || t.label;
+        const lbl = t.label || t.term_zh || tid;
+        const als = t.aliases || t.synonyms || [];
+        return {
+          id: `TERM::${tid}`,
+          source_type: 'kg_term',
+          approval_status: 'APPROVED_TERM',
+          title: `标准术语 · ${lbl}${als.length ? ` (${als.slice(0, 2).join('/')})` : ''}`,
+          content: `定义：${t.definition || ''} | 领域：${t.domain || ''} | 别名：${als.join('/')}`,
+          graphContext: '',
+          compactKeys: [tid, lbl, ...als].map(normCompactLocal).filter(k => k.length >= 2)
+        };
+      }),
+      ...(kg.rules || []).map(r => {
+        const rid = r.rule_id || r.id;
+        const lbl = r.label || r.name || rid;
+        const approval = r.approval_status || 'CANDIDATE_PENDING_REVIEW';
+        const ver = r.source_rule_version || '0.2.0';
+        const badge = approval === 'APPROVED_RELEASED_RULE' ? '' : ` (待审未发布 · v${ver})`;
+        return {
+          id: `KGRULE::${rid}`,
+          source_type: 'kg_rule',
+          approval_status: approval,
+          title: `[${rid}] ${lbl}${badge}`,
+          content: `治理状态=${approval} (release=${r.release_state || 'unreleased'}, v${ver}, 出处=${r.source_rule_file || ''}) | 依据=${r.source_node || r.standard_ref || ''} | 系列=${r.family_id || ''} | 逻辑=${r.scope_desc || r.description || ''}`,
+          graphContext: (adjById.get(rid) || []).slice(0, 5).join(' '),
+          compactKeys: [rid, lbl].map(normCompactLocal).filter(k => k.length >= 2)
+        };
+      }),
+      ...BUILTIN_EPISODIC_SEED.map(c => ({
+        id: `MEM::${c.case_id}`,
+        source_type: 'episodic_memory',
+        approval_status: 'EPISODIC_REFERENCE_ONLY',
+        title: `历史判例 [${c.case_id}] ${c.title}`,
+        content: `${c.part_family} | ${c.material} | ${(c.rule_ids || []).join(',')} | ${c.resolution} | 关键词=${(c.keywords || []).join('、')}`,
+        graphContext: (c.keywords || []).join(' '),
+        compactKeys: [c.case_id, ...(c.rule_ids || [])].map(normCompactLocal).filter(k => k.length >= 2)
+      }))
+    ];
+
+    // Build DF table over browser docs for principled OOV-penalized BM25 + coverage abstention
+    const nDocs = docs.length || 1;
+    const df = new Map();
+    const docTokenSets = docs.map(d => {
+      const toks = tokenizeLocal(`${d.title}\n${d.content}\n${d.graphContext || ''}`, false);
+      const tf = new Map();
+      for (const tok of toks) tf.set(tok, (tf.get(tok) || 0) + 1);
+      for (const tok of tf.keys()) df.set(tok, (df.get(tok) || 0) + 1);
+      return { tf, len: toks.length || 1 };
+    });
+    const avgDl = docTokenSets.reduce((a, x) => a + x.len, 0) / nDocs;
+    const idfOf = tok => Math.log(1 + (nDocs - (df.get(tok) || 0) + 0.5) / ((df.get(tok) || 0) + 0.5));
+    const totalPrimIdf = qToks.reduce((a, t) => a + idfOf(t), 0) || 1;
+
+    let scored = [];
+    const relatedVersionRefs = [];
+    let diamConflictCount = 0;
+
+    for (let i = 0; i < docs.length; i++) {
+      const d = docs[i];
+      const hay = `${d.title}\n${d.content}`;
+      const hayLow = hay.toLowerCase();
+      if (glassFraction && ![...hay.matchAll(/gf\s*(\d+(?:\.\d+)?)/gi)].some(m => m[1] === glassFraction)) continue;
+
+      if (stdRefs.length > 0) {
+        const dRefs = extractStdRefsLocal(hay);
+        let anyExact = false, anyDiffYear = false;
+        for (const qr of stdRefs) {
+          const mainRe = new RegExp(`(?<![0-9])${qr.main}(?![0-9])`);
+          if (!mainRe.test(hay)) continue;
+          const refs = dRefs.filter(r => r.main === qr.main && r.sys === qr.sys && (!qr.part || r.part === qr.part));
+          if (refs.some(r => !qr.year || r.year === qr.year)) anyExact = true;
+          else if (qr.year && refs.some(r => r.year)) anyDiffYear = true;
+        }
+        if (!anyExact) {
+          if (anyDiffYear && relatedVersionRefs.length < 5) {
+            relatedVersionRefs.push({ id: d.id, title: d.title, approval_status: d.approval_status, note: '同主号但版本不一致（仅供参考）' });
+          }
+          continue;
+        }
+      }
+
+      let docHasDiamMatch = false;
+      if (qDiams.length > 0) {
+        const dDiams = extractDiamsLocal(hay);
+        if (dDiams.length > 0) {
+          if (qDiams.some(qd => dDiams.some(dd => qd === dd))) {
+            docHasDiamMatch = true;
+          } else {
+            diamConflictCount++;
+            continue;
+          }
+        }
+      }
+
+      const { tf, len } = docTokenSets[i];
+      let primSc = 0, expSc = 0, matchedIdf = 0, matchedCnt = 0, matchedExpCnt = 0, codeHit = false;
+      for (const tok of qToks) {
+        const f = tf.get(tok) || 0;
+        if (f <= 0) continue;
+        matchedCnt++;
+        const idf = idfOf(tok);
+        matchedIdf += idf;
+        if (queryCodes.has(tok)) codeHit = true;
+        primSc += idf * (f * 2.5) / (f + 1.5 * (0.25 + 0.75 * len / avgDl));
+      }
+      for (const tok of qExpToks) {
+        const f = tf.get(tok) || 0;
+        if (f <= 0) continue;
+        matchedExpCnt++;
+        const idf = idfOf(tok);
+        expSc += 0.65 * idf * (f * 2.5) / (f + 1.5 * (0.25 + 0.75 * len / avgDl));
+      }
+
+      const exactHit = qCompact.length >= 2 && d.compactKeys.includes(qCompact);
+      const subjHit = subject !== qCompact && d.compactKeys.includes(subject);
+      let sc = primSc + expSc;
+      if (subjHit) {
+        sc += 16;
+        primSc += 16;
+        matchedIdf = Math.max(matchedIdf, totalPrimIdf * 0.5);
+        matchedCnt = Math.max(matchedCnt, 1);
+      }
+      if (exactHit) {
+        sc = Math.max(sc, 16) + 10;
+        primSc = Math.max(primSc, 16);
+        matchedCnt = Math.max(matchedCnt, 1);
+      }
+      if (sc <= 0) continue;
+      if (qLow.length >= 2 && hayLow.includes(qLow)) {
+        sc *= 1.4;
+        primSc *= 1.3;
+      }
+      const cov = exactHit ? Math.max(0.5, Math.min(1, matchedIdf / totalPrimIdf)) : Math.min(1, matchedIdf / totalPrimIdf);
+      scored.push({ d, sc, primSc, cov, matchedCnt, matchedExpCnt, codeHit, exactHit, subjHit, docHasDiamMatch });
+    }
+
+    if (qDiams.length > 0 && !stdRefs.length) {
+      scored = scored.filter(r => r.docHasDiamMatch);
+    }
+    scored.sort((a, b) => b.sc - a.sc);
+
+    const confident = scored.filter(r =>
+      r.exactHit || r.subjHit ||
+      (r.codeHit && r.primSc >= 7.5) ||
+      (r.cov >= 0.24 && r.primSc >= 9.5) ||
+      (r.matchedCnt >= 2 && r.primSc >= 14.0 && r.cov >= 0.18) ||
+      (r.matchedCnt >= 1 && r.matchedExpCnt >= 1 && r.primSc >= 4.5 && r.sc >= 16.0 && r.cov >= 0.05)
+    );
+    const lowConfidence = confident.length === 0;
+    const hits = confident.slice(0, topK).map(r => ({
+      id: r.d.id,
+      source_type: r.d.source_type,
+      approval_status: r.d.approval_status,
+      score: +r.sc.toFixed(3),
+      primary_coverage: +r.cov.toFixed(3),
+      matched_primary_tokens: r.matchedCnt,
+      exact_entity_hit: r.exactHit,
+      title: r.d.title,
+      content: r.d.content
+    }));
+    const abstentionReason = lowConfidence
+      ? (relatedVersionRefs.length && !scored.length && !diamConflictCount
+        ? '浏览器离线知识库未收录所查询的标准版次，以下 related_version_references 仅列示其他相关版本供参考。'
+        : (qDiams.length && diamConflictCount > 0
+          ? `查询指定名义直径 (${qDiams.map(x => `Ø${x}mm`).join(', ')}) 与库内受控条款直径冲突，无匹配条款，已触发防错配拒答。`
+          : '浏览器离线知识库未检索到与核心工程概念充分匹配的记录（低于置信阈值），已触发防幻觉拒答保护。'))
+      : null;
+    data = {
+      query,
+      total_indexed: docs.length,
+      mode: 'browser_local_fallback',
+      low_confidence: lowConfidence,
+      top_coverage: scored[0] ? +scored[0].cov.toFixed(3) : 0,
+      unfiltered_top_score: scored[0] ? +scored[0].sc.toFixed(3) : 0,
+      abstention_reason: abstentionReason,
+      related_version_references: lowConfidence ? relatedVersionRefs : [],
+      hits
+    };
+  } else if (name === 'query_kg_neighbors') {
+    const q = String(args.entity_or_keyword || '').trim().toLowerCase();
+    const hops = Math.max(1, Math.min(+(args.hops || 1), 2));
+    const byId = new Map((kg.entities || []).map(e => [e.id, e]));
+    const seeds = (kg.entities || [])
+      .filter(e => [e.id, e.label, ...(e.aliases || [])].join(' ').toLowerCase().includes(q))
+      .slice(0, 5)
+      .map(e => e.id);
+    const visited = new Set(seeds);
+    let frontier = new Set(seeds);
+    const edges = [];
+    const seen = new Set();
+    for (let h = 0; h < hops; h++) {
+      const next = new Set();
+      for (const ed of (kg.edges || [])) {
+        if (frontier.has(ed.subject_id) || frontier.has(ed.object_id)) {
+          const sig = `${ed.subject_id}|${ed.predicate_id}|${ed.object_id}`;
+          if (!seen.has(sig)) {
+            seen.add(sig);
+            edges.push({
+              subject: `${ed.subject_id} (${byId.get(ed.subject_id)?.label || ed.subject_id})`,
+              predicate: ed.predicate_id,
+              object: `${ed.object_id} (${byId.get(ed.object_id)?.label || ed.object_id})`,
+              note: ed.note || ''
+            });
+          }
+          if (frontier.has(ed.subject_id) && !visited.has(ed.object_id)) next.add(ed.object_id);
+          if (frontier.has(ed.object_id) && !visited.has(ed.subject_id)) next.add(ed.subject_id);
+        }
+      }
+      for (const x of next) visited.add(x);
+      frontier = next;
+    }
+    data = {
+      query: args.entity_or_keyword,
+      hops,
+      matched_seeds: seeds.map(id => byId.get(id)),
+      neighbor_edge_count: edges.length,
+      edges: edges.slice(0, 35)
+    };
+  } else if (name === 'lookup_iso286_tolerance') {
+    const nom = +(args.nominal_mm ?? args.nominal);
+    let zone = String(args.tolerance_zone || args.fit || '').trim();
+    let shaftZone = String(args.shaft_zone || '').trim();
+    let holeZone = String(args.hole_zone || '').trim();
+    if (zone.includes('/') && !(shaftZone && holeZone)) {
+      const parts = zone.split('/').map(s => s.trim()).filter(Boolean);
+      if (parts.length === 2) {
+        const [a, b] = parts;
+        if (/^[A-Z]/.test(a) && /^[a-z]/.test(b)) { holeZone = holeZone || a; shaftZone = shaftZone || b; zone = ''; }
+        else if (/^[a-z]/.test(a) && /^[A-Z]/.test(b)) { holeZone = holeZone || b; shaftZone = shaftZone || a; zone = ''; }
+      }
+    }
+    if (holeZone && shaftZone && /^[a-z]/.test(holeZone) && /^[A-Z]/.test(shaftZone)) {
+      [holeZone, shaftZone] = [shaftZone, holeZone];
+    }
+    if (!zone) {
+      if (holeZone && !shaftZone) { zone = holeZone; holeZone = ''; }
+      else if (shaftZone && !holeZone) { zone = shaftZone; shaftZone = ''; }
+    }
+    if (!zone && !(shaftZone && holeZone)) {
+      throw new Error('请至少提供 tolerance_zone（如 H7 或 H7/h6），或提供 hole_zone / shaft_zone');
+    }
+    const out = { nominal_mm: nom, standard: 'ISO 286-1 / GB/T 1800.1-1800.2' };
+    if (zone) {
+      const r = lookupISOTolerance(nom, zone);
+      if (!r?.supported) throw new Error(`无法解析公差带: ${zone}`);
+      out.single_zone = r;
+    }
+    if (shaftZone && holeZone) {
+      const s = lookupISOTolerance(nom, shaftZone);
+      const h = lookupISOTolerance(nom, holeZone);
+      if (!s?.supported || !h?.supported) throw new Error('无法解析指定轴/孔公差带');
+      const minC = +(h.lowerDevMm - s.upperDevMm).toFixed(4);
+      const maxC = +(h.upperDevMm - s.lowerDevMm).toFixed(4);
+      out.fit_analysis = {
+        fit_designation: `⌀${nom} ${holeZone}/${shaftZone}`,
+        hole: h,
+        shaft: s,
+        min_clearance_mm: minC,
+        max_clearance_mm: maxC,
+        fit_type: minC >= 0 ? '间隙配合 (Clearance Fit)' : (maxC <= 0 ? '过盈配合 (Interference Fit)' : '过渡配合 (Transition Fit)')
+      };
+    }
+    data = out;
+  } else if (name === 'calc_tolerance_stackup') {
+    data = evaluateToleranceStackup(args.links || [], {
+      minAllowedMm: args.target_min_mm ?? 0.0,
+      maxAllowedMm: args.target_max_mm ?? 0.5,
+      kSigma: args.sigma ?? 3
+    });
+  } else if (name === 'search_episodic_memory') {
+    const kw = String(args.keyword || '').toLowerCase();
+    const pf = String(args.part_family || '').toLowerCase();
+    const matched = BUILTIN_EPISODIC_SEED.filter(c => {
+      if (pf && !String(c.part_family || '').toLowerCase().includes(pf)) return false;
+      if (kw && !JSON.stringify(c).toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    data = { matched_cases: matched };
+  } else {
+    throw new Error(`本地静态离线模式暂不支持该工具 (${name})，请通过 python3 start_workbench.py 启动本地 MCP Server`);
+  }
+
+  return {
+    ok: true,
+    transport: 'browser_local',
+    trace_id: `local-${Date.now().toString(36)}`,
+    tool: name,
+    elapsed_ms: +(performance.now() - t0).toFixed(1),
+    result: data,
+    text: JSON.stringify(data)
+  };
+}
+
+export async function discoverMcpTools(force = false) {
+  const now = Date.now();
+  if (!force && _mcpDiscoveryCache && (now - _mcpDiscoveryTs) < MCP_TOOLS_CACHE_TTL_MS) {
+    return _mcpDiscoveryCache;
+  }
+  try {
+    const res = await fetch('/api/mcp/tools', { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = await res.json();
+    if (j?.ok && Array.isArray(j.tools)) {
+      _mcpDiscoveryCache = {
+        mode: 'mcp_server',
+        serverInfo: j.serverInfo || { name: 'tuxi-cad-kg-mcp', version: '2.2.0' },
+        tools: j.tools,
+        corpus: j.corpus || { total_indexed: 0, breakdown: {}, poc_kb_mounted: false }
+      };
+      _mcpDiscoveryTs = now;
+      return _mcpDiscoveryCache;
+    }
+  } catch {}
+  _mcpDiscoveryCache = {
+    mode: 'browser_local',
+    serverInfo: { name: 'tuxi-browser-local-tools', version: '2.2.0' },
+    tools: BROWSER_FALLBACK_TOOLS,
+    corpus: {
+      total_indexed: (UNIFIED_KG_V2?.entities?.length || 0) + (UNIFIED_KG_V2?.terms?.length || 0) + (UNIFIED_KG_V2?.rules?.length || 0) + BUILTIN_EPISODIC_SEED.length,
+      breakdown: { kg_entity: UNIFIED_KG_V2?.entities?.length || 0, kg_term: UNIFIED_KG_V2?.terms?.length || 0, kg_rule: UNIFIED_KG_V2?.rules?.length || 0, episodic_memory: BUILTIN_EPISODIC_SEED.length },
+      poc_kb_mounted: false
+    }
+  };
+  _mcpDiscoveryTs = now;
+  return _mcpDiscoveryCache;
+}
+
+export async function executeMcpTool(name, args = {}, signal = null) {
+  // Respect mode established during discovery (prevents doomed 404 requests on static GitHub Pages deployments!)
+  const disc = _mcpDiscoveryCache || await discoverMcpTools();
+  if (disc?.mode === 'browser_local') {
+    try {
+      return runBrowserFallbackTool(name, args);
+    } catch (fbErr) {
+      return {
+        ok: false,
+        transport: 'browser_local',
+        error_type: 'permanent',
+        tool: name,
+        error: fbErr?.message || 'Tool unavailable in static offline mode',
+        elapsed_ms: 0,
+        text: JSON.stringify({ error: fbErr?.message || 'Tool unavailable in static offline mode' })
+      };
+    }
+  }
+
+  // M10 fault classification: retry once on transient server error, degrade cleanly if local server vanished or returns static HTML 404
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const res = await fetch('/api/mcp/call', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, arguments: args }),
+        signal
+      });
+      const ctype = (res.headers?.get?.('content-type') || '').toLowerCase();
+      const j = ctype.includes('json') ? await res.json().catch(() => null) : null;
+      // Only treat structured JSON 400/403/404 from our MCP server as permanent tool errors;
+      // non-JSON 404 means static host without backend API -> fall back to browser_local!
+      if ((res.status === 400 || res.status === 403 || res.status === 404) && j && typeof j.error === 'string') {
+        return {
+          ok: false,
+          transport: 'mcp_server',
+          error_type: j.error_type || 'permanent',
+          tool: name,
+          error: j.error,
+          elapsed_ms: j.elapsed_ms || 0,
+          text: JSON.stringify({ error: j.error })
+        };
+      }
+      if (res.ok && j) {
+        return { ...j, transport: 'mcp_server' };
+      }
+      if (res.status === 404 && !j) {
+        _mcpDiscoveryCache = { ...disc, mode: 'browser_local' };
+        return runBrowserFallbackTool(name, args);
+      }
+      if (attempt === 2) throw new Error(j?.error || `HTTP ${res.status}`);
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      if (attempt === 2) {
+        try {
+          return runBrowserFallbackTool(name, args);
+        } catch (fbErr) {
+          return {
+            ok: false,
+            transport: 'browser_local',
+            error_type: 'transient',
+            tool: name,
+            error: fbErr?.message || err?.message || 'Tool execution failed',
+            elapsed_ms: 0,
+            text: JSON.stringify({ error: fbErr?.message || err?.message || 'Tool execution failed' })
+          };
+        }
+      }
+    }
+  }
+}
+
+function summarizeToolResult(name, execRes) {
+  if (!execRes?.ok) return `调用失败: ${execRes?.error || '未知错误'}`;
+  const r = execRes.result || {};
+  if (name === 'search_knowledge_base') {
+    if (r.low_confidence || !(r.hits?.length)) {
+      return `检索 ${r.total_indexed || '?'} 条知识库：低置信度拒答（未命中充分依据）`;
+    }
+    return `检索 ${r.total_indexed || '?'} 条知识库，命中 ${r.hits.length} 条记录`;
+  }
+  if (name === 'query_kg_neighbors') return `匹配 ${r.matched_seeds?.length || 0} 个本体节点，展开 ${r.neighbor_edge_count || 0} 条关系边`;
+  if (name === 'lookup_iso286_tolerance') {
+    const fmtDev = v => (Number(v) > 0 ? `+${v}` : String(v));
+    if (r.fit_analysis) return `${r.fit_analysis.fit_designation}：${r.fit_analysis.fit_type} [${r.fit_analysis.min_clearance_mm} ~ ${r.fit_analysis.max_clearance_mm} mm]`;
+    if (r.single_zone) return `⌀${r.nominal_mm} ${r.single_zone.zone || r.single_zone.zoneCode}：${fmtDev(r.single_zone.lower_dev_mm ?? r.single_zone.lowerDevMm)} ~ ${fmtDev(r.single_zone.upper_dev_mm ?? r.single_zone.upperDevMm)} mm`;
+  }
+  if (name === 'calc_tolerance_stackup') return `状态 ${r.status} | 极值 [${r.wcMinMm}~${r.wcMaxMm}] | RSS [${r.rssMinMm}~${r.rssMaxMm}] mm`;
+  if (name === 'search_episodic_memory') return `命中 ${r.matched_cases?.length || 0} 条历史判例 / ${r.matched_aliases?.length || 0} 条别名`;
+  if (name === 'get_ontology_evolution_status') return `本体 v${r.ontology_meta?.version || '2.1'} · 提案 ${r.proposals?.length || 0} 份`;
+  if (name === 'propose_ontology_gap') return `已提交至程序记忆候选池 (${r.event?.event_id || 'OK'})`;
+  return '执行成功';
+}
+
+function toOpenAITools(tools) {
+  return tools.map(t => ({
+    type: 'function',
+    function: { name: t.name, description: t.description, parameters: t.inputSchema }
+  }));
+}
+
+function toGeminiTools(tools) {
+  const cleanSchema = (s) => {
+    if (!s || typeof s !== 'object') return s;
+    const out = {};
+    for (const [k, v] of Object.entries(s)) {
+      if (k === 'default' || k === 'additionalProperties') continue;
+      if (k === 'properties' && v && typeof v === 'object') {
+        out.properties = Object.fromEntries(Object.entries(v).map(([pk, pv]) => [pk, cleanSchema(pv)]));
+      } else if (k === 'items') {
+        out.items = cleanSchema(v);
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+  return [{
+    functionDeclarations: tools.map(t => ({
+      name: t.name,
+      description: t.description,
+      parameters: cleanSchema(t.inputSchema)
+    }))
+  }];
+}
+
+function toAnthropicTools(tools) {
+  return tools.map(t => ({
+    name: t.name,
+    description: t.description,
+    input_schema: t.inputSchema
+  }));
+}
+
+// One non-streaming LLM turn supporting native Function Calling across OpenAI / Gemini / Anthropic
+async function callLLMToolStep({ cfg, systemPrompt, convMessages, images = [], tools, signal, temp }) {
+  const protocol = cfg.protocol || 'openai';
+
+  if (protocol === 'gemini') {
+    const base = String(cfg.baseUrl || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
+    const endpoint = `${base}/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(systemPrompt ? { system_instruction: { parts: [{ text: systemPrompt }] } } : {}),
+        contents: convMessages,
+        tools: toGeminiTools(tools),
+        generationConfig: { temperature: temp }
+      }),
+      signal
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      const err = new Error(`Gemini Tool API 错误 (${res.status}): ${errTxt.slice(0, 220)}`);
+      err.httpStatus = res.status;
+      throw err;
+    }
+    const j = await res.json();
+    const parts = j?.candidates?.[0]?.content?.parts || [];
+    const calls = parts.filter(p => p.functionCall).map((p, i) => ({
+      id: `gem_call_${Date.now()}_${i}`,
+      name: p.functionCall.name,
+      args: p.functionCall.args || {}
+    }));
+    const text = parts.filter(p => typeof p.text === 'string').map(p => p.text).join('');
+    return { text, toolCalls: calls, rawAssistantMsg: { role: 'model', parts } };
+  }
+
+  if (protocol === 'anthropic') {
+    const base = String(cfg.baseUrl || 'https://api.anthropic.com/v1').replace(/\/+$/, '');
+    const endpoint = /\/messages$/i.test(base) ? base : `${base}/messages`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': cfg.apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: cfg.model,
+        max_tokens: 4096,
+        temperature: temp,
+        ...(systemPrompt ? { system: systemPrompt } : {}),
+        tools: toAnthropicTools(tools),
+        messages: convMessages
+      }),
+      signal
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => '');
+      const err = new Error(`Claude Tool API 错误 (${res.status}): ${errTxt.slice(0, 220)}`);
+      err.httpStatus = res.status;
+      throw err;
+    }
+    const j = await res.json();
+    const blocks = j?.content || [];
+    const calls = blocks.filter(b => b.type === 'tool_use').map(b => ({
+      id: b.id,
+      name: b.name,
+      args: b.input || {}
+    }));
+    const text = blocks.filter(b => b.type === 'text').map(b => b.text).join('');
+    return { text, toolCalls: calls, rawAssistantMsg: { role: 'assistant', content: blocks } };
+  }
+
+  // OpenAI-Compatible (DeepSeek / Qwen / SiliconFlow / GLM / OpenAI / Ollama)
+  const url = resolveOpenAIEndpoint(cfg.baseUrl);
+  const headers = { 'Content-Type': 'application/json' };
+  if (cfg.apiKey) headers['Authorization'] = `Bearer ${cfg.apiKey}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: cfg.model,
+      messages: systemPrompt ? [{ role: 'system', content: systemPrompt }, ...convMessages] : convMessages,
+      tools: toOpenAITools(tools),
+      tool_choice: 'auto',
+      temperature: temp,
+      stream: false
+    }),
+    signal
+  });
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => '');
+    const err = new Error(`OpenAI Tool API 错误 (${res.status}): ${errTxt.slice(0, 220)}`);
+    err.httpStatus = res.status;
+    throw err;
+  }
+  const j = await res.json();
+  const msg = j?.choices?.[0]?.message || {};
+  const calls = (msg.tool_calls || []).map(tc => {
+    let parsedArgs = {};
+    try { parsedArgs = JSON.parse(tc.function?.arguments || '{}'); } catch {}
+    return { id: tc.id || `tc_${Date.now()}`, name: tc.function?.name, args: parsedArgs };
+  });
+  return {
+    text: msg.content || '',
+    toolCalls: calls,
+    rawAssistantMsg: {
+      role: 'assistant',
+      content: msg.content || null,
+      ...(msg.tool_calls?.length ? { tool_calls: msg.tool_calls } : {})
+    }
+  };
+}
+
+/**
+ * Full Enterprise Agentic Chat with MCP Tool Discovery, Multi-Round Tool Calling,
+ * Real-time Trace Callbacks, and Graceful Query-Time RAG Fallback if model lacks Function Calling.
+ */
+export async function runAgenticLLMChat({
+  config,
+  systemPrompt,
+  messages,
+  images = [],
+  enableMcp = true,
+  maxRounds = 5,
+  onToken = null,
+  onToolTrace = null,
+  signal = null
+}) {
+  const cfg = config || loadLLMConfig();
+  if (!isLLMConfigured(cfg)) {
+    throw new Error('尚未配置大模型 API Key 或模型名称，请先点击「⚙️ API 设置」完成配置。');
+  }
+  if (!enableMcp) {
+    const text = await callLLMChat({ config: cfg, systemPrompt, messages, images, onToken, signal });
+    return { text, traces: [], mode: 'direct_chat' };
+  }
+
+  const discovery = await discoverMcpTools();
+  const tools = discovery.tools || [];
+  if (!tools.length) {
+    const text = await callLLMChat({ config: cfg, systemPrompt, messages, images, onToken, signal });
+    return { text, traces: [], mode: 'direct_chat' };
+  }
+
+  const protocol = cfg.protocol || 'openai';
+  const temp = Number.isFinite(+cfg.temperature) ? +cfg.temperature : 0.2;
+  const traces = [];
+
+  // Format initial conversation per protocol
+  let convMessages;
+  if (protocol === 'gemini') {
+    convMessages = messages.map((m, idx) => {
+      const isLastUser = m.role === 'user' && idx === messages.length - 1 && images?.length > 0;
+      const parts = [{ text: m.content }];
+      if (isLastUser) {
+        for (const img of images) parts.push({ inline_data: { mime_type: img.mimeType || 'image/jpeg', data: img.base64 } });
+      }
+      return { role: m.role === 'assistant' ? 'model' : 'user', parts };
+    });
+  } else if (protocol === 'anthropic') {
+    convMessages = messages.map((m, idx) => {
+      const isLastUser = m.role === 'user' && idx === messages.length - 1 && images?.length > 0;
+      if (!isLastUser) return { role: m.role, content: m.content };
+      return {
+        role: 'user',
+        content: [
+          ...images.map(img => ({ type: 'image', source: { type: 'base64', media_type: img.mimeType || 'image/jpeg', data: img.base64 } })),
+          { type: 'text', text: m.content }
+        ]
+      };
+    });
+  } else {
+    convMessages = messages.map((m, idx) => {
+      const isLastUser = m.role === 'user' && idx === messages.length - 1 && images?.length > 0;
+      if (!isLastUser) return { role: m.role, content: m.content };
+      return {
+        role: 'user',
+        content: [{ type: 'text', text: m.content }, ...images.map(img => ({ type: 'image_url', image_url: { url: img.dataUrl } }))]
+      };
+    });
+  }
+
+  try {
+    for (let round = 1; round <= maxRounds; round++) {
+      const step = await callLLMToolStep({ cfg, systemPrompt, convMessages, images, tools, signal, temp });
+      if (!step.toolCalls?.length) {
+        const finalText = step.text || '';
+        if (onToken && finalText) onToken(finalText, finalText);
+        return { text: finalText, traces, mode: discovery.mode };
+      }
+
+      convMessages.push(step.rawAssistantMsg);
+
+      const toolResultParts = [];
+      for (const tc of step.toolCalls) {
+        const trace = {
+          id: tc.id,
+          round,
+          tool: tc.name,
+          args: tc.args,
+          status: 'running',
+          transport: discovery.mode,
+          elapsed_ms: 0,
+          summary: '正在执行 MCP 工具…',
+          resultPreview: ''
+        };
+        traces.push(trace);
+        onToolTrace?.([...traces]);
+
+        const execRes = await executeMcpTool(tc.name, tc.args, signal);
+        trace.status = execRes.ok ? 'done' : 'error';
+        trace.transport = execRes.transport || discovery.mode;
+        trace.elapsed_ms = execRes.elapsed_ms || 0;
+        trace.trace_id = execRes.trace_id || '';
+        trace.summary = summarizeToolResult(tc.name, execRes);
+        trace.resultPreview = (execRes.text || '').slice(0, 1600);
+        trace.fullResultText = (execRes.text || '').slice(0, 4500);
+        onToolTrace?.([...traces]);
+
+        const toolContent = (execRes.text || JSON.stringify({ error: execRes.error })).slice(0, 7000);
+        if (protocol === 'gemini') {
+          toolResultParts.push({
+            functionResponse: {
+              name: tc.name,
+              response: execRes.ok ? (execRes.result || { text: toolContent }) : { error: execRes.error }
+            }
+          });
+        } else if (protocol === 'anthropic') {
+          toolResultParts.push({
+            type: 'tool_result',
+            tool_use_id: tc.id,
+            content: toolContent,
+            is_error: !execRes.ok
+          });
+        } else {
+          convMessages.push({
+            role: 'tool',
+            tool_call_id: tc.id,
+            name: tc.name,
+            content: toolContent
+          });
+        }
+      }
+
+      if (protocol === 'gemini') {
+        convMessages.push({ role: 'user', parts: toolResultParts });
+      } else if (protocol === 'anthropic') {
+        convMessages.push({ role: 'user', content: toolResultParts });
+      }
+    }
+
+    // Reached maxRounds: run final combine_generate streaming call summarizing gathered tool evidence
+    const toolEvidenceNote = '\n\n=== MCP 工具调用已收集完毕，请基于以上全部工具返回数据给出严谨、带引用的最终工程回答 ===';
+    const lastUserText = messages[messages.length - 1]?.content || '';
+    const collectedSummary = traces.map(t => `[工具 ${t.tool}] (${t.summary}): ${(t.fullResultText || t.resultPreview || '').slice(0, 3500)}`).join('\n');
+    const finalText = await callLLMChat({
+      config: cfg,
+      systemPrompt: `${systemPrompt}${toolEvidenceNote}\n${collectedSummary}`,
+      messages: [...messages.slice(0, -1), { role: 'user', content: lastUserText }],
+      images,
+      onToken,
+      signal
+    });
+    return { text: finalText, traces, mode: discovery.mode };
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+    // Graceful M10 Degradation: if model rejects Function Calling (400/422), run automatic Query-time RAG and stream answer
+    if (err?.httpStatus === 400 || err?.httpStatus === 422 || /tool|function/i.test(err?.message || '')) {
+      const userQ = messages[messages.length - 1]?.content || '';
+      const ragTrace = {
+        id: `rag_fallback_${Date.now()}`,
+        round: 1,
+        tool: 'search_knowledge_base',
+        args: { query: userQ.slice(0, 80), top_k: 6 },
+        status: 'running',
+        transport: discovery.mode,
+        elapsed_ms: 0,
+        summary: '当前模型不支持原生工具调用，已自动降级为 Query-time 知识库 RAG 检索…',
+        resultPreview: ''
+      };
+      traces.push(ragTrace);
+      onToolTrace?.([...traces]);
+
+      const ragRes = await executeMcpTool('search_knowledge_base', { query: userQ, top_k: 6 }, signal);
+      ragTrace.status = ragRes.ok ? 'done' : 'error';
+      ragTrace.transport = ragRes.transport || discovery.mode;
+      ragTrace.elapsed_ms = ragRes.elapsed_ms || 0;
+      ragTrace.summary = `自动降级 RAG：${summarizeToolResult('search_knowledge_base', ragRes)}`;
+      ragTrace.resultPreview = (ragRes.text || '').slice(0, 1600);
+      onToolTrace?.([...traces]);
+
+      const ragBlock = ragRes.ok
+        ? (ragRes.result?.low_confidence || !(ragRes.result?.hits?.length)
+          ? `\n\n=== Query-time 知识库 RAG 置信度拒答提示 ===\n${ragRes.result?.abstention_reason || '知识库中未检索到与当前问题充分匹配的记录，请明确告知用户知识库无相关依据，切勿编造。'}`
+          : `\n\n=== Query-time 知识库 RAG 补充检索命中 (${ragRes.result.hits.length} 条) ===\n${ragRes.result.hits.map((h, i) => `[KB-${i + 1}] (${h.source_type} · ${h.approval_status || 'APPROVED'}) ${h.title}: ${h.content}`).join('\n')}`)
+        : '';
+      const text = await callLLMChat({
+        config: cfg,
+        systemPrompt: `${systemPrompt}${ragBlock}`,
+        messages,
+        images,
+        onToken,
+        signal
+      });
+      return { text, traces, mode: 'rag_fallback' };
+    }
+    throw err;
+  }
 }
