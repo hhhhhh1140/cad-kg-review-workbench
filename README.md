@@ -3,19 +3,20 @@
 <p>
   <a href="https://hhhhhh1140.github.io/cad-kg-review-workbench/"><strong>🌐 在线体验工作台 (GitHub Pages)</strong></a>
   &nbsp;·&nbsp;
-  <a href="CHANGELOG.md">📋 版本变更日志 (v2.0.0)</a>
+  <a href="CHANGELOG.md">📋 版本变更日志 (v2.3.0)</a>
   &nbsp;·&nbsp;
   <a href="docs/sample/flange-housing.pdf">📄 示例样图 PDF（法兰轴承座）</a>
   &nbsp;·&nbsp;
   <a href="kg/viewer/index.html">🕸️ 离线独立图谱浏览页</a>
 </p>
 
-> **纯本地离线运行 · 密钥仅存浏览器 · 确定性工程规则 + 国际标准本体 + 受控自迭代闭环**  
-> 本工作台整合 **2D 六阶段矢量/OCR 解析与全量 ISO 286-1 审图引擎**、**3D STEP B-Rep 几何与 DFM 审查引擎**、**L1–L4 模块化工程本体（对齐 IOF Core / BFO 2020 + QUDT v2.1 + PROV-O）**、**四层本地记忆工程与三道沙箱门禁自迭代**、**多模态大模型审图问答** 以及 **Demo Studio 客户演示后台配置**。
+> **纯本地离线运行 · 密钥仅存浏览器 · 确定性工程规则 + 国际标准本体 + 本地 MCP / 混合 RAG + 受控自迭代闭环**
+>
+> 本工作台整合 **2D 六阶段矢量/OCR 解析与全量 ISO 286-1 (`0.1 μm`) 审图引擎**、**3D STEP B-Rep 几何与 DFM 审查引擎**、**L1–L4 模块化工程本体（对齐 IOF Core / BFO 2020 + QUDT v2.1 + PROV-O）**、**本地双模 MCP Server 与纯 NumPy BGE-small-zh 混合 RAG**、**四层本地记忆工程与五重真隔离沙箱自迭代** 以及 **Demo Studio 客户演示后台配置**。
 
 ---
 
-## 一、v2.0.0 核心能力全景
+## 一、v2.3.0 核心能力全景
 
 ### 1. 2D 工程图深度审核与尺寸链计算 (`docs/review-engine.js`)
 - **完整 ISO 286-1 / GB/T 1800.1–1800.2 公差带引擎**：覆盖 `0~500 mm`、`IT01~IT18` 与全部基本偏差代号 `a–z` / `A–Z`，自动继承 `GB/T 1804` 未注线性及角度公差。
@@ -32,11 +33,16 @@
 - 100% 映射 `iof_uri` 与 `bfo_uri`，集成 **QUDT v2.1**（14 标准单位 · 13 物理量纲 · 跨量纲换算防呆护栏）。
 - 自动编译输出标准 **JSON-LD**（`kg/data/unified_kg_v2.json`）与 **W3C OWL 2 / RDF Turtle**（`kg/data/industrial_ontology_v2.ttl`），前端图谱支持 L1–L4 过滤、三向原图定位与一键导出 `.ttl` / `.json`。
 
-### 4. 四层本地记忆工程与三道沙箱门禁自迭代 (`kg/memory/`, `kg/evolve_ontology.py`, `docs/memory-engine.js`)
-- **四层记忆架构**：工作记忆（当前会话）· 情景记忆（历史判例召回，非阻塞参考）· 语义记忆（厂商别名/同义词库）· 程序记忆（人工复核与 90 天时效衰减偏离日志）。
-- **受控演进闭环（OCP）**：自动捕获图纸中的本体/QUDT 缺口 → 聚类生成标准化 OCP 变更提案 → **隔离沙箱跑通三道门禁**（Schema 结构校验 + IOF/QUDT 本体零孤儿校验 + 18 项回归盲测零退化）→ 经专家人工审批后原子化发版并留存快照支持回滚。
+### 4. 四层本地记忆工程与五重真隔离沙箱自迭代 (`kg/memory/`, `kg/evolve_ontology.py`, `docs/memory-engine.js`)
+- **四层记忆架构**：工作记忆（当前会话）· 情景记忆（历史判例召回，非阻塞参考）· 语义记忆（厂商别名/同义词库）· 程序记忆（人工复核、对立裁定冲突双冻结与 90 天时效衰减偏离日志）。
+- **受控演进闭环（OCP）**：自动捕获本体/QUDT 缺口 → 聚类生成标准化 OCP 提案 → **独立临时目录跑通五重真隔离沙箱**（补丁应用 + 严格编译/悬空边拦截 + 沙箱 JS 同步盲测 + 行为生效实测 + Diff 与 `SHA-256` 哈希锁定）→ 专家人工签批后原子发版。
 
-### 5. Demo Studio 客户演示后台 (`kg/demo_config.json`, `start_workbench.py`)
+### 5. 本地双模 MCP Server、纯 NumPy BGE 混合 RAG 与三协议问答 (`kg/mcp_server.py`, `kg/dense_retriever.py`, `docs/llm-assistant.js`)
+- **双模 MCP JSON-RPC 2.0**：支持 HTTP `/mcp` 与 `--stdio`，挂载 7 个受控工具（全库混合检索、多跳图谱遍历、ISO 286 单次组合配合精算、1D 尺寸链、情景记忆、演进状态查询、受控候选缺口提报）与 3 个只读资源。
+- **纯本地混合 RAG（1,210 条语料）**：零 PyTorch/ONNX 依赖纯 NumPy 运行本地 `BAAI/bge-small-zh-v1.5`（1-Hop KG 邻边增强 + 结构化硬过滤前置 + RRF 融合 + 双信号含空格拆词语义否决门控），静态页离线自动降级为 `browser_local` 同契约检索。
+- **规则发布清单强治理**（`kg/modules/rule_release_manifest.json`）：仅已批准且获生产授权的企业规则可触发阻断，未发布规则严格以待审提醒展示。
+
+### 6. Demo Studio 客户演示后台 (`kg/demo_config.json`, `start_workbench.py`)
 - 内置 3 套一键预设与 URL 快速切换，解决复杂工程能力对外展示过载问题：
   - `?mode=client`：**客户精选展示**（默认仅亮出最成熟的 4 大核心页签，隐藏底层日志与工程调试按钮）
   - `?mode=memory`：**本体与自迭代专题**（核心 4 页 + 记忆/沙箱审批闭环）
@@ -73,7 +79,16 @@ node scripts/evaluate.mjs docs/sample/flange-housing.pdf docs/sample/flange-hous
 # CLI 体验 3D STEP 分析与 DFM 审查
 node scripts/evaluate.mjs --step path/to/part.stp --dfm path/to/dfm.pptx
 
-# CLI 体验受控本体自迭代（聚类提案 → 沙箱三门禁验证）
+# 运行全套审图/治理专项回归、混合 RAG 泛化基准与 7 维全栈评测
+node scripts/test_review_regression.mjs
+python3 scripts/test_audit_regression.py
+python3 scripts/test_rag_generalization.py
+python3 scripts/run_full_eval.py --dry-run-live
+
+# 以独立 MCP stdio 模式挂载到外部 Agent 客户端
+python3 kg/mcp_server.py --stdio
+
+# CLI 体验受控本体自迭代（聚类提案 → 沙箱门禁验证）
 python3 kg/evolve_ontology.py propose
 python3 kg/evolve_ontology.py list
 ```
@@ -97,20 +112,22 @@ cad-kg-review-workbench/
 │   ├── style.css               # 响应式样式与客户纯净投屏样式
 │   ├── sample/                 # 内置公开演示样图（PDF / WebP / Ground-Truth JSON）
 │   └── vendor/                 # 本地离线依赖（PDF.js、Tesseract.js、vis-network）
-├── kg/                         # L1-L4 工程本体、记忆存储与演进管线
-│   ├── modules/                # l1_industrial_core ~ l4_enterprise_jingcheng 模块化源码
+├── kg/                         # L1-L4 工程本体、本地 MCP/RAG、记忆存储与演进管线
+│   ├── modules/                # l1~l4 模块化源码 + rule_release_manifest.json 发布清单
 │   ├── schema/                 # ontology_v2.schema.json (V2.1 Schema 契约)
-│   ├── data/                   # unified_kg_v2.json (JSON-LD)、industrial_ontology_v2.ttl (OWL/RDF)、CSV
+│   ├── data/                   # unified_kg_v2.json、industrial_ontology_v2.ttl、bge_doc_embeddings.npz
 │   ├── memory/                 # 四层本地记忆文件（情景判例 / 语义别名 / 程序反馈 JSONL）
-│   ├── candidates/proposals/   # 已通过沙箱三门禁验证的 OCP 本体变更提案
-│   ├── reports/                # 自动化校验报告（JSON / Markdown）
+│   ├── candidates/proposals/   # 已通过沙箱门禁验证的 OCP 本体变更提案
+│   ├── reports/                # 自动化校验与评测报告（JSON / Markdown）
 │   ├── viewer/                 # 离线独立 HTML 知识图谱浏览页
 │   ├── demo_config.json        # Demo Studio 客户演示后台持久化配置
+│   ├── mcp_server.py           # 双模 MCP JSON-RPC 2.0 服务与混合 RAG 引擎
+│   ├── dense_retriever.py      # 纯 NumPy 本地 BGE-small-zh 稠密检索编码器
 │   ├── build_v2_kg.py          # 模块化本体编译与 TTL 导出脚本
 │   ├── validate_v2.py          # 本体结构、IOF/BFO 对齐、QUDT 与连通性校验脚本
-│   └── evolve_ontology.py      # OCP 聚类、隔离沙箱三道门禁验证、审批合入与回滚引擎
-├── scripts/evaluate.mjs        # Node.js 离线评测 CLI（2D GT / 18项 Track-B / 3D STEP / DFM）
-├── start_workbench.py          # 本地工作台服务（静态托管 + Memory / Ontology / Demo Studio API）
+│   └── evolve_ontology.py      # OCP 聚类、五重真隔离沙箱门禁与 SHA-256 审批发版引擎
+├── scripts/                    # 评测、抗过拟合压测与专项回归测试套件
+├── start_workbench.py          # 本地统一网关（静态托管 + MCP / Memory / Ontology / Demo API）
 ├── CHANGELOG.md                # 语义化版本变更日志
 └── README.md                   # 项目总览文档
 ```

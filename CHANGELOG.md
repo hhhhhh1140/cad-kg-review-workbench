@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [v2.3.0] - 2026-12-29
+
+### Added
+
+#### 1. 本地双模 MCP Server 与纯 NumPy BGE-small-zh 混合 RAG (`kg/mcp_server.py`, `kg/dense_retriever.py`, `start_workbench.py`)
+- 新增零外部 SDK 依赖的 **MCP JSON-RPC 2.0 服务端**（支持 HTTP `/mcp`、REST `/api/mcp/*` 与 `--stdio` 双模式），提供 **7 个受控工具**（`search_knowledge_base`、`query_kg_neighbors`、`lookup_iso286_tolerance`、`calc_tolerance_stackup`、`search_episodic_memory`、`get_ontology_evolution_status`、`propose_ontology_gap`）与 **3 个只读资源**，其中唯一写工具严格限写候选反馈池、禁止直改本体。
+- 新增 **纯 NumPy 本地稠密检索编码器**（`kg/dense_retriever.py`，零 PyTorch / ONNX 依赖，与 PyTorch 余弦精度等价 `1.000000`），加载本地 `BAAI/bge-small-zh-v1.5` 权重并配套 `1.09 MB` `float16` 磁盘增量缓存（`kg/data/bge_doc_embeddings.npz`，冷启动 `~14 ms`，单次查询 `~27 ms`）。
+- 构建 **1,210 条混合语料索引**（`RLock + 不可变 _IndexSnapshot` Copy-On-Write 线程安全加载），采用去样板文本 + **1-Hop KG 图谱邻边增强** + **结构化硬过滤前置**（标准体系/主号/版次、名义直径、玻纤配比、独立短代号防向量越权）+ **RRF (`k=25`) 融合** + **双信号抗噪门控（含空格拆词近域语义否决）**。
+
+#### 2. 三协议 Agentic Tool Calling 与真机联调加固 (`docs/llm-assistant.js`)
+- 升级右侧大模型审图问答支持 **OpenAI / Gemini / Anthropic** 原生多轮 Function Calling（默认 5 轮编排、可折叠工具调用追踪卡片、超轮汇总单工具保留 3,500 字符完整证据、无工具模型自动降级前置 RAG、纯静态页自动切换 `browser_local` 1-Hop KG 同契约检索）。
+- 基于真实大模型 API（SiliconFlow `deepseek-ai/DeepSeek-V4-Pro`）端到端联调加固：`lookup_iso286_tolerance` 兼容 `"H7/h6"` 组合配合单次入参、大小写互换纠偏与单传 `hole_zone`/`shaft_zone`；`search_knowledge_base` 明确默认全库检索引导；空格分词近域负例工具层零误报拦截。
+
+#### 3. 审图合规治理与五重真隔离沙箱升级 (`docs/review-engine.js`, `docs/ontology-kg.js`, `kg/evolve_ontology.py`, `kg/modules/rule_release_manifest.json`)
+- **规则发布清单强治理**：新增 `kg/modules/rule_release_manifest.json`，构建期同步真实治理元数据（`approval_status`、`release_status`、`authorization_level`、版本与签发时间），未正式发布企业规则仅作为 `advisoryOnly` 待审提醒，绝不自动触发 `REJECT_NEEDS_FIX`。
+- **审图引擎与作用域加固**：升级 `0.1 μm (×10000)` 无损整型公差算术；强化上下偏差/单位/堆叠/倒置偏差解析与严格 `Ra` 上限校验（拒绝把 `Rz/Rq`/下限误判为 `Ra`）；未解析尺寸与抽取不全阻断自动签审；细粒度偏离放行与人工判定绑定单审核项 `issueKey`、图纸指纹、版次与坐标（变更或超期自动标 `staleDecision` 失效）；企业归属与主身份严格由受控标题栏确立，不被文件名或普通尺寸污染；严格区分 `resolveMaterialGradeStrict()` 与模糊检索匹配。
+- **五重真隔离演进沙箱**：`kg/evolve_ontology.py` 升级为 `Gate 0` 补丁 → `Gate 1` 严格编译/悬空边与幽灵别名拦截 → `Gate 2` 沙箱 JS 同步与 Track B 18 项盲测（缺 Node 强阻断 `SANDBOX_BLOCKED`）→ `Gate 2.5` 沙箱运行时行为生效实测 → `Gate 3` Diff 与 `SHA-256` 防篡改校验；新增人工裁定对立冲突双冻结与 90 天过期衰减归档。
+
+#### 4. 全栈评测、抗过拟合压测与专项回归套件 (`scripts/`)
+- 新增 7 维全栈自动化评测（`scripts/run_full_eval.py`）、Live LLM/Oracle 评测（`scripts/run_live_llm_eval.py`）、反过拟合与沙箱对抗压测（`scripts/run_adversarial_eval.py`）、审图与治理专项单测（`scripts/test_review_regression.mjs`、`scripts/test_audit_regression.py`）以及未见泛化/近域负例消融基准（`scripts/test_rag_generalization.py`）。
+
+### Verified
+- `node scripts/test_review_regression.mjs`: **6/6 PASS** · `python3 scripts/test_audit_regression.py`: **5/5 PASS**。
+- `python3 scripts/test_rag_generalization.py`: `Unseen-12` Recall@5 **100.0%** / Top-1 **75.0%** / MRR **0.861** (`26.7 ms`)；`NearDomain-12` **12/12** 拒答（0 误报）；`Pairs-8` **8/8**；`Frozen-S2` Recall@5 **91.7% (22/24)** / 远域 **10/10** / 冲突陷阱 **6/6 (0%)**。
+- `python3 scripts/run_full_eval.py --dry-run-live`: **7/7 ALL DIMENSIONS PASSED**（`8.99 s`；D7 为确定性 Oracle 干跑）。
+- 本地浏览器端到端真机联调（SiliconFlow `deepseek-ai/DeepSeek-V4-Pro`）：握手 `1.75 s`，Test 1 耗时 `58.0 s → 25.6 s`（-56%），Test 2 近域负例工具层 0 误放行，Test 3 多跳图谱展开 100 条关系边与情景判例联动通过。
+
+---
+
 ## [v2.0.0] - 2026-12-18
 
 ### Added
