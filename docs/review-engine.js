@@ -371,18 +371,20 @@ export const FUNCTIONAL_ROLES = [
   { id: 'GeneralSurface', label: '非配合普通表面 (GeneralSurface)' }
 ];
 
-// Exact integer-micrometer arithmetic helpers (avoids IEEE-754 float drift like 12 - 0.011 = 11.989000000000001)
-const toUm = mm => Math.round(Number(mm) * 1000);
-const fromUm = um => +(um / 1000).toFixed(4);
+// Exact integer sub-micrometer (0.1 μm = 100 nm) arithmetic helpers:
+// preserves half-micrometer ISO 286 limits (e.g. JS7 ±0.0105, f3 -0.0125 -> 0.0305 mm) without premature rounding!
+const toUm = mm => Math.round(Number(mm) * 10000);
+const fromUm = tenthUm => +(tenthUm / 10000).toFixed(4);
 export function fmtMm(mm, digits = 3) {
   if (mm == null || Number.isNaN(mm)) return '—';
-  const s = Number(mm).toFixed(digits).replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '.000'.slice(0, digits ? 4 : 0));
-  return Number(mm).toFixed(digits);
+  const v = +Number(mm).toFixed(4);
+  const effectiveDigits = (digits === 3 && Math.abs(Math.round(v * 10000) % 10) > 0) ? 4 : digits;
+  return v.toFixed(effectiveDigits);
 }
 export function fmtSignedMm(mm) {
   if (mm == null || Number.isNaN(mm)) return '—';
   const v = +Number(mm).toFixed(4);
-  const str = Math.abs(v).toFixed(3).replace(/0+$/, '').replace(/\.$/, '.0');
+  const str = Math.abs(v).toFixed(4).replace(/0+$/, '').replace(/\.$/, '.0');
   return (v > 0 ? '+' : v < 0 ? '−' : '0') + (v === 0 ? '' : str);
 }
 
@@ -527,18 +529,20 @@ export function lookupISOTolerance(nominalMm, zoneCode) {
     const validSyntax = !!m;
     return { supported: false, validSyntax, isHole, zoneCode: code };
   }
-  const nomUm = toUm(nominalMm);
+  const nomTen = toUm(nominalMm);
+  const esTen = Math.round(esUm * 10);
+  const eiTen = Math.round(eiUm * 10);
   return {
     supported: true,
     validSyntax: true,
     isHole,
     zoneCode: code,
     lookupSource,
-    upperDevMm: +(esUm / 1000).toFixed(4),
-    lowerDevMm: +(eiUm / 1000).toFixed(4),
-    maxLimitMm: +((nomUm + esUm) / 1000).toFixed(4),
-    minLimitMm: +((nomUm + eiUm) / 1000).toFixed(4),
-    bandwidthMm: +((esUm - eiUm) / 1000).toFixed(4)
+    upperDevMm: fromUm(esTen),
+    lowerDevMm: fromUm(eiTen),
+    maxLimitMm: fromUm(nomTen + esTen),
+    minLimitMm: fromUm(nomTen + eiTen),
+    bandwidthMm: fromUm(esTen - eiTen)
   };
 }
 
@@ -659,7 +663,7 @@ export function parseDimensionSpec(item) {
   }
 
   // Strip auxiliary trailing clause like "，在L2处测量" or "|8"
-  const cleaned = raw.replace(/，.*$/, '').replace(/\s*\|\d+\s*$/, '').trim();
+  const cleaned = raw.replace(/[＋－]/g, c => c === '＋' ? '+' : '-').replace(/，.*$/, '').replace(/\s*\|\d+\s*$/, '').trim();
 
   // Check boxed theoretical exact dimension: [50] or item.boxedExact
   const boxTxtMatch = cleaned.match(/^\[\s*([ØΦφ⌀Rr])?\s*(\d+(?:\.\d+)?)\s*\]$/);
@@ -700,7 +704,7 @@ export function parseDimensionSpec(item) {
   }
 
   // Extract nominal value & optional degree symbol
-  const nm = rest.match(/^(\d+(?:\.\d+)?)\s*(°)?\s*(.*)$/);
+  const nm = rest.match(/^(\d+(?:\.\d+)?)\s*(°)?\s*([\s\S]*)$/);
   if (!nm) return null;
   const nominal = +nm[1];
   const isAngular = nm[2] === '°';
@@ -749,7 +753,9 @@ export function parseDimensionSpec(item) {
   }
 
   // Case B: Asymmetric stacked deviations "+0.04/−0.08", "(+0.04 / -0.08)", "−0.02/−0.05", "+1°/−0°"
-  const asym = tail.match(/^\(?\s*([+\-−]?\d+(?:\.\d+)?)°?\s*\/\s*([+\-−]?\d+(?:\.\d+)?)°?\s*\)?$/);
+  const asymTail = tail.replace(/\s*mm$/i, '').trim()
+    .replace(/([0-9°])[ \t]*\r?\n\s*(?=[+\-−]\d)/, '$1/');
+  const asym = asymTail.match(/^\(?\s*([+\-−]?\d+(?:\.\d+)?)°?\s*\/\s*([+\-−]?\d+(?:\.\d+)?)°?\s*\)?$/);
   if (asym) {
     const up = parseSignedNum(asym[1]);
     const lo = parseSignedNum(asym[2]);
@@ -761,7 +767,7 @@ export function parseDimensionSpec(item) {
       validOrder,
       maxLimit: up != null ? (isAngular ? +(nominal + up).toFixed(4) : fromUm(toUm(nominal) + toUm(up))) : null,
       minLimit: lo != null ? (isAngular ? +(nominal + lo).toFixed(4) : fromUm(toUm(nominal) + toUm(lo))) : null,
-      bandwidth: (up != null && lo != null) ? +((toUm(up) - toUm(lo)) / 1000).toFixed(4) : null
+      bandwidth: (up != null && lo != null) ? fromUm(toUm(up) - toUm(lo)) : null
     };
   }
 
@@ -781,7 +787,7 @@ export function parseDimensionSpec(item) {
       upperDev: up, lowerDev: lo,
       maxLimit: up != null ? fromUm(toUm(nominal) + toUm(up)) : null,
       minLimit: lo != null ? fromUm(toUm(nominal) + toUm(lo)) : null,
-      bandwidth: (up != null && lo != null) ? +((toUm(up) - toUm(lo)) / 1000).toFixed(4) : null
+      bandwidth: (up != null && lo != null) ? fromUm(toUm(up) - toUm(lo)) : null
     };
   }
 
@@ -882,11 +888,12 @@ export function parseGDTSpec(item) {
 
 export function parseRoughnessSpec(item) {
   const raw = String(item.value || '').trim();
-  const m = raw.match(/^(Ra|Rz|Ry|Rq|▽+)\s*(\d+(?:\.\d+)?)\s*(max|min)?\s*(?:μm|um)?$/i);
-  if (!m && !/粗糙度/.test(item.label)) return null;
-  const vm = m || raw.match(/()(^\d+(?:\.\d+)?)/);
-  if (!vm) return null;
-  const param = (!vm[1] || /^▽/.test(vm[1])) ? 'Ra' : vm[1][0].toUpperCase() + vm[1].slice(1).toLowerCase();
+  const m = raw.match(/^(Ra|Rz|Ry|Rq|▽+)\s*(\d+(?:\.\d+)?)\s*(max|min)?\s*(?:[μµu]m)?$/i);
+  if (!m && !/粗糙度/.test(item.label) && !/^(Ra|Rz|Ry|Rq)\s*\d/i.test(raw)) return null;
+  const vm = m || raw.match(/^()(\d+(?:\.\d+)?)\s*(max|min)?\s*(?:[μµu]m)?$/i);
+  if (!vm) return {id:item.id, item, raw, param:'UNPARSED', value:null, unit:null,
+    page:item.page, box:item.box, balloons:parseBalloonNums(item.label)};
+  const param = vm[1] && !/^▽/.test(vm[1]) ? vm[1][0].toUpperCase() + vm[1].slice(1).toLowerCase() : 'UNSPECIFIED';
   const limitType = vm[3] ? vm[3].toLowerCase() : null;
   return {
     id: item.id,
@@ -925,6 +932,8 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
     ? `${variantItems.map(v => v.variantSpec.code).join(' / ')}${rawPartCode ? ` (${rawPartCode})` : ''}`
     : rawPartCode;
 
+  const materialItems = basic.filter(i => /材料|材质|MATERIAL/i.test(i.label) && String(i.value || '').trim());
+  const materialConflict = new Set(materialItems.map(i => i.value.trim().toUpperCase())).size > 1;
   const metadata = {
     docName: doc?.name || '',
     partName: findBasic(/零件名称|物料名称|产品名称|品名|PART\s*NAME/i),
@@ -934,7 +943,8 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
     partCode: resolvedPartCode,
     modelSpec: findBasic(/规格型号|物料规格|产品型号|型号|MODEL|SPEC/i),
     modelSpecItem: findBasicItem(/规格型号|物料规格|产品型号|型号|MODEL|SPEC/i),
-    material: findBasic(/材料|材质|MATERIAL/i),
+    material: materialConflict ? '' : findBasic(/材料|材质|MATERIAL/i),
+    materialConflict, materialItems,
     materialItem: findBasicItem(/材料|材质|MATERIAL/i),
     surfaceFinish: findBasic(/表面处理|表面防护|FINISH/i),
     heatTreatment: findBasic(/热处理|HEAT\s*TREATMENT/i),
@@ -963,6 +973,7 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
 
   // L2 Specifications
   const dimensions = [];
+  const unresolvedDimensions = [];
   const gdts = [];
   const roughness = [];
   const datumsDefined = [];
@@ -990,6 +1001,7 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
     if (it.category === '尺寸与公差' && !/特性曲线|电机参数|风机参数|抱闸参数|接线定义/.test(it.customTag || '')) {
       const d = parseDimensionSpec(it);
       if (d) dimensions.push(d);
+      else unresolvedDimensions.push(it);
     }
   }
 
@@ -1047,8 +1059,8 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   }
 
   // L5 Part Family Inference (Ontology-aware domain classification — fine-grained by part × material × process)
-  const nameAndMat = `${metadata.docName} ${metadata.partName} ${metadata.material} ${metadata.modelSpec || ''}`;
-  const partText = `${metadata.partName || ''} ${metadata.docName || ''} ${metadata.modelSpec || ''}`;
+  const partText = [metadata.partName || metadata.docName, metadata.modelSpec].filter(Boolean).join(' ');
+  const nameAndMat = [partText, metadata.material].join(' ');
   const hasMotorElectricalTable = /额定功率|额定转矩|峰值转矩|线反电势|转子惯量|冷却方式|抱闸参数|Motor\s*parameter/i.test(allNotesText);
   const isPlasticMat = /PA66|PA6|PBT|POM|ABS|PC\b|PP\b|PEEK|GF\d|注塑|塑料|模塑/i.test(`${metadata.material} ${allNotesText}`);
   const isCopperTerminalMat = /C2680|H65|H62|C5191|C5210|C1100|T2|黄铜|磷铜|紫铜|铜带|镀锡/i.test(`${metadata.material} ${allNotesText}`);
@@ -1129,16 +1141,22 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
   for (const r of roughness) {
     // General surface roughness sits near top-right or notes; local roughness sits near feature/leader
     const cands = (cylFeatures.length ? cylFeatures : features).filter(f => f.dim.page === r.page);
-    let best = null, bestD = Infinity;
+    let best = null, bestD = Infinity, runnerUpD = Infinity;
     for (const f of cands) {
       const d = boxEdgeDist(r.box, f.dim.box);
-      if (d < bestD) { bestD = d; best = f; }
+      if (d < bestD) { runnerUpD = bestD; bestD = d; best = f; }
+      else if (d < runnerUpD) { runnerUpD = d; }
     }
-    const overrideRole = roleOverrides[r.id] || (best ? roleOverrides[best.dim.id] : null) || 'UNCONFIRMED';
+    const unique = best && bestD <= 0.12 && runnerUpD - bestD >= 0.05;
+    const overrideRole = roleOverrides[r.id] || (unique && roleOverrides[best.dim.id]) || 'UNCONFIRMED';
     r.functionalRole = overrideRole;
     if (best && bestD <= 0.26) {
       best.linkedRoughness.push(r);
       r.targetFeature = best;
+      r.bindDistance = bestD;
+      r.bindRunnerUpDistance = runnerUpD;
+      // Proximity binding is only "confident" when close AND clearly closer than any competing feature on the same page
+      r.bindConfidence = unique ? 'PROXIMITY_UNIQUE' : 'PROXIMITY_AMBIGUOUS';
     }
   }
 
@@ -1162,6 +1180,7 @@ export function buildEDM(doc, preflight = null, roleOverrides = {}) {
     L2_Specifications: {
       metadata,
       dimensions,
+      unresolvedDimensions,
       gdts,
       roughness,
       datumsDefined,
@@ -1306,12 +1325,8 @@ function buildStandardProfile(edm) {
 }
 
 // Deterministic lightweight FNV-1a fingerprint for EvaluationRun Snapshot traceability
-function computeDocFingerprint(edm) {
-  const meta = edm?.L2_Specifications?.metadata || {};
-  const payload = [
-    meta.docName || '', meta.drawingNo || '', meta.revision || '',
-    ...(edm?.rawDoc?.items || []).map(i => `${i.category}|${i.label}|${i.value}`)
-  ].join('\n');
+const REVIEW_VERSION = '2.3.0';
+function fingerprint(payload) {
   let h = 2166136261;
   for (let i = 0; i < payload.length; i++) {
     h ^= payload.charCodeAt(i);
@@ -1327,19 +1342,38 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
   const { L1_Observation: obs, L2_Specifications: spec, L3_Features: features, L5_Context: ctx } = edm;
   const meta = spec.metadata;
   const stdProfile = buildStandardProfile(edm);
+  const docFingerprint = fingerprint(JSON.stringify([
+    meta.docName, meta.drawingNo, meta.revision, obs.coverageComplete,
+    edm.rawDoc.items.map(i => [i.id, i.category, i.label, i.value, i.page, i.box, i.review, i.variantSpec]),
+    features.map(f => f.functionalRole), spec.roughness.map(r => r.functionalRole)
+  ]));
 
   const pushIssue = ({
     ruleId, title, dimension, priority = 'P0', standardCode, standardObj = null, status,
     actualValue, requiredValue, risk, suggestion, evidenceItem = null, evidenceItems = null,
-    confirmTarget = null
+    confirmTarget = null,
+    ruleApprovalStatus = null, ruleReleaseState = null, ruleAuthorization = null,
+    ruleSourceVersion = null, ruleSourceFile = null, ruleGovernanceIssues = null,
+    isReleasedRule = true, advisoryOnly = false
   }) => {
     const evList = (evidenceItems && evidenceItems.length ? evidenceItems : (evidenceItem ? [evidenceItem] : [])).filter(Boolean);
     const primaryEv = evidenceItem || evList[0] || null;
     const issueKey = `${ruleId}::${primaryEv?.id || title}`;
-    const mDec = status === 'UNKNOWN' ? manualDecisions[issueKey] : null;
-    const finalStatus = exceptions[ruleId]
-      ? 'APPROVED_EXCEPTION'
-      : (mDec && (mDec.status === 'PASS' || mDec.status === 'FAIL') ? mDec.status : status);
+    // A rule-wide legacy waiver cannot establish which feature was approved.
+    const decisionScope = JSON.stringify([REVIEW_VERSION, docFingerprint, issueKey, ruleSourceVersion,
+      ruleApprovalStatus, standardCode, requiredValue, actualValue, status,
+      evList.map(i => [i.id, i.page, i.box, i.value, i.review])]);
+    const manual = manualDecisions[issueKey];
+    const mDec = status === 'UNKNOWN' && manual?.scope === decisionScope &&
+      ['PASS','FAIL'].includes(manual.status) ? manual : null;
+    const exception = exceptions[issueKey];
+    const approved = !advisoryOnly && ['FAIL','WARNING'].includes(status) && exception?.scope === decisionScope
+      && typeof exception.note === 'string' && exception.note.trim()
+      && Date.parse(exception.validUntil) > Date.now();
+    const staleDecision = Boolean((manual && !mDec) || (exception && !approved) ||
+      (!approved && exceptions[ruleId] && status === 'FAIL'));
+    const finalStatus = approved ? 'APPROVED_EXCEPTION'
+      : (mDec?.status || status);
     const std = standardObj || STANDARDS_INDEX[standardCode] || {
       code: standardCode || 'GB/T 39568-2020',
       title: '本图动态匹配规范依据',
@@ -1349,7 +1383,7 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       url: ''
     };
     const finalSuggestion = finalStatus === 'APPROVED_EXCEPTION'
-      ? `已按批准偏离放行（备注：${exceptions[ruleId]}）`
+      ? `已按批准偏离放行（备注：${exception.note}，有效至 ${exception.validUntil}）`
       : (mDec
           ? (mDec.status === 'PASS'
               ? `工程师已人工判定通过${mDec.note ? `（备注：${mDec.note}）` : ''}，可随时撤销恢复为待确认`
@@ -1358,6 +1392,7 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     results.push({
       id: `${ruleId}-${results.length + 1}`,
       issueKey,
+      decisionScope,
       ruleId,
       title,
       dimension,
@@ -1369,15 +1404,39 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       actualValue,
       requiredValue,
       risk,
-      suggestion: finalSuggestion,
+      staleDecision,
+      suggestion: staleDecision ? `旧审核决定已过期或与当前证据不符，请重新确认。${finalSuggestion}` : finalSuggestion,
       page: primaryEv?.page || 1,
       box: primaryEv?.box || null,
       evidenceId: primaryEv?.id || null,
       evidenceLabel: primaryEv ? `${primaryEv.label}: ${primaryEv.value}` : '全图范围核查',
       evidenceItems: evList.map(it => ({ id: it.id, label: it.label, value: it.value, page: it.page, box: it.box })),
-      confirmTarget
+      confirmTarget,
+      ruleApprovalStatus,
+      ruleReleaseState,
+      ruleAuthorization,
+      ruleSourceVersion,
+      ruleSourceFile,
+      ruleGovernanceIssues,
+      isReleasedRule,
+      advisoryOnly
     });
   };
+
+  const incomplete = spec.unresolvedDimensions || [];
+  const missingGeometry = ctx.partFamily === 'general_machined' && !spec.dimensions.length;
+  if (incomplete.length || !obs.coverageComplete || missingGeometry || meta.materialConflict) {
+    const reasons = [
+      !obs.coverageComplete && '预检提示提取覆盖不完整',
+      missingGeometry && '机加工件缺少可解析尺寸',
+      incomplete.length && `${incomplete.length} 条标注无法解析：${incomplete.slice(0,3).map(i=>i.value).join('、')}`,
+      meta.materialConflict && `材料栏冲突：${meta.materialItems.map(i=>i.value).join('、')}`
+    ].filter(Boolean);
+    pushIssue({ruleId:'R-DOC-EVIDENCE', title:'关键证据提取与一致性', dimension:'完整性及版本',
+      status:'UNKNOWN', actualValue:reasons.join('；'), requiredValue:'关键尺寸可解析且图栏证据一致',
+      risk:'自动审核无法覆盖未解析或冲突的标注', suggestion:'核对原图并修正提取项，必要时重新解析',
+      evidenceItems:[...incomplete, ...(meta.materialConflict ? meta.materialItems : [])]});
+  }
 
   // --- Dimension 1: 完整性及版本治理 ---
   // R-DOC-01: Title block mandatory fields (adapts to complete Motor/Equipment Outline Drawings!)
@@ -1392,7 +1451,7 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     : [
         ['零件名称', meta.partName],
         ['图号/编码', meta.drawingNo || meta.partCode],
-        ['材料牌号', meta.material],
+        ['材料牌号', meta.material || meta.materialConflict],
         ['比例/页次', meta.scale || (edm.rawDoc?.items?.some(i => /页次/.test(i.label)) ? '1/1' : '')],
         ['版本号', meta.revision]
       ];
@@ -1544,12 +1603,12 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       dimension: '尺寸与几何公差',
       priority: 'P0',
       standardCode: 'GB/T 4458.5-2003',
-      status: 'PASS',
-      actualValue: asymDims.length > 0 ? `已核验全部 ${asymDims.length} 处双行上下偏差，均满足上偏差 > 下偏差` : '无双行不对称偏差标注（均采用对称公差或公差带代号）',
+      status: incomplete.length ? 'UNKNOWN' : 'PASS',
+      actualValue: incomplete.length ? '存在未解析标注，无法完整核验上下偏差' : asymDims.length > 0 ? `已核验全部 ${asymDims.length} 处双行上下偏差，均满足上偏差 > 下偏差` : '无双行不对称偏差标注（均采用对称公差或公差带代号）',
       requiredValue: '所有双行极限偏差必须满足 ES > EI 且正负号明确',
-      risk: '无异常',
-      suggestion: '无需整改',
-      evidenceItem: asymDims[0]?.item || spec.dimensions[0]?.item
+      risk: incomplete.length ? '存在未核对公差' : '无异常',
+      suggestion: incomplete.length ? '修正未解析标注后重算' : '无需整改',
+      evidenceItem: incomplete[0] || asymDims[0]?.item || spec.dimensions[0]?.item
     });
   }
 
@@ -1772,12 +1831,12 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       priority: 'P0',
       standardCode: stdProfile.genTolStd,
       standardObj: stdProfile.genTolCustomObj,
-      status: 'PASS',
-      actualValue: gtDesc,
+      status: incomplete.length ? 'UNKNOWN' : 'PASS',
+      actualValue: incomplete.length ? '存在未解析标注，无法确认公差覆盖' : gtDesc,
       requiredValue: '所有尺寸均须由局部显式公差或全局未注公差条款完整覆盖',
-      risk: '无异常',
-      suggestion: '无需整改',
-      evidenceItem: spec.techNotes[0] || freeDims[0]?.item
+      risk: incomplete.length ? '存在未核对公差' : '无异常',
+      suggestion: incomplete.length ? '修正未解析标注后重算' : '无需整改',
+      evidenceItem: incomplete[0] || spec.techNotes[0] || freeDims[0]?.item
     });
   }
 
@@ -1859,48 +1918,54 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
         evidenceItem: noDiaLoc[0].item
       });
     }
+  }
 
-    // R-GDT-04: Datum Reference Frame Validity & Material Condition Modifier (Ⓜ/Ⓛ) Compliance (GB/T 1182-2018)
+  // R-GDT-04: Independent Datum Definition Legality + Frame Reference Validity & Ⓜ/Ⓛ Compliance (GB/T 1182-2018)
+  // Runs whenever EITHER datum definitions OR GDT frames exist (standalone datum O is caught & pinned to its own item ID!)
+  if (spec.gdts.length > 0 || spec.datumsDefined.length > 0) {
     const gdtFrameFails = [];
     const gdtFrameWarns = [];
-    let primaryGdtFrameItem = spec.gdts[0]?.item || spec.datumsDefined[0]?.item;
     const forbiddenLetters = new Set(['I', 'O', 'Q']);
-    const badDefinedLetters = [...definedSet].filter(l => forbiddenLetters.has(l[0]));
-    if (badDefinedLetters.length) {
-      gdtFrameWarns.push(`基准符号使用了国标禁用易混淆字母 [${badDefinedLetters.join(', ')}]（易与 1/0 混淆）`);
+    const badDefinedItems = spec.datumsDefined.filter(d => forbiddenLetters.has(String(d.letter || '')[0]));
+    let primaryGdtFrameItem = badDefinedItems[0]?.item || spec.gdts[0]?.item || spec.datumsDefined[0]?.item;
+
+    if (badDefinedItems.length) {
+      const badLetters = [...new Set(badDefinedItems.map(d => d.letter))];
+      gdtFrameFails.push(`基准符号使用了国标禁用易混淆字母 [${badLetters.join(', ')}]（${stdProfile.gdtStd} 禁用 I/O/Q，易与 1/0 混淆）`);
     }
     for (const g of spec.gdts) {
       if (g.duplicateDatums?.length) {
         gdtFrameFails.push(`公差框「${g.raw}」重复引用了同一基准 [${g.duplicateDatums.join(', ')}]`);
-        primaryGdtFrameItem = g.item;
+        if (!badDefinedItems.length) primaryGdtFrameItem = g.item;
       }
       if (g.datumSlotCount > 3) {
         gdtFrameFails.push(`公差框「${g.raw}」基准级数达 ${g.datumSlotCount} 级（超过第一/第二/第三基准 3 级上限）`);
-        primaryGdtFrameItem = g.item;
+        if (!badDefinedItems.length) primaryGdtFrameItem = g.item;
       }
       if (g.modifier && (g.gdtClass === 'runout' || g.symbol === '▱' || g.symbol === '○' || g.symbol === '⌭')) {
         gdtFrameFails.push(`公差框「${g.raw}」在${g.name}上误用了实体修饰符 ${g.modifier === 'M' ? 'Ⓜ' : 'Ⓛ'}（${stdProfile.gdtStd} 规定形状/跳动公差不得附加 Ⓜ/Ⓛ）`);
-        primaryGdtFrameItem = g.item;
+        if (!badDefinedItems.length) primaryGdtFrameItem = g.item;
       }
       const badRefLetters = g.datums.filter(l => forbiddenLetters.has(l[0]));
       if (badRefLetters.length) {
-        gdtFrameWarns.push(`公差框「${g.raw}」引用了禁用基准字母 [${badRefLetters.join(', ')}]`);
+        gdtFrameFails.push(`公差框「${g.raw}」引用了禁用基准字母 [${badRefLetters.join(', ')}]（${stdProfile.gdtStd} 禁用 I/O/Q）`);
+        if (!badDefinedItems.length) primaryGdtFrameItem = g.item;
       }
     }
     pushIssue({
       ruleId: 'R-GDT-04',
-      title: 'GD&T 基准系合法性（禁用字母/重复基准/级数）与 Ⓜ/Ⓛ 修饰符核验',
+      title: 'GD&T 基准定义与公差框合法性（禁用字母/重复基准/级数）及 Ⓜ/Ⓛ 修饰符核验',
       dimension: '尺寸与几何公差',
       priority: 'P0',
       standardCode: stdProfile.gdtStd,
       status: gdtFrameFails.length ? 'FAIL' : (gdtFrameWarns.length ? 'WARNING' : 'PASS'),
       actualValue: gdtFrameFails.length
         ? gdtFrameFails.join('；')
-        : (gdtFrameWarns.length ? gdtFrameWarns.join('；') : `全部 ${spec.gdts.length} 处公差框基准级数 (≤3)、无重复基准、无 I/O/Q 禁用字母且 Ⓜ/Ⓛ 修饰符使用合规`),
+        : (gdtFrameWarns.length ? gdtFrameWarns.join('；') : `已核验 ${spec.datumsDefined.length} 处基准定义与 ${spec.gdts.length} 处公差框：无 I/O/Q 禁用字母、无重复基准、级数 ≤3 且 Ⓜ/Ⓛ 修饰符使用合规`),
       requiredValue: `${stdProfile.gdtStd}：基准字母禁用 I/O/Q；同一公差框不得重复基准且最多 3 级基准；平面度/圆度/圆柱度/跳动公差禁止附加 Ⓜ/Ⓛ`,
       risk: '基准系非法或修饰符误用会导致三坐标（CMM）无法建立唯一数学约束或实体补偿计算报错',
       suggestion: gdtFrameFails.length || gdtFrameWarns.length
-        ? `请按 ${stdProfile.gdtStd} 清理重复基准、调整非标字母或移除形状/跳动公差上的 Ⓜ/Ⓛ 修饰符`
+        ? `请按 ${stdProfile.gdtStd} 替换禁用基准字母、清理重复基准或移除形状/跳动公差上的 Ⓜ/Ⓛ 修饰符`
         : '无需整改',
       evidenceItem: primaryGdtFrameItem
     });
@@ -1928,6 +1993,7 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       evidenceItem: precisionCyl[0].dim.item
     });
   } else if (spec.roughness.length > 0) {
+    const invalidSurface = spec.roughness.find(r => !Number.isFinite(r.value) || r.param === 'UNSPECIFIED');
     const nonStdRa = spec.roughness.find(r => r.param === 'Ra' && !preferredRa.some(p => Math.abs(p - r.value) < 0.005));
     pushIssue({
       ruleId: 'R-SURF-01',
@@ -1935,19 +2001,26 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       dimension: '材料与工艺',
       priority: 'P0',
       standardCode: 'GB/T 131-2006',
-      status: nonStdRa ? 'WARNING' : 'PASS',
-      actualValue: `已识别 ${spec.roughness.length} 处粗糙度标注：${spec.roughness.map(r => `${r.param} ${r.value}${r.limitType ? ' ' + r.limitType : ''} μm`).join('、')}`,
+      status: invalidSurface ? 'UNKNOWN' : nonStdRa ? 'WARNING' : 'PASS',
+      actualValue: invalidSurface ? `无法确认粗糙度参数或单位：${invalidSurface.raw}` : `已识别 ${spec.roughness.length} 处粗糙度标注：${spec.roughness.map(r => `${r.param} ${r.value}${r.limitType ? ' ' + r.limitType : ''} μm`).join('、')}`,
       requiredValue: 'Ra/Rz 表面粗糙度参数与上限标识须清晰可追溯，Ra 宜选用 GB/T 131 优先数列（0.2, 0.4, 0.8, 1.6, 3.2, 6.3, 12.5 μm）',
-      risk: nonStdRa ? '非优先系列粗糙度数值不利于工艺标准化与粗糙度样块比对' : '无异常',
-      suggestion: nonStdRa ? `建议将 ${nonStdRa.raw} 调整为标准优先值序列` : '无需整改',
-      evidenceItem: (nonStdRa || spec.roughness[0]).item
+      risk: invalidSurface ? '无法提取完整表面结构要求' : nonStdRa ? '非优先系列粗糙度数值不利于工艺标准化与粗糙度样块比对' : '无异常',
+      suggestion: invalidSurface ? '请核对表面粗糙度参数及单位' : nonStdRa ? `建议将 ${nonStdRa.raw} 调整为标准优先值序列` : '无需整改',
+      evidenceItem: (invalidSurface || nonStdRa || spec.roughness[0]).item
     });
 
     // R-FUNC-01: Functional Role Driven Rule — Bearing Seat / Sealing Surface Roughness (GB/T 275 / GB/T 3452.3)
     for (const r of spec.roughness) {
       const role = r.functionalRole || 'UNCONFIRMED';
       const targetDesc = r.targetFeature ? `（关联特征 ${r.targetFeature.featureId}: ${r.targetFeature.dim.raw}）` : '';
-      if (role === 'UNCONFIRMED') {
+      if (['BearingSeat','SealingSurface'].includes(role) &&
+          (r.param !== 'Ra' || !Number.isFinite(r.value) || r.limitType === 'min' || r.unit !== 'μm')) {
+        pushIssue({ruleId:'R-FUNC-01', title:`功能面粗糙度证据不足 ${targetDesc}`, dimension:'功能设计',
+          standardCode:role === 'BearingSeat' ? 'GB/T 275-2015' : 'GB/T 3452.3-2005',
+          status:'UNKNOWN', actualValue:r.raw, requiredValue:'须有可确认的 Ra 上限（μm）',
+          risk:'参数、单位或限值方向不符，无法比较 Ra 上限', suggestion:'请确认原始标注和适用的 Ra 要求',
+          evidenceItem:r.item, confirmTarget:{itemId:r.id,currentRole:role}});
+      } else if (role === 'UNCONFIRMED') {
         pushIssue({
           ruleId: 'R-FUNC-01',
           title: `功能配合面粗糙度上限核验 ${targetDesc}`,
@@ -1955,7 +2028,7 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
           priority: 'P0',
           standardCode: 'GB/T 275-2015',
           status: 'UNKNOWN',
-          actualValue: `${r.param} ${r.value} μm ${targetDesc} · 当前目标表面功能角色未确认`,
+          actualValue: `${r.raw} ${targetDesc} · 当前目标表面功能角色未确认`,
           requiredValue: 'GB/T 275-2015 / GB/T 3452.3：若该圆柱面功能角色为轴承安装面 (BearingSeat) 或动态密封面，则须满足 Ra ≤ 0.8 μm；未确认角色前不得盲目放行 PASS',
           risk: '若该表面实际装配滚动轴承或密封圈且 Ra > 0.8 μm，微观峰谷被压平后会引起轴承内圈松动、微动磨损或渗漏异响',
           suggestion: '请在下方确认该表面的真实工程功能角色，或直接点击「人工通过 / 人工不通过」完成签审判定',
@@ -2317,15 +2390,22 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
     }
   }
 
-  // Summary Metrics (Strictly separating Coverage vs Accuracy / Pass Rate per Chapter 9.2!)
-  const counts = { PASS: 0, FAIL: 0, WARNING: 0, UNKNOWN: 0, NOT_APPLICABLE: 0, APPROVED_EXCEPTION: 0, EXECUTION_ERROR: 0 };
-  for (const r of results) counts[r.status] = (counts[r.status] || 0) + 1;
+  // Summary Metrics (Strictly separating Coverage vs Accuracy / Pass Rate & Released vs Unreleased Advisory Rules!)
+  const counts = { PASS: 0, FAIL: 0, ADVISORY_FAIL: 0, WARNING: 0, UNKNOWN: 0, NOT_APPLICABLE: 0, APPROVED_EXCEPTION: 0, EXECUTION_ERROR: 0 };
+  for (const r of results) {
+    counts[r.status] = (counts[r.status] || 0) + 1;
+    if (r.status === 'FAIL' && r.advisoryOnly) counts.ADVISORY_FAIL += 1;
+  }
+  const blockingFailCount = counts.FAIL - counts.ADVISORY_FAIL;
+  const hasUnreleasedAdvisory = results.some(r => r.advisoryOnly && (r.status === 'FAIL' || r.status === 'WARNING' || r.status === 'UNKNOWN'));
   const applicableTotal = results.length - counts.NOT_APPLICABLE;
   const autoResolved = applicableTotal - counts.UNKNOWN - counts.EXECUTION_ERROR;
   const autoCoveragePct = applicableTotal > 0 ? Math.round((autoResolved / applicableTotal) * 100) : 100;
   const manualDecisionCount = results.filter(r => r.manualDecision).length;
   const elapsedMs = Math.max(1, Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - tStart));
-  const docFingerprint = computeDocFingerprint(edm);
+  const runKey = fingerprint(JSON.stringify([REVIEW_VERSION, docFingerprint,
+    results.map(r => [r.issueKey, r.status, r.advisoryOnly, r.manualDecision, r.staleDecision, r.suggestion])]));
+  const dimensionCount = spec.dimensions.length + incomplete.length;
 
   // Rule-to-Input DependencyIndex (supports V2 Architecture Ch.6.3 / Ch.11.2 incremental change impact analysis)
   const dependencyIndex = {};
@@ -2345,13 +2425,16 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
   return {
     results,
     counts,
+    blockingFailCount,
+    advisoryFailCount: counts.ADVISORY_FAIL,
     applicableTotal,
     autoResolved,
     autoCoveragePct,
+    dimensionCoveragePct: dimensionCount ? Math.round(100 * spec.dimensions.length / dimensionCount) : null,
     manualDecisionCount,
     runMeta: {
-      runId: `RUN-${docFingerprint.slice(3)}-${results.length}`,
-      engineVersion: '2.2.0',
+      runId: `RUN-${docFingerprint.slice(3)}-${runKey.slice(3)}`,
+      engineVersion: REVIEW_VERSION,
       timestamp: new Date().toISOString(),
       docFingerprint,
       elapsedMs,
@@ -2366,7 +2449,8 @@ export function runDesignReview(edm, { exceptions = {}, manualDecisions = {} } =
       partFamilyLabel: ctx.partFamilyLabel,
       applicableStandards: stdProfile.applicableStandards
     },
-    overallGate: counts.FAIL > 0 ? 'REJECT_NEEDS_FIX' : (counts.UNKNOWN > 0 || counts.WARNING > 0 ? 'PENDING_ENGINEER_REVIEW' : 'READY_FOR_SIGN_OFF')
+    // Only released/standard rules trigger automatic REJECT_NEEDS_FIX; unreleased advisory-only rules force PENDING_ENGINEER_REVIEW.
+    overallGate: blockingFailCount > 0 ? 'REJECT_NEEDS_FIX' : ((counts.UNKNOWN > 0 || counts.WARNING > 0 || counts.EXECUTION_ERROR > 0 || hasUnreleasedAdvisory) ? 'PENDING_ENGINEER_REVIEW' : 'READY_FOR_SIGN_OFF')
   };
 }
 
@@ -2918,12 +3002,12 @@ export function computeCompletenessReport(edm, review, preflight = null, context
         fromBox: r.box,
         toBox: r.targetFeature.dim.box,
         page: r.page,
-        label: `${r.param} ${r.value} → ${r.targetFeature.featureId}`
+        label: `${r.raw} → ${r.targetFeature.featureId}`
       });
       relationRecords.push({
         relKey,
         relType: '表面规格 → 适用表面',
-        sourceText: `${r.param} ${r.value} μm`,
+        sourceText: r.raw,
         targetText: `${r.targetFeature.featureId} (${r.targetFeature.dim.raw})`,
         method: isRoleConfirmed ? '已确认功能面关联' : '同页邻近启发式',
         status: (isRoleConfirmed || relConfirm[relKey] === 'confirmed') ? 'confirmed' : 'candidate',
@@ -3160,9 +3244,10 @@ export function exportReviewMarkdown(edm, review, completeness = null) {
     `- **图纸文件**：${m.docName || '未命名图纸'}`,
     `- **零件信息**：${m.partName || '未标'} ｜ 图号：${m.drawingNo || m.partCode || '未标'} ｜ 材料：${m.material || '未标'} ｜ 2D版本：${m.revision || '未标'}${m.rev3D ? ` ｜ 3D版本：${m.rev3D}` : ''} ｜ 页次：${m.sheetPage || '1/1'}`,
     `- **解析预检**：${edm.L1_Observation.primaryMode} ｜ 图幅：${m.sheetSize || '未知'} ｜ 提取条目：${edm.L1_Observation.totalItems} 项 ｜ 零件类型：${edm.L5_Context.partFamilyLabel}`,
+    `- **尺寸解析率**：${review.dimensionCoveragePct == null ? '无可统计尺寸' : review.dimensionCoveragePct + '%'}`,
     `- **综合门禁结论**：${gateText}`,
     `- **本图动态适用标准体系**：${review.standardProfile?.draftingSystem || 'GB/T'} ｜ 零件域：${edm.L5_Context.partFamilyLabel} ｜ 动态挂载依据 ${(review.standardProfile?.applicableStandards || []).length} 项`,
-    `- **审核统计**：不通过 (FAIL) **${c.FAIL}** 项 ｜ 风险提示 (WARNING) **${c.WARNING}** 项 ｜ 待人工确认 (UNKNOWN) **${c.UNKNOWN}** 项 ｜ 通过 (PASS) **${c.PASS}** 项${review.manualDecisionCount ? `（含人工判定 ${review.manualDecisionCount} 项）` : ''} ｜ 规则执行覆盖率 **${review.autoCoveragePct}%**（执行 ${review.results.length} 条）`,
+    `- **审核统计**：阻断 **${review.blockingFailCount}** 项 ｜ 未发布规则提示 **${review.advisoryFailCount}** 项 ｜ 风险提示 (WARNING) **${c.WARNING}** 项 ｜ 待人工确认 (UNKNOWN) **${c.UNKNOWN}** 项 ｜ 通过 (PASS) **${c.PASS}** 项${review.manualDecisionCount ? `（含人工判定 ${review.manualDecisionCount} 项）` : ''} ｜ 规则执行覆盖率 **${review.autoCoveragePct}%**（执行 ${review.results.length} 条）`,
     ``
   ];
 
@@ -3262,7 +3347,8 @@ export function exportReviewMarkdown(edm, review, completeness = null) {
   }
 
   const sections = [
-    ['一、必改问题（不通过 · FAIL）', review.results.filter(r => r.status === 'FAIL')],
+    ['一、阻断问题', review.results.filter(r => r.status === 'FAIL' && !r.advisoryOnly)],
+    ['未发布规则提示（供复核，不直接判退）', review.results.filter(r => r.status === 'FAIL' && r.advisoryOnly)],
     ['二、风险提示与工艺预警（WARNING）', review.results.filter(r => r.status === 'WARNING')],
     ['三、信息缺失与待人工确认项（UNKNOWN）', review.results.filter(r => r.status === 'UNKNOWN')],
     ['四、例外放行项（APPROVED_EXCEPTION）', review.results.filter(r => r.status === 'APPROVED_EXCEPTION')],
@@ -3274,6 +3360,7 @@ export function exportReviewMarkdown(edm, review, completeness = null) {
     lines.push(`## ${heading}（${list.length} 项）`, ``);
     for (const [idx, r] of list.entries()) {
       lines.push(`### ${idx + 1}. [${r.ruleId}] ${r.title}`);
+      if (r.advisoryOnly) lines.push(`- 待审依据 ${r.ruleSourceFile} v${r.ruleSourceVersion}（${r.ruleApprovalStatus}）`);
       lines.push(`- **审核维度**：${r.dimension} ｜ **依据规范**：${r.standard.code}（${r.standard.title}）`);
       lines.push(`- **实际设计值**：${r.actualValue}`);
       lines.push(`- **规范/规则要求**：${r.requiredValue}`);

@@ -3,16 +3,17 @@ import {
   STANDARDS_INDEX, REVIEW_STATES, FUNCTIONAL_ROLES,
   buildEDM, runDesignReview, evaluateShaftHoleFit, evaluateToleranceStackup, runVersionDiffReview, exportReviewMarkdown,
   formatDimLimitDesc, computeCompletenessReport, fmtMm, fmtSignedMm
-} from './review-engine.js?v=20261216a';
-import { exportSubgraphAsJsonLd, exportSubgraphAsTurtle } from './ontology-kg.js?v=20261216a';
+} from './review-engine.js?v=20261227a';
+import { exportSubgraphAsJsonLd, exportSubgraphAsTurtle } from './ontology-kg.js?v=20261227a';
 import { createKGExplorer } from './kg-explorer.js?v=20261216a';
 import {
   LLM_PROVIDER_PRESETS, loadLLMConfig, saveLLMConfig, clearLLMConfig, isLLMConfigured,
   buildDrawingSystemPrompt, captureDrawingImagesForVLM, callLLMChat,
+  discoverMcpTools, runAgenticLLMChat,
   runVlmFallbackExtraction, recognizeRegionWithVLM, renderChatMarkdown,
   assessSemanticMatchHealth, loadLearnedAliasProfiles, saveLearnedAliasRule,
   clearLearnedAliasProfiles, applyLearnedAliases, runSemanticNormalizationWithLLM
-} from './llm-assistant.js?v=20261216a';
+} from './llm-assistant.js?v=20261227a';
 import {
   parseStepModel, stepDataToWorkbenchItems, parseDfmPresentation,
   runThreeSourceCrossCheck, compareStepModels, createStepWireframeViewer
@@ -298,7 +299,7 @@ function paintMarks(){
     const occupied=[],html=[];
     for(const r of sorted){
       const b=r.box,curr=selectedReviewId===r.id,cx=(b[0]+b[2]/2)*w,cy=(b[1]+b[3]/2)*h;
-      const cls='rev-'+r.status;
+      const cls='rev-'+(r.status==='FAIL'&&r.advisoryOnly?'WARNING':r.status);
       if(!curr&&z<1.7){
         if(r.status==='PASS'&&occupied.length>=4)continue;
         if(occupied.some(([x,y])=>Math.abs(cx-x)<w*.10&&Math.abs(cy-y)<h*.10))continue;
@@ -664,7 +665,7 @@ function renderReviewPane(){
   if(!currentReview)return;
   const c=currentReview.counts;
   $('reviewSummaryBar').innerHTML=
-    `<div class="rsumcell fail"><small>不通过</small><b>${c.FAIL||0}</b></div>`+
+    `<div class="rsumcell fail"><small>阻断 / 待审提示</small><b>${currentReview.blockingFailCount} / ${currentReview.advisoryFailCount}</b></div>`+
     `<div class="rsumcell warn"><small>风险提示</small><b>${c.WARNING||0}</b></div>`+
     `<div class="rsumcell unk"><small>待确认</small><b>${c.UNKNOWN||0}</b></div>`+
     `<div class="rsumcell cov"><small>覆盖率</small><b>${currentReview.autoCoveragePct}%</b></div>`;
@@ -694,7 +695,8 @@ function renderReviewPane(){
     return;
   }
   $('reviewList').innerHTML=filtered.map(r=>{
-    const stInfo=REVIEW_STATES[r.status]||REVIEW_STATES.UNKNOWN;
+    const stInfo=r.advisoryOnly && r.status==='FAIL'
+      ? {...REVIEW_STATES.WARNING,label:'待审提示'} : REVIEW_STATES[r.status]||REVIEW_STATES.UNKNOWN;
     const mKey=esc(r.issueKey||r.id);
     const manualHtml=r.status==='UNKNOWN'
       ?`<div class="rcmanual">
@@ -708,9 +710,9 @@ function renderReviewPane(){
             <button type="button" class="locbtn sec" data-manual-clear="${mKey}">↺ 撤销判定</button>
           </div>`
         :'');
-    return `<article class="rcard st-${r.status} ${selectedReviewId===r.id?'active':''}" data-revcard="${esc(r.id)}">
+    return `<article class="rcard st-${stInfo.code} ${selectedReviewId===r.id?'active':''}" data-revcard="${esc(r.id)}">
       <div class="rctop">
-        <span class="stpill ${r.status}">${stInfo.label}</span>
+        <span class="stpill ${stInfo.code}">${stInfo.label}</span>
         <span class="rulecode">${esc(r.ruleId)}</span>
         <strong style="font-size:13.5px;flex:1">${esc(r.title)}</strong>
       </div>
@@ -804,17 +806,18 @@ function renderDetailedReport(){
     ${stdStripHtml}
     ${ontStripHtml}
     <div class="repkpis">
-      <div class="repkpi k-fail"><small>必改不通过 (FAIL)</small><strong>${c.FAIL||0}</strong></div>
+      <div class="repkpi k-fail"><small>阻断 / 待审提示</small><strong>${currentReview.blockingFailCount} / ${currentReview.advisoryFailCount}</strong></div>
       <div class="repkpi k-warn"><small>风险与工艺预警 (WARNING)</small><strong>${c.WARNING||0}</strong></div>
       <div class="repkpi k-unk"><small>待人工确认 (UNKNOWN)</small><strong>${c.UNKNOWN||0}</strong></div>
       <div class="repkpi k-pass"><small>已通过项 (PASS)</small><strong>${c.PASS||0}</strong></div>
-      <div class="repkpi"><small>规则自动覆盖率</small><strong>${currentReview.autoCoveragePct}%</strong></div>
+      <div class="repkpi"><small>规则覆盖率 · 尺寸解析 ${currentReview.dimensionCoveragePct==null?'—':currentReview.dimensionCoveragePct+'%'}</small><strong>${currentReview.autoCoveragePct}%</strong></div>
     </div>`;
   const jb=$('jumpOntologyBtn');if(jb)jb.onclick=()=>activateReportTab('ontology',false);
   const jkg=$('jumpKgVisualBtn');if(jkg)jkg.onclick=()=>activateReportTab('kggraph',false);
 
   const renderIssueBox=(r,idx)=>{
-    const stInfo=REVIEW_STATES[r.status]||REVIEW_STATES.UNKNOWN;
+    const stInfo=r.advisoryOnly && r.status==='FAIL'
+      ? {...REVIEW_STATES.WARNING,label:'待审提示'} : REVIEW_STATES[r.status]||REVIEW_STATES.UNKNOWN;
     const stdTag=formatStdBadge(r.standard);
     const mKey=esc(r.issueKey||r.id);
 
@@ -824,7 +827,7 @@ function renderDetailedReport(){
       .map(ev=>`<button class="locbtn" data-loc-rev="${esc(r.id)}" data-loc-item="${esc(ev.id||'')}" title="点击回到画布放大定位该处">📍 定位原图：${esc((ev.label||'')+(ev.value?' '+ev.value:'')).slice(0,26)}</button>`)
       .join('');
 
-    let ctrlHtml='';
+    let ctrlHtml=r.advisoryOnly?`<small>待审依据 ${esc(r.ruleSourceFile)} v${esc(r.ruleSourceVersion)} · ${esc(r.ruleApprovalStatus)}</small>`:'';
     if(r.confirmTarget){
       const opts=FUNCTIONAL_ROLES.map(fr=>`<option value="${fr.id}" ${fr.id===r.confirmTarget.currentRole?'selected':''}>${esc(fr.label)}</option>`).join('');
       ctrlHtml+=`<label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#234f82;font-weight:600">确认表面工程功能角色：<select data-role-item="${esc(r.confirmTarget.itemId)}" style="padding:4px 8px;border:1px solid #9dbce0;border-radius:5px;background:#fff">${opts}</select></label>`;
@@ -843,18 +846,18 @@ function renderDetailedReport(){
         <button type="button" class="locbtn sec" data-manual-clear="${mKey}">↺ 恢复待确认</button>
       </span>`;
     }
-    if(r.status==='FAIL'||r.status==='WARNING'){
-      ctrlHtml+=`<button class="locbtn sec" data-approve-exc="${esc(r.ruleId)}">登记偏离放行</button>`;
+    if((r.autoStatus==='FAIL'||r.autoStatus==='WARNING') && r.status!=='APPROVED_EXCEPTION' && !r.advisoryOnly){
+      ctrlHtml+=`<button class="locbtn sec" data-approve-exc="${mKey}">登记偏离放行</button>`;
     }else if(r.status==='APPROVED_EXCEPTION'){
-      ctrlHtml+=`<button class="locbtn sec" data-clear-exc="${esc(r.ruleId)}">撤销偏离放行</button>`;
+      ctrlHtml+=`<button class="locbtn sec" data-clear-exc="${mKey}">撤销偏离放行</button>`;
     }
     ctrlHtml+=`<button class="locbtn sec" data-ask-rev="${esc(r.id)}" title="调用大模型针对该审核项深度解读与生成改图话术">💬 问 AI 怎么改</button>`;
 
     const manualPill=r.manualDecision?`<span class="manual-badge ${r.manualDecision.status==='PASS'?'pass':'fail'}">人工判定</span>`:'';
-    return `<article class="issuebox st-${r.status}">
+    return `<article class="issuebox st-${stInfo.code}">
       <div class="issuehead">
         <div class="issuehead-left">
-          <span class="stpill ${r.status}">${stInfo.label} (${r.status})</span>
+          <span class="stpill ${stInfo.code}">${stInfo.label} (${r.advisoryOnly?'待审':r.status})</span>
           ${manualPill}
           <span class="rulecode">${esc(r.ruleId)} · ${esc(r.dimension)}</span>
           <h4>${idx+1}. ${esc(r.title)}</h4>
@@ -874,7 +877,8 @@ function renderDetailedReport(){
     </article>`;
   };
 
-  const fails=currentReview.results.filter(r=>r.status==='FAIL');
+  const fails=currentReview.results.filter(r=>r.status==='FAIL'&&!r.advisoryOnly);
+  const advisory=currentReview.results.filter(r=>r.status==='FAIL'&&r.advisoryOnly);
   const warns=currentReview.results.filter(r=>r.status==='WARNING');
   const unks=currentReview.results.filter(r=>r.status==='UNKNOWN');
   const excs=currentReview.results.filter(r=>r.status==='APPROVED_EXCEPTION');
@@ -883,6 +887,9 @@ function renderDetailedReport(){
   const chunks=[];
   if(fails.length){
     chunks.push(`<div class="repsec"><h3 class="repsec-title"><span class="secnum fail">FAIL · ${fails.length} 项</span>一、必改问题（有充分证据判定不合规）</h3>${fails.map(renderIssueBox).join('')}</div>`);
+  }
+  if(advisory.length){
+    chunks.push(`<div class="repsec"><h3 class="repsec-title">未发布规则提示 · ${advisory.length} 项（仅供复核）</h3>${advisory.map(renderIssueBox).join('')}</div>`);
   }
   if(warns.length){
     chunks.push(`<div class="repsec"><h3 class="repsec-title"><span class="secnum warn">WARNING · ${warns.length} 项</span>二、风险预警与制图/工艺提示</h3>${warns.map(renderIssueBox).join('')}</div>`);
@@ -893,7 +900,7 @@ function renderDetailedReport(){
   if(excs.length){
     chunks.push(`<div class="repsec"><h3 class="repsec-title"><span class="secnum pass">EXCEPTION · ${excs.length} 项</span>四、已登记偏离批准放行项</h3>${excs.map(renderIssueBox).join('')}</div>`);
   }
-  if(!fails.length&&!warns.length&&!unks.length){
+  if(!fails.length&&!advisory.length&&!warns.length&&!unks.length){
     chunks.push(`<div class="issuebox"><h4>未发现必改问题或风险项</h4><p style="margin:0;font-size:13.5px;color:#3d5342">当前图纸已通过全部 ${passes.length} 项自动化常规规范核验。</p></div>`);
   }
   if(passes.length){
@@ -937,7 +944,9 @@ function handleAuditActions(e){
     e.stopPropagation();
     const ik=decBtn.dataset.issueKey,st=decBtn.dataset.manualDecide;
     if(ik&&(st==='PASS'||st==='FAIL')){
-      manualDecisions[ik]={status:st,decidedAt:new Date().toISOString()};
+      const issue=currentReview.results.find(r=>r.issueKey===ik);
+      if(!issue || issue.autoStatus!=='UNKNOWN')return;
+      manualDecisions[ik]={scope:issue.decisionScope,status:st,decidedAt:new Date().toISOString()};
       recomputeReviewAndEDM();persist();
       const [rid]=ik.split('::');
       captureFeedbackEvent({
@@ -962,15 +971,20 @@ function handleAuditActions(e){
   }
   const excBtn=e.target.closest('[data-approve-exc]');
   if(excBtn){
-    const rid=excBtn.dataset.approveExc;
-    const note=prompt(`请输入规则 ${rid} 的偏离批准单号或专家签审说明：`,'ECN-2026-偏离放行');
+    const ik=excBtn.dataset.approveExc;
+    const issue=currentReview.results.find(r=>r.issueKey===ik);
+    if(!issue)return;
+    const rid=issue.ruleId;
+    const note=prompt(`仅批准当前项 ${rid}（${issue.evidenceLabel}），请输入偏离批准单号或专家签审说明，有效期 90 天`,'');
     if(note&&note.trim()){
-      ruleExceptions[rid]=note.trim();recomputeReviewAndEDM();persist();
+      const validUntil=new Date(Date.now()+90*86400000).toISOString();
+      ruleExceptions[ik]={scope:issue.decisionScope,note:note.trim(),validUntil};
+      recomputeReviewAndEDM();persist();
       captureFeedbackEvent({
         event_type:'rule_exception',
         category:'D_PROJECT_EXCEPTION',
-        valid_until:new Date(Date.now()+90*86400000).toISOString().slice(0,10),
-        payload:{rule_id:rid,reason:note.trim(),material:currentEDM?.L2_Specifications?.metadata?.material||'',ecn_ref:note.trim()}
+        valid_until:validUntil.slice(0,10),
+        payload:{rule_id:rid,issue_key:ik,reason:note.trim(),material:currentEDM?.L2_Specifications?.metadata?.material||'',ecn_ref:note.trim()}
       });
       toast(`已登记 ${rid} 偏离放行（含 90 天衰减有效期）并写入本地记忆`);
     }
@@ -2307,7 +2321,54 @@ $('file').onchange=e=>upload(e.target.files[0]);
 for(const event of ['dragover','drop'])document.addEventListener(event,e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();if(event==='drop')upload(e.dataTransfer.files[0]);}});
 $('recognize').onclick=()=>runExtractAndAudit(true);
 
-// --- Interactive Knowledge Graph, LLM Engineering Chat & Rescue Modal Wiring ---
+// --- Interactive Knowledge Graph, LLM Engineering Chat, MCP Tool Discovery & Rescue Modal Wiring ---
+let mcpDiscoveryState=null;
+
+async function refreshMcpStatusUI(force=false){
+  const pill=$('mcpStatusPill');
+  const pop=$('mcpToolsPopover');
+  mcpDiscoveryState=await discoverMcpTools(force);
+  const tools=mcpDiscoveryState?.tools||[];
+  const corpus=mcpDiscoveryState?.corpus||{};
+  const isSrv=mcpDiscoveryState?.mode==='mcp_server';
+  if(pill){
+    pill.classList.toggle('live',isSrv);
+    pill.textContent=isSrv
+      ?`🟢 MCP ${tools.length}工具 · ${corpus.total_indexed||0}条库`
+      :`🟡 本地兜底 ${tools.length}工具`;
+  }
+  if(pop){
+    const bd=corpus.breakdown||{};
+    const bdStr=Object.entries(bd).map(([k,v])=>`${k}:${v}`).join(' · ');
+    pop.innerHTML=`<div class="mcp-pop-head">
+      <b>${isSrv?'🔌 本地 MCP Server 已连接':'🟡 浏览器离线工具兜底模式'}</b>
+      <small>${esc(mcpDiscoveryState?.serverInfo?.name||'')} v${esc(mcpDiscoveryState?.serverInfo?.version||'2.2')} · 索引 ${corpus.total_indexed||0} 条${corpus.poc_kb_mounted?'（含 PoC 全文规则库）':''}</small>
+      ${bdStr?`<div class="mcp-pop-bd">${esc(bdStr)}</div>`:''}
+    </div>
+    <div class="mcp-pop-list">${tools.map(t=>`<div class="mcp-pop-item"><code>${esc(t.name)}</code><span>${esc((t.description||'').slice(0,78))}…</span></div>`).join('')}</div>`;
+  }
+}
+
+function renderToolTracesHtml(traces=[]){
+  if(!traces?.length)return '';
+  return `<div class="mcp-trace-list">${traces.map(t=>{
+    const stCls=t.status==='running'?'run':(t.status==='error'?'err':'ok');
+    const trLabel=t.transport==='mcp_server'?'MCP':'本地';
+    return `<details class="mcp-trace-card ${stCls}">
+      <summary>
+        <span class="mcp-trace-dot ${stCls}"></span>
+        <code class="mcp-tname">${esc(t.tool)}</code>
+        <span class="mcp-tsum">${esc(t.summary||'')}</span>
+        <span class="mcp-tmeta">${trLabel}${t.elapsed_ms?` · ${t.elapsed_ms}ms`:''}</span>
+      </summary>
+      <div class="mcp-tbody">
+        <div><b>入参：</b><code>${esc(JSON.stringify(t.args||{}))}</code></div>
+        ${t.resultPreview?`<pre>${esc(t.resultPreview)}</pre>`:''}
+      </div>
+    </details>`;
+  }).join('')}</div>`;
+}
+
 function syncApiStatusUI(){
   const ok=isLLMConfigured(llmConfig);
   const dot=$('apiStatusDot');
@@ -2329,20 +2390,23 @@ function renderChatMessages(){
   if(!hist.length){
     const configured=isLLMConfigured(llmConfig);
     const m=currentEDM?.L2_Specifications?.metadata||{};
+    const mcpCnt=mcpDiscoveryState?.tools?.length||7;
+    const idxCnt=mcpDiscoveryState?.corpus?.total_indexed||0;
     box.innerHTML=`<div class="chat-msg assistant">
       <div class="chat-role">🤖 图析 AI 审图专家 ${configured?`· <code>${esc(llmConfig.model)}</code>`:'· 待配置 API'}</div>
       <div class="chat-bubble">
-        <p>您好！我已自动挂载当前图纸 <b>${esc(data.name||'未加载')}</b> 的完整工程上下文（零件：<b>${esc(m.partName||'—')}</b>，提取明细 <b>${data.items.length}</b> 项，V2 本体多跳子图与全部审核规则结果）。</p>
-        <p>${configured?'您可以直接点击上方快捷提问，或输入任何关于<b>公差合规、DRB 企标条款、O形圈预拉伸计算、历史失效案例、改图话术</b>的问题；回答中的规则号与条目号均可直接点击定位左侧原图！':'请先点击右上角或此面板的 <b>「⚙️ API」</b> 填入您的大模型 API Key（支持 DeepSeek、阿里云百炼千问 VL、硅基流动、OpenAI、GLM、Gemini、Claude 等）。'}</p>
+        <p>您好！我已自动挂载当前图纸 <b>${esc(data.name||'未加载')}</b> 的完整工程上下文（零件：<b>${esc(m.partName||'—')}</b>，提取明细 <b>${data.items.length}</b> 项），并已接入 <b>MCP 工具集（${mcpCnt} 个工具${idxCnt?` · ${idxCnt} 条全量知识库索引`:''}）</b>。</p>
+        <p>${configured?'除当前图纸外，您还可以直接追问<b>全库任意零件/DRB/国标全文条款、ISO 286 极限配合验算、1D 尺寸链叠加或历史失效案例</b>——我将按需自主调用 MCP 工具并展示可追溯的调用轨迹！':'请先点击右上角或此面板的 <b>「⚙️ API」</b> 填入您的大模型 API Key（支持 DeepSeek、阿里云百炼千问 VL、硅基流动、OpenAI、GLM、Gemini、Claude 等）。'}</p>
       </div>
     </div>`;
     return;
   }
   box.innerHTML=hist.map(msg=>{
     if(msg.role==='user'){
-      return `<div class="chat-msg user"><div class="chat-role">工程师${msg.withVision?' · 👁️ 含原图画面':''}</div><div class="chat-bubble"><p>${esc(msg.content)}</p></div></div>`;
+      return `<div class="chat-msg user"><div class="chat-role">工程师${msg.withVision?' · 👁️ 含原图画面':''}${msg.withMcp?' · 🔌 MCP':''}</div><div class="chat-bubble"><p>${esc(msg.content)}</p></div></div>`;
     }
-    return `<div class="chat-msg assistant"><div class="chat-role">🤖 AI 审图专家 · <code>${esc(msg.model||llmConfig.model)}</code></div><div class="chat-bubble">${renderChatMarkdown(msg.content||'思考中…')}</div></div>`;
+    const tracesHtml=renderToolTracesHtml(msg.traces);
+    return `<div class="chat-msg assistant"><div class="chat-role">🤖 AI 审图专家 · <code>${esc(msg.model||llmConfig.model)}</code></div>${tracesHtml}<div class="chat-bubble">${renderChatMarkdown(msg.content||'思考中…')}</div></div>`;
   }).join('');
   box.scrollTop=box.scrollHeight;
 }
@@ -2360,9 +2424,12 @@ async function askAssistantQuestion(questionText,forceVision=false){
   if(chatAbortCtrl){toast('正在生成回答中，可点击停止后再提问');return;}
 
   const useVision=Boolean(forceVision||$('chatAttachVision')?.checked);
+  const useMcp=$('chatEnableMcp')?$('chatEnableMcp').checked:true;
+  if(useMcp&&!mcpDiscoveryState)await refreshMcpStatusUI();
+
   const hist=getChatHistory();
-  hist.push({role:'user',content:q,withVision:useVision});
-  const aiMsg={role:'assistant',content:'正在结合图纸解析档案与 V2 本体图谱分析…',model:llmConfig.model};
+  hist.push({role:'user',content:q,withVision:useVision,withMcp:useMcp});
+  const aiMsg={role:'assistant',content:useMcp?'正在分析问题并按需路由 MCP 工具与全量知识库…':'正在结合图纸解析档案与 V2 本体图谱分析…',model:llmConfig.model,traces:[]};
   hist.push(aiMsg);
   renderChatMessages();
 
@@ -2391,16 +2458,24 @@ async function askAssistantQuestion(questionText,forceVision=false){
       stepData:activeStepData,
       dfmData:activeDfmData,
       threeSourceReport:currentThreeSource,
-      recalledPrecedents:currentRecalledPrecedents
+      recalledPrecedents:currentRecalledPrecedents,
+      mcpToolsEnabled:useMcp,
+      mcpToolNames:(mcpDiscoveryState?.tools||[]).map(t=>t.name)
     });
     const reqMessages=hist.slice(0,-1).slice(-10).map(m=>({role:m.role,content:m.content}));
     aiMsg.content='';
-    const reply=await callLLMChat({
+    const res=await runAgenticLLMChat({
       config:llmConfig,
       systemPrompt:sysPrompt,
       messages:reqMessages,
       images:imgs,
+      enableMcp:useMcp,
       signal:chatAbortCtrl.signal,
+      onToolTrace:(traces)=>{
+        aiMsg.traces=traces;
+        if(!aiMsg.content)aiMsg.content=`已触发 ${traces.length} 次 MCP 工具调用，正在融合检索与计算结果生成回答…`;
+        renderChatMessages();
+      },
       onToken:(_delta,full)=>{
         aiMsg.content=full;
         const bubbles=$('chatMessages')?.querySelectorAll('.chat-msg.assistant .chat-bubble');
@@ -2411,7 +2486,8 @@ async function askAssistantQuestion(questionText,forceVision=false){
         }
       }
     });
-    aiMsg.content=reply||aiMsg.content||'（模型返回内容为空）';
+    aiMsg.traces=res.traces||aiMsg.traces||[];
+    aiMsg.content=res.text||aiMsg.content||'（模型返回内容为空）';
   }catch(err){
     if(err.name==='AbortError')aiMsg.content=(aiMsg.content||'')+'\n\n*（已手动停止生成）*';
     else aiMsg.content=`⚠️ **调用大模型接口失败**：${err.message||err}\n\n请点击「⚙️ API」检查 Base URL、API Key 与模型名称是否匹配（如使用“附带原图视觉”，请确保选用支持图像的模型如 \`qwen-vl-max\` / \`gpt-4o\` / \`gemini-2.5-pro\`）。`;
@@ -2856,10 +2932,17 @@ function bindDemoStudioEvents(){
 
 async function boot(){
   bindDemoStudioEvents();
+  $('mcpStatusPill')?.addEventListener('click',()=>{
+    const pop=$('mcpToolsPopover');
+    if(!pop)return;
+    pop.hidden=!pop.hidden;
+    if(!pop.hidden)refreshMcpStatusUI(true);
+  });
   await loadDemoConfigOnBoot();
   renderRuleCatalog();
   initIntegratedWorkbenchModules();
   refreshMemoryStatus();
+  refreshMcpStatusUI();
   setBusy(true,'正在载入工作台…');
   try{
     const defaultKey=await loadPreset('flange');

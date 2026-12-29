@@ -287,8 +287,8 @@ E-0285,JC-R-GREASE-RUBBER,derivedFrom,源自依据条款,JC-CASE-11,ontology,CON
 E-0286,JC-R-GREASE-RUBBER,appliesToFamily,规则适用系列,JC-FAMILY-V28,ontology,CONFIRMED,,
 E-0287,JC-R-GREASE-RUBBER,appliesToPart,规则约束零件,JC-PART-BUFFER,ontology,CONFIRMED,,
 E-0288,JC-R-GREASE-RUBBER,checksMaterialGrade,规则校验牌号,JC-MAT-NBR,ontology,CONFIRMED,,
-E-0289,JC-R-SEAL-NBR,verifiedPass,推理评审通过,JC-PARTREV-SMALL,inferred,DERIVED,JC-R-SEAL-NBR,本体图模式推理 PASS：V28 小 O 环 材料 JC-MAT-NBR == DRB 要求 JC-MAT-NBR（完全确认）
-E-0290,JC-R-SEAL-NBR,verifiedPass,推理评审通过,JC-PARTREV-MID,inferred,DERIVED,JC-R-SEAL-NBR,本体图模式推理 PASS：中 O 环 材料 JC-MAT-NBR == DRB 要求 JC-MAT-NBR（图栏材质一致（系列归属按历史案例候选关联，待BOM终审））
+E-0289,JC-R-SEAL-NBR,verifiedPass,推理评审通过,JC-PARTREV-SMALL,inferred,DERIVED,JC-R-SEAL-NBR,本体图模式推理 PASS：V28 小 O 环（已确认归属 V28）材料 JC-MAT-NBR == DRB 要求 JC-MAT-NBR
+E-0290,JC-R-SEAL-NBR,blockedMissingEvidence,缺证阻断待补,JC-PARTREV-MID,inferred,DERIVED,JC-R-SEAL-NBR,本体保守阻断 UNKNOWN：中 O 环 图栏材质 JC-MAT-NBR 与 DRB 要求一致，但 belongsToFamily(V28) 为 CANDIDATE，须 BOM 确认归属后放行
 E-0291,JC-R-GEARBOX-MATERIAL,verifiedNotApplicable,推理判定不适用,JC-PARTREV-HOUSING,inferred,DERIVED,JC-R-GEARBOX-MATERIAL,本体身份消歧：DW303101 为金属大壳 (BDJ3+ZM)，非塑料齿轮盒 (PBT+GF30%)，判定 NOT_APPLICABLE
 E-0292,JC-R-DYNAMIC-SEAL-RA,blockedMissingEvidence,缺证阻断待补,JC-FEAT-GEAR-PHI27,inferred,UNVERIFIED_GAP,JC-R-DYNAMIC-SEAL-RA,缺 V28 斜齿轮现行版图纸、装配剖面及 ECN231030004 原件
 E-0293,JC-R-SEAL-FIT,blockedMissingEvidence,缺证阻断待补,JC-FEAT-GEAR-BORE,inferred,UNVERIFIED_GAP,JC-R-SEAL-FIT,缺斜齿轮内孔图纸与沟槽尺寸链，无法计算压缩率上下界

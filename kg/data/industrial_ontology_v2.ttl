@@ -1393,7 +1393,7 @@ hz:JC-R-GREASE-RUBBER hz:appliesToFamily hz:JC-FAMILY-V28 .
 hz:JC-R-GREASE-RUBBER hz:appliesToPart hz:JC-PART-BUFFER .
 hz:JC-R-GREASE-RUBBER hz:checksMaterialGrade hz:JC-MAT-NBR .
 hz:JC-R-SEAL-NBR hz:verifiedPass hz:JC-PARTREV-SMALL .
-hz:JC-R-SEAL-NBR hz:verifiedPass hz:JC-PARTREV-MID .
+hz:JC-R-SEAL-NBR hz:blockedMissingEvidence hz:JC-PARTREV-MID .
 hz:JC-R-GEARBOX-MATERIAL hz:verifiedNotApplicable hz:JC-PARTREV-HOUSING .
 hz:JC-R-DYNAMIC-SEAL-RA hz:blockedMissingEvidence hz:JC-FEAT-GEAR-PHI27 .
 hz:JC-R-SEAL-FIT hz:blockedMissingEvidence hz:JC-FEAT-GEAR-BORE .

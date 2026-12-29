@@ -5,16 +5,16 @@
       "target_id": "JC-PARTREV-SMALL",
       "target_label": "V28 小 O 环 · Rev 1.5",
       "outcome": "PASS",
-      "reasoning_path": "JC-PART-SMALL(SealingRing) -> hasPartRevision -> JC-PARTREV-SMALL -> hasMaterialSpecification -> JC-SPEC-SMALL -> specifiesGrade -> JC-MAT-NBR",
+      "reasoning_path": "JC-PART-SMALL(SealingRing) -> hasPartRevision -> JC-PARTREV-SMALL -> CONFIRMED belongsToFamily(V28) -> specifiesGrade -> JC-MAT-NBR",
       "note": "完全确认"
     },
     {
       "rule_id": "JC-R-SEAL-NBR",
       "target_id": "JC-PARTREV-MID",
       "target_label": "中 O 环 · Rev 1.0 (206126A)",
-      "outcome": "PASS",
-      "reasoning_path": "JC-PART-MID(SealingRing) -> hasPartRevision -> JC-PARTREV-MID -> hasMaterialSpecification -> JC-SPEC-MID -> specifiesGrade -> JC-MAT-NBR",
-      "note": "图栏材质一致（系列归属按历史案例候选关联，待BOM终审）"
+      "outcome": "UNKNOWN",
+      "reasoning_path": "JC-PART-MID(SealingRing) -> hasPartRevision -> JC-PARTREV-MID -> CANDIDATE belongsToFamily(V28) -> blockedMissingEvidence",
+      "note": "材质一致但系列归属仅为候选关联，按保守原则阻断待 BOM 终审"
     },
     {
       "rule_id": "JC-R-GEARBOX-MATERIAL",

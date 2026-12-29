@@ -8,3 +8,5 @@ __pycache__/
 node_modules/
 kg/candidates/snapshots/
 kg/candidates/.sandbox_*/
+technical-docs/
+mentor-docs/

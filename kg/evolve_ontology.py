@@ -21,6 +21,7 @@ CLI Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -115,15 +116,15 @@ def bump_patch(ver: str) -> str:
     return ".".join(str(x) for x in parts)
 
 
-def sync_kg_to_browser_js() -> int:
-    kg = load_json(DATA_DIR / "unified_kg_v2.json")
+def sync_kg_to_browser_js(data_dir: Path = DATA_DIR, js_path: Path | None = None) -> int:
+    kg = load_json(data_dir / "unified_kg_v2.json")
     compact = json.dumps(kg, ensure_ascii=False, separators=(",", ":"))
-    js_path = REPO / "docs" / "ontology-kg.js"
-    lines = js_path.read_text(encoding="utf-8").splitlines()
+    target_js = js_path or (REPO / "docs" / "ontology-kg.js")
+    lines = target_js.read_text(encoding="utf-8").splitlines()
     if len(lines) < 4 or not lines[3].startswith("export const UNIFIED_KG_V2 = "):
-        raise RuntimeError("Unexpected structure in docs/ontology-kg.js line 4")
+        raise RuntimeError(f"Unexpected structure in {target_js} line 4")
     lines[3] = f"export const UNIFIED_KG_V2 = {compact};"
-    js_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    target_js.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return len(compact)
 
 
@@ -530,9 +531,66 @@ def _apply_proposal_to_dir(prop: dict, kg_dir: Path, bump_version: bool = False)
     return {"detail": applied_detail, "new_version": new_version}
 
 
-# ---------------------------------------------------------------------------
-# 5. Isolated 3-Gate Sandbox Verification
-# ---------------------------------------------------------------------------
+def compute_proposal_hash(prop: dict) -> str:
+    canonical = json.dumps(
+        {
+            "change_type": prop.get("change_type"),
+            "target_module": prop.get("target_module"),
+            "target_level": prop.get("target_level"),
+            "changes": prop.get("changes"),
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def _verify_proposal_effect_in_sandbox(prop: dict, sb_kg: dict, tmp_repo: Path, node_bin: str | None) -> tuple[bool, str]:
+    """Verify the candidate proposal actually took observable effect inside the sandbox build + runtime."""
+    ct = prop.get("change_type")
+    ch = prop.get("changes") or {}
+    ents = {e["id"]: e for e in sb_kg.get("entities", [])}
+
+    if ct == "add_material_grade":
+        eid = (ch.get("entity") or {}).get("id")
+        if not eid or eid not in ents:
+            return False, f"沙箱产物中未找到新增材料实体 {eid}"
+        return True, f"已证实新增受控材料 {eid} 已进入沙箱编译图谱与前端运行时"
+
+    if ct == "add_material_alias":
+        cid = ch.get("canonical_id")
+        raw_a = ch.get("raw")
+        if not cid or cid not in ents:
+            return False, f"沙箱产物中找不到别名目标实体 {cid}"
+        if raw_a not in (ents[cid].get("aliases") or []):
+            return False, f"沙箱产物目标实体 {cid} 未包含新别名 {raw_a}"
+        if node_bin:
+            chk_js = (
+                "import { resolveMaterialGrade } from './docs/ontology-kg.js';"
+                f"const r = resolveMaterialGrade({json.dumps(raw_a)});"
+                "console.log(JSON.stringify(r?.entity?.id || null));"
+            )
+            r_js = subprocess.run([node_bin, "--input-type=module", "-e", chk_js], cwd=str(tmp_repo), capture_output=True, text=True)
+            resolved = json.loads(r_js.stdout.strip()) if r_js.returncode == 0 and r_js.stdout.strip() else None
+            if resolved != cid:
+                return False, f"沙箱 JS 运行时未能将别名 {raw_a} 解析为 {cid}（实测: {resolved}）"
+        return True, f"已证实沙箱编译图谱与 JS 运行时均可将「{raw_a}」解析至 {cid}"
+
+    if ct == "add_qudt_unit_alias":
+        raw_u = ch.get("raw_unit")
+        curie = ch.get("target_qudt_curie")
+        unit_obj = (sb_kg.get("qudt") or {}).get("units", {}).get(curie)
+        if not unit_obj or raw_u not in (unit_obj.get("aliases") or []):
+            return False, f"沙箱产物未在 {curie} 中写入单位别名 {raw_u}"
+        return True, f"已证实 QUDT 单位别名「{raw_u}」→ {curie} 在沙箱中生效"
+
+    if ct == "add_ontology_class":
+        cls_id = (ch.get("class") or {}).get("id")
+        if not any(c.get("id") == cls_id for c in (sb_kg.get("tbox") or {}).get("classes", [])):
+            return False, f"沙箱 TBox 中未找到新增类 {cls_id}"
+        return True, f"已证实新增本体类 {cls_id} 已进入沙箱 TBox"
+
+    return False, f"未知提案类型无法验证生效: {ct}"
 def run_sandbox_gatekeeper(proposal_id: str) -> dict:
     prop_path = PROPOSALS_DIR / f"{proposal_id}.json"
     if not prop_path.exists():
@@ -589,22 +647,59 @@ def run_sandbox_gatekeeper(proposal_id: str) -> dict:
                 err_txt = (v_res.stderr if v_res else b_res.stderr) or (v_res.stdout if v_res else b_res.stdout)
                 gates.append({"gate": "Gate 1 · L1–L4 / IOF / QUDT / TTL 严格校验", "status": "FAIL", "detail": err_txt.strip()[-300:]})
 
-        # Gate 2: Node.js Track B Deterministic Rule & IOF/QUDT Benchmark
+        # Gate 2: Node.js Track B Deterministic Rule & IOF/QUDT Benchmark (TRUE sandbox isolation!)
         node_bin = find_node_bin()
+        blocked_missing_runtime = False
         if overall_pass and node_bin:
-            t_res = subprocess.run([node_bin, str(REPO / "scripts" / "evaluate.mjs"), "--track-b"], capture_output=True, text=True)
+            # Copy lightweight JS runtime + evaluate.mjs into sandbox and sync sandbox KG into tmp_repo/docs/ontology-kg.js
+            tmp_docs = tmp_repo / "docs"
+            tmp_scripts = tmp_repo / "scripts"
+            tmp_docs.mkdir(parents=True, exist_ok=True)
+            tmp_scripts.mkdir(parents=True, exist_ok=True)
+            for js_file in (REPO / "docs").glob("*.js"):
+                shutil.copy2(js_file, tmp_docs / js_file.name)
+            shutil.copy2(REPO / "scripts" / "evaluate.mjs", tmp_scripts / "evaluate.mjs")
+            if (REPO / "docs" / "vendor").exists():
+                os.symlink(REPO / "docs" / "vendor", tmp_docs / "vendor")
+            sync_kg_to_browser_js(data_dir=tmp_kg / "data", js_path=tmp_docs / "ontology-kg.js")
+
+            t_res = subprocess.run(
+                [node_bin, str(tmp_scripts / "evaluate.mjs"), "--track-b"],
+                cwd=str(tmp_repo),
+                capture_output=True,
+                text=True,
+            )
             if t_res.returncode == 0:
                 summary_ln = [ln for ln in t_res.stdout.splitlines() if "Track B 汇总" in ln]
                 gates.append({
-                    "gate": "Gate 2 · Track B 规则与工程计算盲测",
+                    "gate": "Gate 2 · 隔离沙箱 Track B 规则与工程计算盲测",
                     "status": "PASS",
-                    "detail": summary_ln[-1].strip() if summary_ln else "Track B 全部通过",
+                    "detail": (summary_ln[-1].strip() if summary_ln else "Track B 全部通过") + "（已同步沙箱新编译 KG 至隔离运行时）",
                 })
             else:
                 overall_pass = False
-                gates.append({"gate": "Gate 2 · Track B 规则与工程计算盲测", "status": "FAIL", "detail": (t_res.stderr or t_res.stdout).strip()[-300:]})
+                gates.append({"gate": "Gate 2 · 隔离沙箱 Track B 规则与工程计算盲测", "status": "FAIL", "detail": (t_res.stderr or t_res.stdout).strip()[-300:]})
+
+            # Gate 2.5: Proposal-specific observable effect assertion inside sandbox
+            if overall_pass:
+                sb_kg_final = load_json(tmp_kg / "data" / "unified_kg_v2.json", {}) or {}
+                eff_ok, eff_detail = _verify_proposal_effect_in_sandbox(prop, sb_kg_final, tmp_repo, node_bin)
+                if not eff_ok:
+                    overall_pass = False
+                gates.append({
+                    "gate": "Gate 2.5 · 提案生效专属断言",
+                    "status": "PASS" if eff_ok else "FAIL",
+                    "detail": eff_detail,
+                })
         elif overall_pass:
-            gates.append({"gate": "Gate 2 · Track B 规则与工程计算盲测", "status": "WARNING", "detail": "未检测到 Node.js，跳过 CLI Track B"})
+            # STRICT GOVERNANCE: Missing Node.js MUST BLOCK promotion — NEVER emit SANDBOX_PASSED with skipped required gate!
+            overall_pass = False
+            blocked_missing_runtime = True
+            gates.append({
+                "gate": "Gate 2 · 隔离沙箱 Track B 规则与工程计算盲测",
+                "status": "BLOCKED",
+                "detail": "未检测到 Node.js，必需的 Gate 2 回归与 JS 生效验证无法执行，已阻断晋升！",
+            })
 
         # Gate 3: Impact Diff Summary
         diff_summary = {
@@ -615,18 +710,20 @@ def run_sandbox_gatekeeper(proposal_id: str) -> dict:
         }
         gates.append({
             "gate": "Gate 3 · 图谱规模与零回归影响分析",
-            "status": "PASS" if overall_pass else "FAIL",
-            "detail": f"类 {diff_summary['classes_delta']:+d} | 关系 {diff_summary['relations_delta']:+d} | 实体 {diff_summary['entities_delta']:+d} | 三元组 {diff_summary['edges_delta']:+d}（0 孤立节点，0 回归）",
+            "status": "PASS" if overall_pass else ("BLOCKED" if blocked_missing_runtime else "FAIL"),
+            "detail": f"类 {diff_summary['classes_delta']:+d} | 关系 {diff_summary['relations_delta']:+d} | 实体 {diff_summary['entities_delta']:+d} | 三元组 {diff_summary['edges_delta']:+d}",
         })
 
     report = {
         "tested_at": now_iso(),
         "passed": overall_pass,
+        "blocked": blocked_missing_runtime,
+        "tested_changes_hash": compute_proposal_hash(prop),
         "gates": gates,
         "impact_diff": diff_summary,
     }
     prop["sandbox_report"] = report
-    prop["status"] = "SANDBOX_PASSED" if overall_pass else "SANDBOX_FAILED"
+    prop["status"] = "SANDBOX_PASSED" if overall_pass else ("SANDBOX_BLOCKED" if blocked_missing_runtime else "SANDBOX_FAILED")
     save_json(prop_path, prop)
     return prop
 
@@ -640,7 +737,12 @@ def approve_proposal(proposal_id: str, actor: str = "领域专家", note: str = 
         raise FileNotFoundError(f"找不到提案: {proposal_id}")
     prop = load_json(prop_path)
     if prop.get("status") != "SANDBOX_PASSED":
-        raise RuntimeError(f"红线拦截：提案 {proposal_id} 当前状态为 {prop.get('status')}，必须先通过三道沙箱门禁 (SANDBOX_PASSED) 才能审批合入！")
+        raise RuntimeError(f"红线拦截：提案 {proposal_id} 当前状态为 {prop.get('status')}，必须先通过全部沙箱门禁 (SANDBOX_PASSED) 才能审批合入！")
+    sb_rep = prop.get("sandbox_report") or {}
+    expected_hash = sb_rep.get("tested_changes_hash")
+    current_hash = compute_proposal_hash(prop)
+    if not expected_hash or expected_hash != current_hash:
+        raise RuntimeError(f"红线拦截：提案 {proposal_id} 内容在沙箱验证后发生变更（tested={expected_hash} vs current={current_hash}），须重新运行沙箱验证！")
 
     apply_info = _apply_proposal_to_dir(prop, ROOT, bump_version=True)
 

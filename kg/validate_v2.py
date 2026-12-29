@@ -45,6 +45,17 @@ def main():
         for req in schema["properties"]["tbox"]["required"]:
             check(req in kg["tbox"], f"Missing required tbox key: {req}")
 
+    for rule in kg.get("rules", []):
+        if rule.get("approval_status") == "APPROVED_RELEASED_RULE":
+            instant = datetime.fromisoformat(str(rule.get("approved_at")).replace("Z", "+00:00"))
+            check(instant.tzinfo is not None and instant <= datetime.now(timezone.utc),
+                  f"Invalid approval timestamp for {rule.get('rule_id')}")
+            check(rule.get("release_manifest_verified") is True and rule.get("authorization") == "production"
+                  and rule.get("release_state") == "released" and bool(rule.get("source_rule_version"))
+                  and rule["source_rule_version"] == rule.get("approved_version")
+                  and bool(str(rule.get("approver") or "").strip()) and bool(rule.get("approved_at")),
+                  f"Invalid release metadata for {rule.get('rule_id')}")
+
     namespaces = kg["tbox"]["namespaces"]
     qudt_units = kg["tbox"]["qudt_units"]
     qudt_qks = kg["tbox"]["qudt_quantity_kinds"]
@@ -124,8 +135,9 @@ def main():
     check(("JC-PART-HELICAL-GEAR", "hasMaterialSpecification", "JC-SPEC-DRB-V28-GEAR") in edge_set, "Missing Part -> MaterialSpecification link")
     check(("JC-FEAT-SMALL-SECTION", "hasDimensionSpecification", "JC-DIM-SMALL-SECTION") in edge_set, "Missing Feature -> DimensionSpecification link")
     check(("JC-SHEET-SMALL", "hasAnnotation", "JC-ANN-SMALL") in edge_set, "Missing Sheet -> Annotation link")
-    check(("JC-R-SEAL-NBR", "verifiedPass", "JC-PARTREV-SMALL") in edge_set, "Missing inferred PASS for small O-ring")
-    check(("JC-R-SEAL-NBR", "verifiedPass", "JC-PARTREV-MID") in edge_set, "Missing inferred PASS for mid O-ring")
+    check(("JC-R-SEAL-NBR", "verifiedPass", "JC-PARTREV-SMALL") in edge_set, "Missing inferred PASS for confirmed small O-ring")
+    check(("JC-R-SEAL-NBR", "blockedMissingEvidence", "JC-PARTREV-MID") in edge_set, "Mid O-ring with CANDIDATE family must be blockedMissingEvidence (not auto PASS)")
+    check(("JC-R-SEAL-NBR", "verifiedPass", "JC-PARTREV-MID") not in edge_set, "Mid O-ring with CANDIDATE family must NOT be inferred verifiedPass")
     check(("JC-R-GEARBOX-MATERIAL", "verifiedNotApplicable", "JC-PARTREV-HOUSING") in edge_set, "Missing NOT_APPLICABLE disambiguation for metal housing")
     check(("JC-DIM-SMALL-SECTION", "hasUnit", "QUDT-UNIT-MILLIM") in edge_set, "Missing QUDT Unit binding for dimension")
     check(qudt_bound_count >= 8, f"Expected >= 8 QUDT-normalized quantity entities, found {qudt_bound_count}")

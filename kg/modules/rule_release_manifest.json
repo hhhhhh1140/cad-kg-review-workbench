@@ -1,0 +1,5 @@
+{
+  "manifest_version": "1.0.0",
+  "policy": "A released rule requires a matching source version, approval=approved, release_state=released, authorization=production, a named approver and an ISO 8601 approved_at timestamp with timezone no later than the build. Other rules are advisory only.",
+  "released_rules": {}
+}

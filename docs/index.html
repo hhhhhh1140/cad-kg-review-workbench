@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261218a"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#182425"><title>图析 · CAD 图纸智能审图 · 知识图谱与大模型工作台</title><meta name="description" content="纯浏览器端上传 CAD 工程图 PDF，融合 V2 工程本体交互式知识图谱、API 大模型审图问答与模糊扫描图四级兜底解析引擎。"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css?v=20261225a"></head>
 <body>
 <header class="top">
   <div class="brand" id="brandLogoTrigger" title="连点 3 次可快速打开演示后台设置"><img src="mark.svg" width="32" height="32" alt=""><strong id="brandTitleText">图析</strong></div>
@@ -383,14 +383,18 @@
       </div>
     </div>
     <div class="chat-statusbar">
-      <label class="chat-vision-chk" title="勾选后会将当前页高清工程图一并传给多模态模型（需模型支持视觉，如 qwen-vl-max / gpt-4o / gemini）">
-        <input type="checkbox" id="chatAttachVision"> 👁️ 附带当前图纸画面（多模态）
+      <label class="chat-vision-chk" title="开启后大模型可自主调用本地 MCP 工具检索全量知识库、遍历多跳本体并精确验算 ISO 286 公差与 1D 尺寸链">
+        <input type="checkbox" id="chatEnableMcp" checked> 🔌 MCP 工具与全库 RAG
       </label>
-      <span class="chat-tip-mini">点击回答引用可定位左侧原图</span>
+      <label class="chat-vision-chk" title="勾选后会将当前页高清工程图一并传给多模态模型（需模型支持视觉，如 qwen-vl-max / gpt-4o / gemini）">
+        <input type="checkbox" id="chatAttachVision"> 👁️ 附带图纸画面
+      </label>
+      <button type="button" id="mcpStatusPill" class="mcp-pill" title="点击查看已发现的 MCP 工具与知识库索引统计">MCP 探测中…</button>
     </div>
+    <div id="mcpToolsPopover" class="mcp-popover" hidden></div>
     <div class="chat-starters" id="chatStarters">
       <button type="button" class="starter-chip" data-q="请总结当前图纸的核心零件参数、料号变体，并按优先级列出需要整改的必改问题与风险项。">📋 总结参数与必改问题</button>
-      <button type="button" class="starter-chip" data-q="请结合 V2 工程本体知识图谱，解读当前零件的总成 BOM 归属、企业标准 DRB 约束以及关联的历史失效案例风险。">🕸️ 解读本体推理与失效护栏</button>
+      <button type="button" class="starter-chip" data-q="请调用知识库检索工具，查询摇窗电机 V28/578 系列 O形圈与斜齿轮的 DRB 企标要求及 EPDM 历史失效原因，并用 ISO 286 工具精确核算 ⌀12 H7/h6 的极限间隙。">🔌 调 MCP 查全库+算公差</button>
       <button type="button" class="starter-chip" data-q="针对当前检出的 FAIL / WARNING / UNKNOWN 规则项，请逐条给出可直接落地的改图建议或需补交的验证文件清单。">🛠️ 逐条给出改图与补证方案</button>
       <button type="button" class="starter-chip" data-vision="1" data-q="请结合附带的工程图原图画面与已提取明细，复核标题栏、关键公差与技术要求是否有遗漏或模糊存疑之处。">👁️ 多模态视觉复核原图</button>
     </div>
@@ -468,5 +472,5 @@
 </div>
 
 <div id="toast" role="status"></div>
-<script type="module" src="app.js?v=20261218a"></script>
+<script type="module" src="app.js?v=20261227a"></script>
 </body></html>

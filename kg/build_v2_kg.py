@@ -14,6 +14,21 @@ MODULES_DIR = ROOT / "modules"
 DATA_DIR = ROOT / "data"
 
 
+def verified_release(entry, source):
+    if not isinstance(entry, dict) or not source:
+        return False
+    try:
+        approved_at = datetime.fromisoformat(str(entry.get("approved_at", "")).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return (entry.get("approval") == "approved" and entry.get("release_state") == "released"
+            and entry.get("authorization") == "production"
+            and isinstance(entry.get("approver"), str) and bool(entry["approver"].strip())
+            and approved_at.tzinfo is not None and approved_at <= datetime.now(timezone.utc)
+            and entry.get("version") == source.get("source_rule_version")
+            and entry.get("version") not in (None, "", "0.0.0"))
+
+
 def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
@@ -654,7 +669,35 @@ def build():
     add_edge("JC-CASE-578-PA66", "affectsPart", "JC-PART-HELICAL-GEAR", origin="extracted", evidence_refs=["JC-EV-HISTORY-HEADER"])
     add_edge("JC-CAUSE-PA66", "relatesToMaterial", "JC-MAT-PA66-GF15", origin="extracted", evidence_refs=["JC-EV-HISTORY-HEADER"])
 
-    # --- I. Graph-Pattern Review Rules ---
+    # --- I. Graph-Pattern Review Rules (Governance bound to PoC知识库/rules/*.json + formal release manifest!) ---
+    poc_rule_gov: dict[str, dict] = {}
+    poc_rules_dir = SRC_ROOT / "rules"
+    if poc_rules_dir.exists():
+        for rf in sorted(poc_rules_dir.glob("*.json")):
+            rdata = load_json(rf)
+            for rr in rdata.get("rules", []):
+                rr_id = rr.get("rule_id")
+                if not rr_id:
+                    continue
+                gov = rr.get("governance") or {}
+                exe = rr.get("execution") or {}
+                poc_rule_gov[rr_id] = {
+                    "source_rule_file": f"PoC知识库/rules/{rf.name}",
+                    "source_rule_version": rr.get("version") or "0.0.0",
+                    "approval": gov.get("approval") or "pending",
+                    "authorization": gov.get("authorization") or "candidate_only",
+                    "release_state": gov.get("release_state") or "unreleased",
+                    "owner": gov.get("owner"),
+                    "executable_in_poc_kb": bool(exe.get("enabled", False)),
+                    "governance_issues": [
+                        i.get("reason") for i in (gov.get("issues") or []) if isinstance(i, dict) and i.get("reason")
+                    ],
+                }
+
+    manifest_path = MODULES_DIR / "rule_release_manifest.json"
+    manifest_data = load_json(manifest_path) if manifest_path.exists() else {}
+    released_map = (manifest_data or {}).get("released_rules") or {}
+
     rules = [
         {"rule_id": "JC-R-SEAL-NBR", "label": "规则：V28 密封圈材料应为 NBR", "source_node": "JC-CLAUSE-DRB-5.7.2.2", "family_id": "JC-FAMILY-V28", "target_class": "SealingRing", "target_part": "JC-PART-SEALING-RING", "expected_grade": "JC-MAT-NBR", "mode": "graph_pattern_executable", "scope_desc": "本体图模式：(belongsToFamily=V28 ∧ isA=SealingRing) → specifiesGrade=JC-MAT-NBR"},
         {"rule_id": "JC-R-GEARBOX-MATERIAL", "label": "规则：V28 塑料齿轮盒材料应为 PBT+GF30%", "source_node": "JC-CLAUSE-DRB-5.1.3.1", "family_id": "JC-FAMILY-V28", "target_class": "Housing", "target_part": "JC-PART-GEARBOX-HOUSING", "expected_grade": "JC-MAT-PBT-GF30", "mode": "graph_pattern_executable", "scope_desc": "按零件本体身份仅约束塑料齿轮盒，自动与金属大壳消歧"},
@@ -672,10 +715,45 @@ def build():
     for r in rules:
         rid = r["rule_id"]
         note = src_notes.get(rid, {})
+        pg = poc_rule_gov.get(rid, {})
+        rel = released_map.get(rid) or {}
+        is_formally_released = verified_release(rel, pg)
+        if is_formally_released:
+            approval_status = "APPROVED_RELEASED_RULE"
+            release_state = "released"
+            authorization = rel.get("authorization") or "production"
+            ent_origin = "confirmed"
+        else:
+            auth = pg.get("authorization") or "candidate_only"
+            approval_status = "POC_UNRELEASED_PENDING" if auth == "poc_only" else "CANDIDATE_PENDING_REVIEW"
+            release_state = pg.get("release_state") or "unreleased"
+            authorization = auth
+            ent_origin = "extracted"
+
+        gov_meta = {
+            "approval_status": approval_status,
+            "release_state": release_state,
+            "authorization": authorization,
+            "source_rule_version": pg.get("source_rule_version") or "0.0.0",
+            "source_rule_file": pg.get("source_rule_file") or "kg/modules/rule_release_manifest.json",
+            "executable_in_poc_kb": bool(pg.get("executable_in_poc_kb", False)) if not is_formally_released else True,
+            "governance_issues": pg.get("governance_issues") or [],
+            "release_manifest_verified": is_formally_released,
+        }
+        if is_formally_released:
+            gov_meta.update(approved_version=rel["version"], approver=rel["approver"].strip(),
+                            approved_at=rel["approved_at"])
+        r.update(gov_meta)
+
         add_entity(
             rid, "ReviewRule", r["label"],
-            origin="confirmed",
-            attributes={"execution_mode": r["mode"], "condition": note.get("condition", r["scope_desc"]), "scope": r["scope_desc"]},
+            origin=ent_origin,
+            attributes={
+                "execution_mode": r["mode"],
+                "condition": note.get("condition", r["scope_desc"]),
+                "scope": r["scope_desc"],
+                **gov_meta,
+            },
             evidence_refs=note.get("evidence_refs", ["JC-EV-DRB-MATERIAL"]),
         )
         add_edge(rid, "derivedFrom", r["source_node"], origin="ontology", evidence_refs=note.get("evidence_refs", []))
@@ -692,34 +770,54 @@ def build():
         return cls_id == target_cls or any(is_subclass(p, target_cls) for p in parent_map.get(cls_id, []))
 
     out_edges = defaultdict(list)
+    edge_records = defaultdict(list)
     for e in edges:
         out_edges[(e["subject_id"], e["predicate_id"])].append(e["object_id"])
+        edge_records[(e["subject_id"], e["predicate_id"])].append(e)
 
     inference_results = []
     for part_id, ent in list(entities.items()):
         if not is_subclass(ent["class_id"], "SealingRing"):
             continue
         for rev_id in out_edges.get((part_id, "hasPartRevision"), []):
-            if "JC-FAMILY-V28" not in out_edges.get((rev_id, "belongsToFamily"), []):
+            fam_recs = [er for er in edge_records.get((rev_id, "belongsToFamily"), []) if er["object_id"] == "JC-FAMILY-V28"]
+            if not fam_recs:
                 continue
+            fam_confirmed = any(er.get("validation_status", "CONFIRMED") == "CONFIRMED" for er in fam_recs)
             specs = out_edges.get((rev_id, "hasMaterialSpecification"), [])
             grades = [g for s in specs for g in out_edges.get((s, "specifiesGrade"), [])]
-            if grades == ["JC-MAT-NBR"]:
-                status_note = "完全确认" if part_id == "JC-PART-SMALL" else "图栏材质一致（系列归属按历史案例候选关联，待BOM终审）"
+            if grades == ["JC-MAT-NBR"] and fam_confirmed:
                 add_edge(
                     "JC-R-SEAL-NBR", "verifiedPass", rev_id,
                     origin="inferred", validation_status="DERIVED",
                     rule_id="JC-R-SEAL-NBR",
-                    evidence_refs=["JC-EV-DRB-MATERIAL", "JC-EV-SMALL-MAT" if part_id == "JC-PART-SMALL" else "JC-EV-MID-MAT"],
-                    note=f"本体图模式推理 PASS：{ent['label']} 材料 {grades[0]} == DRB 要求 JC-MAT-NBR（{status_note}）",
+                    evidence_refs=["JC-EV-DRB-MATERIAL", "JC-EV-SMALL-MAT"],
+                    note=f"本体图模式推理 PASS：{ent['label']}（已确认归属 V28）材料 {grades[0]} == DRB 要求 JC-MAT-NBR",
                 )
                 inference_results.append({
                     "rule_id": "JC-R-SEAL-NBR",
                     "target_id": rev_id,
                     "target_label": entities[rev_id]["label"],
                     "outcome": "PASS",
-                    "reasoning_path": f"{part_id}(SealingRing) -> hasPartRevision -> {rev_id} -> hasMaterialSpecification -> {specs[0]} -> specifiesGrade -> JC-MAT-NBR",
-                    "note": status_note,
+                    "reasoning_path": f"{part_id}(SealingRing) -> hasPartRevision -> {rev_id} -> CONFIRMED belongsToFamily(V28) -> specifiesGrade -> JC-MAT-NBR",
+                    "note": "完全确认",
+                })
+            elif grades == ["JC-MAT-NBR"] and not fam_confirmed:
+                # Candidate family association (e.g. mid O-ring): NEVER infer PASS; mark blockedMissingEvidence until BOM confirms scope!
+                add_edge(
+                    "JC-R-SEAL-NBR", "blockedMissingEvidence", rev_id,
+                    origin="inferred", validation_status="DERIVED",
+                    rule_id="JC-R-SEAL-NBR",
+                    evidence_refs=["JC-EV-DRB-MATERIAL", "JC-EV-MID-MAT", "JC-EV-HISTORY-7"],
+                    note=f"本体保守阻断 UNKNOWN：{ent['label']} 图栏材质 {grades[0]} 与 DRB 要求一致，但 belongsToFamily(V28) 为 CANDIDATE，须 BOM 确认归属后放行",
+                )
+                inference_results.append({
+                    "rule_id": "JC-R-SEAL-NBR",
+                    "target_id": rev_id,
+                    "target_label": entities[rev_id]["label"],
+                    "outcome": "UNKNOWN",
+                    "reasoning_path": f"{part_id}(SealingRing) -> hasPartRevision -> {rev_id} -> CANDIDATE belongsToFamily(V28) -> blockedMissingEvidence",
+                    "note": "材质一致但系列归属仅为候选关联，按保守原则阻断待 BOM 终审",
                 })
 
     add_edge(
@@ -817,22 +915,38 @@ def build():
         )
         if se.get("reuse_level"):
             entities[se["id"]]["reuse_level"] = se["reuse_level"]
+    dangling_seed_edges = []
     for sed in MODULE_SEED_EDGES:
-        if sed["subject_id"] in entities and sed["object_id"] in entities:
-            add_edge(
-                sed["subject_id"], sed["predicate_id"], sed["object_id"],
-                origin=sed.get("origin", "ontology"),
-                validation_status=sed.get("validation_status", "CONFIRMED"),
-                note=sed.get("note", "审批合入本体演进边"),
-            )
+        s_id = sed.get("subject_id")
+        o_id = sed.get("object_id")
+        if s_id not in entities or o_id not in entities:
+            dangling_seed_edges.append(f"{s_id} -[{sed.get('predicate_id')}]-> {o_id}")
+            continue
+        add_edge(
+            s_id, sed["predicate_id"], o_id,
+            origin=sed.get("origin", "ontology"),
+            validation_status=sed.get("validation_status", "CONFIRMED"),
+            note=sed.get("note", "审批合入本体演进边"),
+        )
+    if dangling_seed_edges:
+        raise ValueError(f"STRICT BUILD ERROR: 检测到 {len(dangling_seed_edges)} 条悬空 seed_edges 指向不存在的实体: {'; '.join(dangling_seed_edges[:5])}")
     alias_mem_path = ROOT / "memory" / "semantic_aliases.json"
     if alias_mem_path.exists():
         alias_mem = load_json(alias_mem_path)
+        bad_aliases = []
         for ma in alias_mem.get("material_aliases", []):
             cid = ma.get("canonical_id")
             raw_a = ma.get("raw")
-            if cid in entities and raw_a and raw_a not in entities[cid]["aliases"]:
+            if not cid or cid not in entities:
+                bad_aliases.append(f"{raw_a} -> {cid} (target missing)")
+                continue
+            if entities[cid].get("class_id") != "MaterialGrade":
+                bad_aliases.append(f"{raw_a} -> {cid} (expected MaterialGrade, got {entities[cid].get('class_id')})")
+                continue
+            if raw_a and raw_a not in entities[cid]["aliases"]:
                 entities[cid]["aliases"].append(raw_a)
+        if bad_aliases:
+            raise ValueError(f"STRICT BUILD ERROR: semantic_aliases.json 存在 {len(bad_aliases)} 条无效或类型不匹配的别名目标: {'; '.join(bad_aliases[:5])}")
 
     # --- Q. Bind QUDT Unit Nodes & Standardized QuantityValues to Specification Entities ---
     cls_reuse_map = {c["id"]: c["reuse_level"] for c in CLASSES}
@@ -949,7 +1063,7 @@ def build():
     cls_iof = {c["id"]: c.get("iof_uri", "") for c in CLASSES}
     rel_zh = {r["id"]: r["label_zh"] for r in RELATIONS}
     with open(DATA_DIR / "kg_nodes.csv", "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["id", "label", "class_id", "class_zh", "reuse_level", "iof_uri", "qudt_unit", "origin", "aliases"])
         for e in entities.values():
             w.writerow([
@@ -959,7 +1073,7 @@ def build():
                 e["origin"], "|".join(e["aliases"]),
             ])
     with open(DATA_DIR / "kg_edges.csv", "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(["id", "subject_id", "predicate_id", "predicate_zh", "object_id", "origin", "validation_status", "rule_id", "note"])
         for ed in edges:
             w.writerow([ed["id"], ed["subject_id"], ed["predicate_id"], rel_zh[ed["predicate_id"]], ed["object_id"], ed["origin"], ed["validation_status"], ed["rule_id"] or "", ed["note"]])

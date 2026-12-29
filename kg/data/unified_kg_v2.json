@@ -20,7 +20,7 @@
   "meta": {
     "version": "2.1.0",
     "title": "精成电机研发设计评审知识图谱 (L1-L4 模块化 · IOF Core + QUDT v2.1)",
-    "generated_at": "2026-12-18T12:02:49+08:00",
+    "generated_at": "2026-12-26T10:17:35+08:00",
     "standards_aligned": [
       "ISO/IEC 21838-2 (BFO 2020)",
       "IOF Core & IOF Maintenance (Industrial Ontologies Foundry)",
@@ -4407,11 +4407,21 @@
       "class_id": "ReviewRule",
       "label": "规则：V28 密封圈材料应为 NBR",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "graph_pattern_executable",
         "condition": "已确认系列、零件身份及图纸版本后，图栏受控材料 ID 应为 JC-MAT-NBR（NBR）。",
-        "scope": "本体图模式：(belongsToFamily=V28 ∧ isA=SealingRing) → specifiesGrade=JC-MAT-NBR"
+        "scope": "本体图模式：(belongsToFamily=V28 ∧ isA=SealingRing) → specifiesGrade=JC-MAT-NBR",
+        "approval_status": "POC_UNRELEASED_PENDING",
+        "release_state": "unreleased",
+        "authorization": "poc_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "DRB 版本记录 A2 与封面 A0 并存。当前隔离评审锁定收到的文件快照。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-DRB-MATERIAL",
@@ -4430,11 +4440,21 @@
       "class_id": "ReviewRule",
       "label": "规则：V28 塑料齿轮盒材料应为 PBT+GF30%",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "graph_pattern_executable",
         "condition": "核对 V28 齿轮盒材料 PBT+GF30%。",
-        "scope": "按零件本体身份仅约束塑料齿轮盒，自动与金属大壳消歧"
+        "scope": "按零件本体身份仅约束塑料齿轮盒，自动与金属大壳消歧",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "缺齿轮盒正式图纸与版本映射。客户大壳图材料是 BDJ3+ZM，需独立识别两个零件。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-DRB-GEARBOX",
@@ -4448,11 +4468,21 @@
       "class_id": "ReviewRule",
       "label": "规则：V28 齿轮盒轴间中心距 33.6±0.05",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "missing_drawing_gap",
         "condition": "轴间尺寸 33.6 ±0.05 mm，区间 33.55～33.65 mm。",
-        "scope": "缺塑料齿轮盒图纸，保守输出 UNKNOWN"
+        "scope": "缺塑料齿轮盒图纸，保守输出 UNKNOWN",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "缺齿轮盒图、标注目标和轴系对应。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-DRB-CENTER"
@@ -4464,11 +4494,21 @@
       "class_id": "ReviewRule",
       "label": "规则：V28 小O环预拉伸与压缩率核对",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "missing_drawing_gap",
         "condition": "基于确认后的装配界面与图纸公差计算预拉伸与压缩，并匹配 DRB §5.7.4 的相应条件。",
-        "scope": "小O环 Ø2.00±0.05 与 7.40±0.15 已入图，缺斜齿轮内孔图"
+        "scope": "小O环 Ø2.00±0.05 与 7.40±0.15 已入图，缺斜齿轮内孔图",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "小 O 环图在册。对应斜齿轮图、装配关系及适用表项缺证。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-DRB-RING-FUNCTION",
@@ -4484,11 +4524,21 @@
       "class_id": "ReviewRule",
       "label": "规则：V28 斜齿轮 Ø27 动态密封面 Ra 0.3~2.5",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "missing_drawing_gap",
         "condition": "失效库记录斜齿轮中 O 环安装的 Ø27 动态密封面 Ra 0.3～2.5。保留为历史设计候选。",
-        "scope": "缺斜齿轮现行版图纸及 ECN231030004 原件，保守输出 UNKNOWN"
+        "scope": "缺斜齿轮现行版图纸及 ECN231030004 原件，保守输出 UNKNOWN",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-HISTORY.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "缺斜齿轮图、装配位置证明、目标表面的 Ra 及 ECN231030004 原件。中 O 环图在册。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-HISTORY-7",
@@ -4502,11 +4552,21 @@
       "class_id": "ReviewRule",
       "label": "规则：V28 大壳注记5 浸水无冒泡试验",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "missing_test_gap",
         "condition": "固定大壳之后浸水观察，接受条件为不能冒泡。",
-        "scope": "图纸要求已绑定双变体 303101A/303102A，缺实物试验记录"
+        "scope": "图纸要求已绑定双变体 303101A/303102A，缺实物试验记录",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-HOUSING.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "原图要求已核对。缺适用的零件试验条件及试验记录。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-HOUSING-LEAK",
@@ -4519,11 +4579,21 @@
       "class_id": "ReviewRule",
       "label": "规则：均质材料六类禁用物质限量",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "missing_test_gap",
         "condition": "铅、汞、六价铬、PBB、PBDE 各 ≤0.1% 质量分数，镉 ≤0.01%（分别为 1000、100 mg/kg）。",
-        "scope": "已关联三张实图主材与大壳镀层线索，缺均质材料分解与 RoHS 检测报告"
+        "scope": "已关联三张实图主材与大壳镀层线索，缺均质材料分解与 RoHS 检测报告",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-TOX.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "零件材料标注在册。缺均质层分解、物质数据、车型与豁免依据。DRB 中 RoHS 摘要不用于本条。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-TOX-SCOPE",
@@ -4543,11 +4613,21 @@
       "class_id": "ReviewRule",
       "label": "规则：目标 IP 代码与外壳型式验证",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "missing_test_gap",
         "condition": "按项目目标 IP 代码明确两位特征数字及字母。第一位须同时验证防止接近危险部件与防止固体异物进入（第 5、12、13 章）。第二位依第 6、14 章、项目构型及产品接受条件，检查进水是否造成有害影响。",
-        "scope": "区分零件级漏气试验与 GB/T 4208 整机 IP 型式试验"
+        "scope": "区分零件级漏气试验与 GB/T 4208 整机 IP 型式试验",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-IP.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "缺项目目标 IP、被试总成配置及相应型式试验。大壳无冒泡试验限于零件级。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-IP-SCOPE",
@@ -4569,11 +4649,21 @@
       "class_id": "ReviewRule",
       "label": "规则：电动车窗防夹力 ≤100N 与回缩",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "missing_test_gap",
         "condition": "在适用上边缘且开口从 200 mm 到 4 mm 范围内，夹紧力大于 100 N 前应回缩。测量工具刚度（10±0.5）N/mm。",
-        "scope": "需 M1 车型系统级力-位移及回缩试验证据"
+        "scope": "需 M1 车型系统级力-位移及回缩试验证据",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-PINCH.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "缺整车/系统配置、试验工况和力—位移原始记录。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-PINCH-SCOPE",
@@ -4590,11 +4680,21 @@
       "class_id": "ReviewRule",
       "label": "规则：EMC 辐射发射与抗扰度核定",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "scope_confirmation_pending",
         "condition": "限值依 GB 34660-2017 §4.5、4.6。试验依 GB/T 18655-2018 附录 I.4 ALSE，按窄带待机及宽带电动/馈电条件。",
-        "scope": "GB/T 18488 面向驱动电机，摇窗电机项目适用性及引用标准待确认"
+        "scope": "GB/T 18488 面向驱动电机，摇窗电机项目适用性及引用标准待确认",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-EMC.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "待确认 18488 的项目适用性，PBC 无引用标准原件及适用 EMC 试验报告。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-EMC-SCOPE",
@@ -4609,11 +4709,21 @@
       "class_id": "ReviewRule",
       "label": "规则：橡胶件与油脂兼容性 (禁用 EPDM)",
       "aliases": [],
-      "origin": "confirmed",
+      "origin": "extracted",
       "attributes": {
         "execution_mode": "failure_prevention_inferred",
         "condition": "案例从 EPDM 改 NBR，硬度从 74±4 改 80±4。保留与油脂兼容性核对项。",
-        "scope": "源自 JC-CASE-11：缓冲件由 EPDM 改为 NBR（硬度 80±4）"
+        "scope": "源自 JC-CASE-11：缓冲件由 EPDM 改为 NBR（硬度 80±4）",
+        "approval_status": "CANDIDATE_PENDING_REVIEW",
+        "release_state": "unreleased",
+        "authorization": "candidate_only",
+        "source_rule_version": "0.2.0",
+        "source_rule_file": "PoC知识库/rules/JC-RS-HISTORY.json",
+        "executable_in_poc_kb": false,
+        "governance_issues": [
+          "缺缓冲件身份确认、硬度标尺、油脂规格、兼容性试验和 ECN。"
+        ],
+        "release_manifest_verified": false
       },
       "evidence_refs": [
         "JC-EV-HISTORY-11"
@@ -10646,21 +10756,22 @@
         "JC-EV-SMALL-MAT"
       ],
       "rule_id": "JC-R-SEAL-NBR",
-      "note": "本体图模式推理 PASS：V28 小 O 环 材料 JC-MAT-NBR == DRB 要求 JC-MAT-NBR（完全确认）"
+      "note": "本体图模式推理 PASS：V28 小 O 环（已确认归属 V28）材料 JC-MAT-NBR == DRB 要求 JC-MAT-NBR"
     },
     {
       "id": "E-0290",
       "subject_id": "JC-R-SEAL-NBR",
-      "predicate_id": "verifiedPass",
+      "predicate_id": "blockedMissingEvidence",
       "object_id": "JC-PARTREV-MID",
       "origin": "inferred",
       "validation_status": "DERIVED",
       "evidence_refs": [
         "JC-EV-DRB-MATERIAL",
-        "JC-EV-MID-MAT"
+        "JC-EV-MID-MAT",
+        "JC-EV-HISTORY-7"
       ],
       "rule_id": "JC-R-SEAL-NBR",
-      "note": "本体图模式推理 PASS：中 O 环 材料 JC-MAT-NBR == DRB 要求 JC-MAT-NBR（图栏材质一致（系列归属按历史案例候选关联，待BOM终审））"
+      "note": "本体保守阻断 UNKNOWN：中 O 环 图栏材质 JC-MAT-NBR 与 DRB 要求一致，但 belongsToFamily(V28) 为 CANDIDATE，须 BOM 确认归属后放行"
     },
     {
       "id": "E-0291",
@@ -11843,7 +11954,17 @@
       "target_part": "JC-PART-SEALING-RING",
       "expected_grade": "JC-MAT-NBR",
       "mode": "graph_pattern_executable",
-      "scope_desc": "本体图模式：(belongsToFamily=V28 ∧ isA=SealingRing) → specifiesGrade=JC-MAT-NBR"
+      "scope_desc": "本体图模式：(belongsToFamily=V28 ∧ isA=SealingRing) → specifiesGrade=JC-MAT-NBR",
+      "approval_status": "POC_UNRELEASED_PENDING",
+      "release_state": "unreleased",
+      "authorization": "poc_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "DRB 版本记录 A2 与封面 A0 并存。当前隔离评审锁定收到的文件快照。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-GEARBOX-MATERIAL",
@@ -11854,7 +11975,17 @@
       "target_part": "JC-PART-GEARBOX-HOUSING",
       "expected_grade": "JC-MAT-PBT-GF30",
       "mode": "graph_pattern_executable",
-      "scope_desc": "按零件本体身份仅约束塑料齿轮盒，自动与金属大壳消歧"
+      "scope_desc": "按零件本体身份仅约束塑料齿轮盒，自动与金属大壳消歧",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "缺齿轮盒正式图纸与版本映射。客户大壳图材料是 BDJ3+ZM，需独立识别两个零件。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-GEARBOX-CENTER",
@@ -11865,7 +11996,17 @@
       "target_part": "JC-PART-GEARBOX-HOUSING",
       "expected_grade": null,
       "mode": "missing_drawing_gap",
-      "scope_desc": "缺塑料齿轮盒图纸，保守输出 UNKNOWN"
+      "scope_desc": "缺塑料齿轮盒图纸，保守输出 UNKNOWN",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "缺齿轮盒图、标注目标和轴系对应。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-SEAL-FIT",
@@ -11876,7 +12017,17 @@
       "target_part": "JC-FEAT-SMALL-INNER",
       "expected_grade": null,
       "mode": "missing_drawing_gap",
-      "scope_desc": "小O环 Ø2.00±0.05 与 7.40±0.15 已入图，缺斜齿轮内孔图"
+      "scope_desc": "小O环 Ø2.00±0.05 与 7.40±0.15 已入图，缺斜齿轮内孔图",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-DRB.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "小 O 环图在册。对应斜齿轮图、装配关系及适用表项缺证。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-DYNAMIC-SEAL-RA",
@@ -11887,7 +12038,17 @@
       "target_part": "JC-FEAT-GEAR-PHI27",
       "expected_grade": null,
       "mode": "missing_drawing_gap",
-      "scope_desc": "缺斜齿轮现行版图纸及 ECN231030004 原件，保守输出 UNKNOWN"
+      "scope_desc": "缺斜齿轮现行版图纸及 ECN231030004 原件，保守输出 UNKNOWN",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-HISTORY.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "缺斜齿轮图、装配位置证明、目标表面的 Ra 及 ECN231030004 原件。中 O 环图在册。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-HOUSING-LEAK",
@@ -11898,7 +12059,17 @@
       "target_part": "JC-PART-HOUSING",
       "expected_grade": null,
       "mode": "missing_test_gap",
-      "scope_desc": "图纸要求已绑定双变体 303101A/303102A，缺实物试验记录"
+      "scope_desc": "图纸要求已绑定双变体 303101A/303102A，缺实物试验记录",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-HOUSING.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "原图要求已核对。缺适用的零件试验条件及试验记录。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-SUBSTANCES",
@@ -11909,7 +12080,17 @@
       "target_part": "JC-PART-HOUSING",
       "expected_grade": null,
       "mode": "missing_test_gap",
-      "scope_desc": "已关联三张实图主材与大壳镀层线索，缺均质材料分解与 RoHS 检测报告"
+      "scope_desc": "已关联三张实图主材与大壳镀层线索，缺均质材料分解与 RoHS 检测报告",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-TOX.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "零件材料标注在册。缺均质层分解、物质数据、车型与豁免依据。DRB 中 RoHS 摘要不用于本条。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-IP",
@@ -11920,7 +12101,17 @@
       "target_part": "JC-PART-HOUSING",
       "expected_grade": null,
       "mode": "missing_test_gap",
-      "scope_desc": "区分零件级漏气试验与 GB/T 4208 整机 IP 型式试验"
+      "scope_desc": "区分零件级漏气试验与 GB/T 4208 整机 IP 型式试验",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-IP.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "缺项目目标 IP、被试总成配置及相应型式试验。大壳无冒泡试验限于零件级。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-PINCH-FORCE",
@@ -11931,7 +12122,17 @@
       "target_part": null,
       "expected_grade": null,
       "mode": "missing_test_gap",
-      "scope_desc": "需 M1 车型系统级力-位移及回缩试验证据"
+      "scope_desc": "需 M1 车型系统级力-位移及回缩试验证据",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-PINCH.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "缺整车/系统配置、试验工况和力—位移原始记录。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-EMC-RADIATED",
@@ -11942,7 +12143,17 @@
       "target_part": null,
       "expected_grade": null,
       "mode": "scope_confirmation_pending",
-      "scope_desc": "GB/T 18488 面向驱动电机，摇窗电机项目适用性及引用标准待确认"
+      "scope_desc": "GB/T 18488 面向驱动电机，摇窗电机项目适用性及引用标准待确认",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-EMC.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "待确认 18488 的项目适用性，PBC 无引用标准原件及适用 EMC 试验报告。"
+      ],
+      "release_manifest_verified": false
     },
     {
       "rule_id": "JC-R-GREASE-RUBBER",
@@ -11953,7 +12164,17 @@
       "target_part": "JC-PART-BUFFER",
       "expected_grade": "JC-MAT-NBR",
       "mode": "failure_prevention_inferred",
-      "scope_desc": "源自 JC-CASE-11：缓冲件由 EPDM 改为 NBR（硬度 80±4）"
+      "scope_desc": "源自 JC-CASE-11：缓冲件由 EPDM 改为 NBR（硬度 80±4）",
+      "approval_status": "CANDIDATE_PENDING_REVIEW",
+      "release_state": "unreleased",
+      "authorization": "candidate_only",
+      "source_rule_version": "0.2.0",
+      "source_rule_file": "PoC知识库/rules/JC-RS-HISTORY.json",
+      "executable_in_poc_kb": false,
+      "governance_issues": [
+        "缺缓冲件身份确认、硬度标尺、油脂规格、兼容性试验和 ECN。"
+      ],
+      "release_manifest_verified": false
     }
   ],
   "inference_results": [
@@ -11962,16 +12183,16 @@
       "target_id": "JC-PARTREV-SMALL",
       "target_label": "V28 小 O 环 · Rev 1.5",
       "outcome": "PASS",
-      "reasoning_path": "JC-PART-SMALL(SealingRing) -> hasPartRevision -> JC-PARTREV-SMALL -> hasMaterialSpecification -> JC-SPEC-SMALL -> specifiesGrade -> JC-MAT-NBR",
+      "reasoning_path": "JC-PART-SMALL(SealingRing) -> hasPartRevision -> JC-PARTREV-SMALL -> CONFIRMED belongsToFamily(V28) -> specifiesGrade -> JC-MAT-NBR",
       "note": "完全确认"
     },
     {
       "rule_id": "JC-R-SEAL-NBR",
       "target_id": "JC-PARTREV-MID",
       "target_label": "中 O 环 · Rev 1.0 (206126A)",
-      "outcome": "PASS",
-      "reasoning_path": "JC-PART-MID(SealingRing) -> hasPartRevision -> JC-PARTREV-MID -> hasMaterialSpecification -> JC-SPEC-MID -> specifiesGrade -> JC-MAT-NBR",
-      "note": "图栏材质一致（系列归属按历史案例候选关联，待BOM终审）"
+      "outcome": "UNKNOWN",
+      "reasoning_path": "JC-PART-MID(SealingRing) -> hasPartRevision -> JC-PARTREV-MID -> CANDIDATE belongsToFamily(V28) -> blockedMissingEvidence",
+      "note": "材质一致但系列归属仅为候选关联，按保守原则阻断待 BOM 终审"
     },
     {
       "rule_id": "JC-R-GEARBOX-MATERIAL",
